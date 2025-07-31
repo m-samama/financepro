@@ -1,0 +1,864 @@
+import 'package:flutter/material.dart';
+import 'package:sizer/sizer.dart';
+
+import '../../core/app_export.dart';
+import './widgets/settings_item_widget.dart';
+import './widgets/settings_section_widget.dart';
+import './widgets/user_profile_widget.dart';
+
+class Settings extends StatefulWidget {
+  const Settings({Key? key}) : super(key: key);
+
+  @override
+  State<Settings> createState() => _SettingsState();
+}
+
+class _SettingsState extends State<Settings> {
+  bool biometricEnabled = true;
+  bool paymentReminders = true;
+  bool budgetAlerts = true;
+  bool securityNotifications = true;
+  bool autoBackup = false;
+  String selectedTheme = 'System';
+  String selectedCurrency = 'USD (\$)';
+  String selectedDateFormat = 'MM/DD/YYYY';
+  String autoLockTimer = '5 minutes';
+
+  final List<Map<String, dynamic>> mockUserData = [
+    {
+      "id": 1,
+      "name": "John Anderson",
+      "email": "john.anderson@email.com",
+      "avatar":
+          "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+      "accountStatus": "Premium Member",
+      "lastBackup": "2024-01-15 14:30:00",
+      "appVersion": "2.1.4"
+    }
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final userData = mockUserData.first;
+
+    return Scaffold(
+      backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          'Settings',
+          style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
+            color: AppTheme.lightTheme.colorScheme.onPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+        elevation: 2,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: CustomIconWidget(
+            iconName: 'arrow_back',
+            color: AppTheme.lightTheme.colorScheme.onPrimary,
+            size: 24,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => _showSearchDialog(),
+            icon: CustomIconWidget(
+              iconName: 'search',
+              color: AppTheme.lightTheme.colorScheme.onPrimary,
+              size: 24,
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            children: [
+              SizedBox(height: 2.h),
+              UserProfileWidget(userData: userData),
+              SizedBox(height: 3.h),
+              _buildSecuritySection(),
+              SizedBox(height: 2.h),
+              _buildNotificationsSection(),
+              SizedBox(height: 2.h),
+              _buildDataManagementSection(),
+              SizedBox(height: 2.h),
+              _buildPreferencesSection(),
+              SizedBox(height: 2.h),
+              _buildSupportSection(),
+              SizedBox(height: 3.h),
+              _buildFooter(userData),
+              SizedBox(height: 4.h),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSecuritySection() {
+    return SettingsSectionWidget(
+      title: 'Security',
+      children: [
+        SettingsItemWidget(
+          icon: 'fingerprint',
+          title: 'Biometric Authentication',
+          subtitle: biometricEnabled ? 'Face ID enabled' : 'Disabled',
+          trailing: Switch(
+            value: biometricEnabled,
+            onChanged: (value) {
+              setState(() {
+                biometricEnabled = value;
+              });
+              _showBiometricDialog(value);
+            },
+            activeColor: AppTheme.getSuccessColor(),
+          ),
+        ),
+        SettingsItemWidget(
+          icon: 'lock',
+          title: 'Change PIN',
+          subtitle: 'Last changed 30 days ago',
+          onTap: () => _showChangePinDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'timer',
+          title: 'Auto-Lock Timer',
+          subtitle: autoLockTimer,
+          onTap: () => _showAutoLockDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'security',
+          title: 'Security Audit',
+          subtitle: 'Review security settings',
+          onTap: () => _showSecurityAuditDialog(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotificationsSection() {
+    return SettingsSectionWidget(
+      title: 'Notifications',
+      children: [
+        SettingsItemWidget(
+          icon: 'notifications',
+          title: 'Payment Reminders',
+          subtitle: paymentReminders ? 'Enabled' : 'Disabled',
+          trailing: Switch(
+            value: paymentReminders,
+            onChanged: (value) {
+              setState(() {
+                paymentReminders = value;
+              });
+            },
+            activeColor: AppTheme.getSuccessColor(),
+          ),
+        ),
+        SettingsItemWidget(
+          icon: 'trending_up',
+          title: 'Budget Alerts',
+          subtitle: budgetAlerts ? 'Enabled' : 'Disabled',
+          trailing: Switch(
+            value: budgetAlerts,
+            onChanged: (value) {
+              setState(() {
+                budgetAlerts = value;
+              });
+            },
+            activeColor: AppTheme.getSuccessColor(),
+          ),
+        ),
+        SettingsItemWidget(
+          icon: 'shield',
+          title: 'Security Notifications',
+          subtitle: securityNotifications ? 'Enabled' : 'Disabled',
+          trailing: Switch(
+            value: securityNotifications,
+            onChanged: (value) {
+              setState(() {
+                securityNotifications = value;
+              });
+            },
+            activeColor: AppTheme.getSuccessColor(),
+          ),
+        ),
+        SettingsItemWidget(
+          icon: 'notifications_active',
+          title: 'Test Notification',
+          subtitle: 'Send a test notification',
+          onTap: () => _sendTestNotification(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDataManagementSection() {
+    return SettingsSectionWidget(
+      title: 'Data Management',
+      children: [
+        SettingsItemWidget(
+          icon: 'cloud_sync',
+          title: 'Backup & Sync',
+          subtitle: autoBackup ? 'Auto-backup enabled' : 'Manual backup only',
+          trailing: Switch(
+            value: autoBackup,
+            onChanged: (value) {
+              setState(() {
+                autoBackup = value;
+              });
+            },
+            activeColor: AppTheme.getSuccessColor(),
+          ),
+        ),
+        SettingsItemWidget(
+          icon: 'download',
+          title: 'Export Data',
+          subtitle: 'Download your financial data',
+          onTap: () => _showExportDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'cached',
+          title: 'Clear Cache',
+          subtitle: 'Free up storage space',
+          onTap: () => _showClearCacheDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'delete_forever',
+          title: 'Clear All Data',
+          subtitle: 'Permanently delete all data',
+          onTap: () => _showClearAllDataDialog(),
+          isDestructive: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreferencesSection() {
+    return SettingsSectionWidget(
+      title: 'Preferences',
+      children: [
+        SettingsItemWidget(
+          icon: 'attach_money',
+          title: 'Currency Format',
+          subtitle: selectedCurrency,
+          onTap: () => _showCurrencyDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'date_range',
+          title: 'Date Format',
+          subtitle: selectedDateFormat,
+          onTap: () => _showDateFormatDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'palette',
+          title: 'Theme',
+          subtitle: selectedTheme,
+          onTap: () => _showThemeDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'language',
+          title: 'Language',
+          subtitle: 'English (US)',
+          onTap: () => _showLanguageDialog(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSupportSection() {
+    return SettingsSectionWidget(
+      title: 'Support',
+      children: [
+        SettingsItemWidget(
+          icon: 'help',
+          title: 'Help Center',
+          subtitle: 'FAQs and tutorials',
+          onTap: () => _openHelpCenter(),
+        ),
+        SettingsItemWidget(
+          icon: 'contact_support',
+          title: 'Contact Support',
+          subtitle: 'Get help from our team',
+          onTap: () => _contactSupport(),
+        ),
+        SettingsItemWidget(
+          icon: 'feedback',
+          title: 'Send Feedback',
+          subtitle: 'Help us improve the app',
+          onTap: () => _sendFeedback(),
+        ),
+        SettingsItemWidget(
+          icon: 'star_rate',
+          title: 'Rate App',
+          subtitle: 'Rate us on the App Store',
+          onTap: () => _rateApp(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooter(Map<String, dynamic> userData) {
+    return Container(
+      margin: EdgeInsets.symmetric(horizontal: 4.w),
+      padding: EdgeInsets.all(4.w),
+      decoration: BoxDecoration(
+        color: AppTheme.lightTheme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'App Version',
+                style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                userData['appVersion'] as String,
+                style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 2.h),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              TextButton(
+                onPressed: () => _openPrivacyPolicy(),
+                child: Text(
+                  'Privacy Policy',
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.primary,
+                  ),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 16,
+                color: AppTheme.lightTheme.colorScheme.outline
+                    .withValues(alpha: 0.3),
+              ),
+              TextButton(
+                onPressed: () => _openTermsOfService(),
+                child: Text(
+                  'Terms of Service',
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSearchDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Search Settings'),
+        content: TextField(
+          decoration: InputDecoration(
+            hintText: 'Search for settings...',
+            prefixIcon: CustomIconWidget(
+              iconName: 'search',
+              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+          ),
+          onChanged: (value) {
+            // Implement search functionality
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBiometricDialog(bool enabled) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(enabled ? 'Biometric Enabled' : 'Biometric Disabled'),
+        content: Text(
+          enabled
+              ? 'Biometric authentication has been enabled for secure access.'
+              : 'Biometric authentication has been disabled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showChangePinDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Change PIN'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              decoration: InputDecoration(
+                labelText: 'Current PIN',
+                hintText: 'Enter current PIN',
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.number,
+            ),
+            SizedBox(height: 2.h),
+            TextField(
+              decoration: InputDecoration(
+                labelText: 'New PIN',
+                hintText: 'Enter new PIN',
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.number,
+            ),
+            SizedBox(height: 2.h),
+            TextField(
+              decoration: InputDecoration(
+                labelText: 'Confirm PIN',
+                hintText: 'Confirm new PIN',
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('PIN changed successfully')),
+              );
+            },
+            child: Text('Change PIN'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAutoLockDialog() {
+    final List<String> options = [
+      '1 minute',
+      '5 minutes',
+      '15 minutes',
+      '30 minutes',
+      'Never'
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Auto-Lock Timer'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: options
+              .map((option) => RadioListTile<String>(
+                    title: Text(option),
+                    value: option,
+                    groupValue: autoLockTimer,
+                    onChanged: (value) {
+                      setState(() {
+                        autoLockTimer = value!;
+                      });
+                      Navigator.pop(context);
+                    },
+                  ))
+              .toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSecurityAuditDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Security Audit'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildAuditItem('Biometric Authentication', biometricEnabled),
+            _buildAuditItem('PIN Protection', true),
+            _buildAuditItem('Auto-Lock', autoLockTimer != 'Never'),
+            _buildAuditItem('Security Notifications', securityNotifications),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuditItem(String title, bool isSecure) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 0.5.h),
+      child: Row(
+        children: [
+          CustomIconWidget(
+            iconName: isSecure ? 'check_circle' : 'warning',
+            color: isSecure
+                ? AppTheme.getSuccessColor()
+                : AppTheme.getWarningColor(),
+            size: 20,
+          ),
+          SizedBox(width: 2.w),
+          Expanded(
+            child: Text(
+              title,
+              style: AppTheme.lightTheme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _sendTestNotification() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Test notification sent!'),
+        backgroundColor: AppTheme.getSuccessColor(),
+      ),
+    );
+  }
+
+  void _showExportDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Export Data'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: CustomIconWidget(
+                iconName: 'description',
+                color: AppTheme.lightTheme.colorScheme.primary,
+                size: 24,
+              ),
+              title: Text('Export as PDF'),
+              subtitle: Text('Financial reports and summaries'),
+              onTap: () {
+                Navigator.pop(context);
+                _exportAsPDF();
+              },
+            ),
+            ListTile(
+              leading: CustomIconWidget(
+                iconName: 'table_chart',
+                color: AppTheme.lightTheme.colorScheme.primary,
+                size: 24,
+              ),
+              title: Text('Export as CSV'),
+              subtitle: Text('Raw transaction data'),
+              onTap: () {
+                Navigator.pop(context);
+                _exportAsCSV();
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showClearCacheDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Clear Cache'),
+        content: Text(
+            'This will clear temporary files and free up storage space. Your data will not be affected.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Cache cleared successfully')),
+              );
+            },
+            child: Text('Clear Cache'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showClearAllDataDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Clear All Data',
+          style: TextStyle(color: AppTheme.getErrorColor()),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+                'This will permanently delete all your financial data. This action cannot be undone.'),
+            SizedBox(height: 2.h),
+            TextField(
+              decoration: InputDecoration(
+                labelText: 'Enter your PIN to confirm',
+                hintText: 'PIN',
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('All data cleared'),
+                  backgroundColor: AppTheme.getErrorColor(),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.getErrorColor(),
+            ),
+            child: Text('Delete All Data'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCurrencyDialog() {
+    final List<String> currencies = [
+      'USD (\$)',
+      'EUR (€)',
+      'GBP (£)',
+      'JPY (¥)',
+      'CAD (C\$)'
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Currency Format'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: currencies
+              .map((currency) => RadioListTile<String>(
+                    title: Text(currency),
+                    value: currency,
+                    groupValue: selectedCurrency,
+                    onChanged: (value) {
+                      setState(() {
+                        selectedCurrency = value!;
+                      });
+                      Navigator.pop(context);
+                    },
+                  ))
+              .toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDateFormatDialog() {
+    final List<String> formats = [
+      'MM/DD/YYYY',
+      'DD/MM/YYYY',
+      'YYYY-MM-DD',
+      'DD-MM-YYYY'
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Date Format'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: formats
+              .map((format) => RadioListTile<String>(
+                    title: Text(format),
+                    value: format,
+                    groupValue: selectedDateFormat,
+                    onChanged: (value) {
+                      setState(() {
+                        selectedDateFormat = value!;
+                      });
+                      Navigator.pop(context);
+                    },
+                  ))
+              .toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showThemeDialog() {
+    final List<String> themes = ['Light', 'Dark', 'System'];
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Theme'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: themes
+              .map((theme) => RadioListTile<String>(
+                    title: Text(theme),
+                    value: theme,
+                    groupValue: selectedTheme,
+                    onChanged: (value) {
+                      setState(() {
+                        selectedTheme = value!;
+                      });
+                      Navigator.pop(context);
+                    },
+                  ))
+              .toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLanguageDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Language'),
+        content: Text(
+            'Currently only English (US) is supported. More languages coming soon!'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _exportAsPDF() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Exporting data as PDF...')),
+    );
+  }
+
+  void _exportAsCSV() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Exporting data as CSV...')),
+    );
+  }
+
+  void _openHelpCenter() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening Help Center...')),
+    );
+  }
+
+  void _contactSupport() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening support contact...')),
+    );
+  }
+
+  void _sendFeedback() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening feedback form...')),
+    );
+  }
+
+  void _rateApp() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening App Store...')),
+    );
+  }
+
+  void _openPrivacyPolicy() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening Privacy Policy...')),
+    );
+  }
+
+  void _openTermsOfService() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening Terms of Service...')),
+    );
+  }
+}
