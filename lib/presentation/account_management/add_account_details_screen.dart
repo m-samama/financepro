@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import '../../core/app_export.dart';
+import '../../core/services/account_storage_service.dart';
 
 class AddAccountDetailsScreen extends StatefulWidget {
   final String accountType;
@@ -24,6 +25,50 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   final TextEditingController _balanceController = TextEditingController();
   final TextEditingController _dueDateController = TextEditingController();
   final TextEditingController _interestRateController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedFormData();
+    _setupTextControllers();
+  }
+
+  void _setupTextControllers() {
+    // Add listeners to save form data as user types
+    _institutionNameController.addListener(_saveFormData);
+    _accountNameController.addListener(_saveFormData);
+    _accountNumberController.addListener(_saveFormData);
+    _balanceController.addListener(_saveFormData);
+    _dueDateController.addListener(_saveFormData);
+    _interestRateController.addListener(_saveFormData);
+  }
+
+  void _loadSavedFormData() async {
+    final savedData = await AccountStorageService.getFormData();
+    if (savedData != null && savedData['accountType'] == widget.accountType) {
+      setState(() {
+        _institutionNameController.text = savedData['institutionName'] ?? '';
+        _accountNameController.text = savedData['accountName'] ?? '';
+        _accountNumberController.text = savedData['accountNumber'] ?? '';
+        _balanceController.text = savedData['balance'] ?? '';
+        _dueDateController.text = savedData['dueDate'] ?? '';
+        _interestRateController.text = savedData['interestRate'] ?? '';
+      });
+    }
+  }
+
+  void _saveFormData() async {
+    final formData = {
+      'accountType': widget.accountType,
+      'institutionName': _institutionNameController.text,
+      'accountName': _accountNameController.text,
+      'accountNumber': _accountNumberController.text,
+      'balance': _balanceController.text,
+      'dueDate': _dueDateController.text,
+      'interestRate': _interestRateController.text,
+    };
+    await AccountStorageService.saveFormData(formData);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +232,9 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                         // Pass the new account back to the parent
                         widget.onAccountCreated(newAccount);
                         
+                        // Clear saved form data since account was successfully created
+                        AccountStorageService.clearFormData();
+                        
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -239,11 +287,19 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
 
     // Add type-specific fields
     if (widget.accountType == 'Credit Card') {
+      double balance = double.tryParse(_balanceController.text) ?? 0.0;
+      double interestRate = double.tryParse(_interestRateController.text) ?? 18.99;
+      
+      // Calculate minimum payment (typically 1-3% of balance + interest)
+      double minimumPayment = (balance * 0.02) + (balance * (interestRate / 100) / 12);
+      minimumPayment = minimumPayment < 25.0 ? 25.0 : minimumPayment; // Minimum $25
+      
       accountData.addAll({
-        "availableCredit": 10000.00 - (double.tryParse(_balanceController.text) ?? 0.0),
+        "availableCredit": 10000.00 - balance,
         "creditLimit": 10000.00,
         "nextPaymentDate": _dueDateController.text.isNotEmpty ? _dueDateController.text : "2024-01-15",
-        "minimumPayment": 25.00,
+        "minimumPayment": minimumPayment,
+        "interestRate": interestRate, // Add APR for credit cards
       });
     } else if (widget.accountType == 'Loan') {
       accountData.addAll({
@@ -273,6 +329,15 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
 
   @override
   void dispose() {
+    // Remove listeners
+    _institutionNameController.removeListener(_saveFormData);
+    _accountNameController.removeListener(_saveFormData);
+    _accountNumberController.removeListener(_saveFormData);
+    _balanceController.removeListener(_saveFormData);
+    _dueDateController.removeListener(_saveFormData);
+    _interestRateController.removeListener(_saveFormData);
+    
+    // Dispose controllers
     _institutionNameController.dispose();
     _accountNameController.dispose();
     _accountNumberController.dispose();

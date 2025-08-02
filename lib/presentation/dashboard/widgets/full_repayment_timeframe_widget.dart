@@ -1,15 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'dart:math';
 
 import '../../../core/app_export.dart';
+import '../../../core/services/debt_repayment_calculator.dart';
+import '../../account_management/account_management.dart';
+
+/// --- Y-AXIS OVERLAP FIX ---
+/// Calculates a dynamic Y-axis interval based on chart pixel height and balance range.
+double calculateYAxisInterval({
+  required double maxY,
+  required double minY,
+  required double chartHeightPixels,
+}) {
+  double range = maxY - minY;
+  if (range <= 0) return 1;
+
+  // Aim for 5–8 ticks based on chart height
+  double pixelsPerTick = 40.0; // Approx. 40px per Y-axis label
+  int desiredTicks = (chartHeightPixels / pixelsPerTick).clamp(3, 8).round();
+  double roughStep = range / desiredTicks;
+
+  // Dynamically round to nearest power-of-10 base interval
+  double magnitude = pow(10, (log(roughStep) / ln10).floorToDouble()).toDouble();
+  double residual = roughStep / magnitude;
+
+  double niceStep;
+  if (residual <= 1) {
+    niceStep = 1 * magnitude;
+  } else if (residual <= 2) {
+    niceStep = 2 * magnitude;
+  } else if (residual <= 5) {
+    niceStep = 5 * magnitude;
+  } else {
+    niceStep = 10 * magnitude;
+  }
+
+  return niceStep;
+}
 
 class FullRepaymentTimeframeWidget extends StatefulWidget {
   final Map<String, dynamic>? accountData;
+  final List<Map<String, dynamic>>? allCreditCards;
 
   const FullRepaymentTimeframeWidget({
     Key? key,
     this.accountData,
+    this.allCreditCards,
   }) : super(key: key);
 
   @override
@@ -18,50 +56,22 @@ class FullRepaymentTimeframeWidget extends StatefulWidget {
 
 class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWidget> {
   String _selectedStrategy = 'Minimum Payment';
+  Map<String, List<FlSpot>> _paymentStrategies = {};
+  bool _isCalculating = false;
   
-  // Sample data for different payment strategies
-  final Map<String, List<FlSpot>> _paymentStrategies = {
-    'Minimum Payment': [
-      FlSpot(0, 10000),
-      FlSpot(6, 9500),
-      FlSpot(12, 9000),
-      FlSpot(18, 8500),
-      FlSpot(24, 8000),
-      FlSpot(30, 7500),
-      FlSpot(36, 7000),
-      FlSpot(42, 6500),
-      FlSpot(48, 6000),
-      FlSpot(54, 5500),
-      FlSpot(60, 5000),
-    ],
-    'Fixed Amount': [
-      FlSpot(0, 10000),
-      FlSpot(6, 8500),
-      FlSpot(12, 7000),
-      FlSpot(18, 5500),
-      FlSpot(24, 4000),
-      FlSpot(30, 2500),
-      FlSpot(36, 1000),
-      FlSpot(42, 0),
-    ],
-    'Avalanche Method': [
-      FlSpot(0, 10000),
-      FlSpot(6, 8000),
-      FlSpot(12, 6000),
-      FlSpot(18, 4000),
-      FlSpot(24, 2000),
-      FlSpot(30, 0),
-    ],
-    'Snowball Method': [
-      FlSpot(0, 10000),
-      FlSpot(6, 8200),
-      FlSpot(12, 6400),
-      FlSpot(18, 4600),
-      FlSpot(24, 2800),
-      FlSpot(30, 1000),
-      FlSpot(36, 0),
-    ],
-  };
+  // Real data from user accounts
+  double _currentBalance = 0.0;
+  double _annualInterestRate = 0.0;
+  double _minimumPayment = 0.0;
+
+  // For multiple credit cards
+  Map<String, dynamic>? _selectedCreditCard;
+  List<Map<String, dynamic>> _availableCreditCards = [];
+  bool _showCombinedView = false; // Toggle between individual and combined view
+
+  // Add these fields to track previous state for comparison
+  int _previousCreditCardCount = 0;
+  List<String> _previousCreditCardIds = [];
 
   final List<String> _strategies = [
     'Minimum Payment',
@@ -70,8 +80,402 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     'Snowball Method',
   ];
 
+  late List<String> _lineOrder;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateLineOrder();
+    _setupCreditCardSelection();
+    _calculateRepaymentStrategies();
+  }
+
+  @override
+  void didUpdateWidget(FullRepaymentTimeframeWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    
+    // Check if credit card data has actually changed
+    bool dataChanged = _hasDataChanged(oldWidget);
+    
+    if (dataChanged) {
+      print('=== Account data changed in FullRepaymentTimeframeWidget ===');
+      print('Old account: ${oldWidget.accountData?['accountName']} (Balance: ${oldWidget.accountData?['currentBalance']})');
+      print('New account: ${widget.accountData?['accountName']} (Balance: ${widget.accountData?['currentBalance']})');
+      print('Old credit cards count: ${oldWidget.allCreditCards?.length ?? 0}');
+      print('New credit cards count: ${widget.allCreditCards?.length ?? 0}');
+      print('Previous tracked count: $_previousCreditCardCount');
+      print('Current tracked count: ${widget.allCreditCards?.length ?? 0}');
+      
+      // Update tracking variables
+      _updateTrackingVariables();
+      
+      print('Triggering recalculation...');
+      _setupCreditCardSelection();
+      _calculateRepaymentStrategies();
+      print('=== End account data change ===');
+    }
+  }
+
+  /// Check if the data has actually changed between widget updates
+  bool _hasDataChanged(FullRepaymentTimeframeWidget oldWidget) {
+    // Check if the number of credit cards changed
+    int oldCount = oldWidget.allCreditCards?.length ?? 0;
+    int newCount = widget.allCreditCards?.length ?? 0;
+    
+    if (oldCount != newCount) {
+      print('Credit card count changed: $oldCount -> $newCount');
+      return true;
+    }
+    
+    // Check if the credit card IDs changed (for deletions/additions)
+    List<String> oldIds = (oldWidget.allCreditCards ?? [])
+        .map((card) => card['id']?.toString() ?? card['accountName']?.toString() ?? '')
+        .toList();
+    List<String> newIds = (widget.allCreditCards ?? [])
+        .map((card) => card['id']?.toString() ?? card['accountName']?.toString() ?? '')
+        .toList();
+    
+    if (oldIds.length != newIds.length) {
+      print('Credit card ID list length changed: ${oldIds.length} -> ${newIds.length}');
+      return true;
+    }
+    
+    // Check if any IDs are different (order doesn't matter)
+    Set<String> oldIdSet = Set.from(oldIds);
+    Set<String> newIdSet = Set.from(newIds);
+    
+    if (!oldIdSet.containsAll(newIdSet) || !newIdSet.containsAll(oldIdSet)) {
+      print('Credit card IDs changed: $oldIdSet -> $newIdSet');
+      return true;
+    }
+    
+    // Check if individual account data changed
+    if (oldWidget.accountData != widget.accountData) {
+      print('Individual account data changed');
+      return true;
+    }
+    
+    // Check if balances changed
+    double oldTotalBalance = _calculateTotalBalance(oldWidget.allCreditCards ?? []);
+    double newTotalBalance = _calculateTotalBalance(widget.allCreditCards ?? []);
+    
+    if ((oldTotalBalance - newTotalBalance).abs() > 0.01) {
+      print('Total balance changed: $oldTotalBalance -> $newTotalBalance');
+      return true;
+    }
+    
+    return false;
+  }
+
+  /// Update tracking variables to monitor changes
+  void _updateTrackingVariables() {
+    _previousCreditCardCount = widget.allCreditCards?.length ?? 0;
+    _previousCreditCardIds = (widget.allCreditCards ?? [])
+        .map((card) => card['id']?.toString() ?? card['accountName']?.toString() ?? '')
+        .toList();
+  }
+
+  /// Calculate total balance from a list of credit cards
+  double _calculateTotalBalance(List<Map<String, dynamic>> cards) {
+    return cards.fold(0.0, (sum, card) {
+      return sum + ((card['currentBalance'] as num?)?.toDouble() ?? 0.0);
+    });
+  }
+
+  void _resetWidgetState() {
+    setState(() {
+      _currentBalance = 0.0;
+      _annualInterestRate = 0.0;
+      _minimumPayment = 0.0;
+      _paymentStrategies = {};
+      _isCalculating = false;
+    });
+  }
+
+  void _updateLineOrder() {
+    // The first line is the selected strategy, the rest are the others in order
+    _lineOrder = [_selectedStrategy, ..._strategies.where((s) => s != _selectedStrategy)];
+  }
+
+  void _calculateRepaymentStrategies() {
+    setState(() {
+      _isCalculating = true;
+    });
+
+    // Get real data from user's accounts
+    _loadUserData();
+
+    print('=== Calculating Repayment Strategies ===');
+    print('Balance: $_currentBalance');
+    print('Interest Rate: $_annualInterestRate%');
+    print('Minimum Payment: $_minimumPayment');
+    print('Show Combined View: $_showCombinedView');
+    print('Available credit cards count: ${_availableCreditCards.length}');
+
+    // Check if we have valid data to calculate
+    if (_currentBalance <= 0 || _annualInterestRate <= 0 || _minimumPayment <= 0) {
+      print('Invalid data for calculation - setting empty strategies');
+      print('Current balance: $_currentBalance, Interest rate: $_annualInterestRate, Min payment: $_minimumPayment');
+      setState(() {
+        _paymentStrategies = {};
+        _isCalculating = false;
+      });
+      return;
+    }
+
+    Map<String, List<RepaymentPoint>> strategies;
+    
+    if (_showCombinedView && _availableCreditCards.length > 1) {
+      // Use combined calculation for multiple credit cards
+      strategies = DebtRepaymentCalculator.calculateCombinedRepaymentStrategies(
+        creditCards: _availableCreditCards,
+        fixedPaymentAmount: _minimumPayment * 1.5,
+      );
+    } else {
+      // Use individual calculation
+      strategies = DebtRepaymentCalculator.calculateRepaymentStrategies(
+        currentBalance: _currentBalance,
+        annualInterestRate: _annualInterestRate,
+        minimumPayment: _minimumPayment,
+        fixedPaymentAmount: _minimumPayment * 1.5,
+      );
+    }
+
+    print('Calculated strategies: ${strategies.keys.toList()}');
+
+    // Convert RepaymentPoint to FlSpot for the chart
+    Map<String, List<FlSpot>> chartData = {};
+    strategies.forEach((strategyName, points) {
+      chartData[strategyName] = points.map((point) => 
+        FlSpot(point.month.toDouble(), point.balance)
+      ).toList();
+      print('$strategyName: ${points.length} points, first: ${points.first}, last: ${points.last}');
+    });
+
+    print('Chart data keys: ${chartData.keys.toList()}');
+    print('=== End Calculating Repayment Strategies ===');
+
+    setState(() {
+      _paymentStrategies = chartData;
+      _isCalculating = false;
+    });
+  }
+
+  void _loadUserData() {
+    if (_showCombinedView && _availableCreditCards.length > 1) {
+      // Use aggregated data for multiple credit cards
+      Map<String, dynamic> aggregatedData = DebtRepaymentCalculator.aggregateCreditCards(_availableCreditCards);
+      
+      print('=== Loading Aggregated Credit Card Data ===');
+      print('Total balance: \$${aggregatedData['totalBalance']}');
+      print('Weighted interest rate: ${aggregatedData['weightedInterestRate']}%');
+      print('Total minimum payment: \$${aggregatedData['totalMinimumPayment']}');
+      print('Card count: ${aggregatedData['cardCount']}');
+      print('Card names: ${aggregatedData['cardNames']}');
+      
+      _currentBalance = aggregatedData['totalBalance'];
+      _annualInterestRate = aggregatedData['weightedInterestRate'];
+      _minimumPayment = aggregatedData['totalMinimumPayment'];
+      
+      print('Processed aggregated data: Balance=$_currentBalance, Rate=$_annualInterestRate, Payment=$_minimumPayment');
+      print('=== End Loading Aggregated Data ===');
+    } else if (_selectedCreditCard != null) {
+      // Use individual card data
+      print('=== Loading Individual Card Data ===');
+      print('Account type: ${_selectedCreditCard!['type']}');
+      print('Account name: ${_selectedCreditCard!['accountName']}');
+      print('Raw account data: $_selectedCreditCard');
+      
+      _currentBalance = (_selectedCreditCard!['currentBalance'] as num).toDouble();
+      
+      // Handle different account types
+      String accountType = _selectedCreditCard!['type'] as String? ?? '';
+      
+      if (accountType == 'Credit Card') {
+        // Credit cards have minimumPayment and might have interestRate
+        _minimumPayment = (_selectedCreditCard!['minimumPayment'] as num?)?.toDouble() ?? 25.0;
+        _annualInterestRate = (_selectedCreditCard!['interestRate'] as num?)?.toDouble() ?? 18.99; // Default APR
+      } else if (accountType == 'Loan') {
+        // Loans have monthlyPayment and interestRate
+        _minimumPayment = (_selectedCreditCard!['monthlyPayment'] as num?)?.toDouble() ?? 250.0;
+        _annualInterestRate = (_selectedCreditCard!['interestRate'] as num?)?.toDouble() ?? 5.0; // Default loan rate
+      } else {
+        // Default values for other account types
+        _minimumPayment = 0.0;
+        _annualInterestRate = 0.0;
+      }
+      
+      print('Processed individual data: Balance=$_currentBalance, Rate=$_annualInterestRate, Payment=$_minimumPayment');
+      print('=== End Loading Individual Data ===');
+    } else {
+      // No account data available - reset widget state
+      print('No account data available for repayment calculations - resetting widget state');
+      _resetWidgetState();
+    }
+  }
+
+  /// Calculate dynamic Y-axis range and interval based on actual data values
+  Map<String, double> _calculateYAxisRange() {
+    if (_paymentStrategies.isEmpty) {
+      return {'min': 0, 'max': 1000, 'interval': 200};
+    }
+
+    // Find the actual min and max values across all strategies
+    double minValue = double.infinity;
+    double maxValue = double.negativeInfinity;
+
+    for (List<FlSpot> spots in _paymentStrategies.values) {
+      for (FlSpot spot in spots) {
+        if (spot.y < minValue) minValue = spot.y;
+        if (spot.y > maxValue) maxValue = spot.y;
+      }
+    }
+
+    // If no valid data, use balance-based fallback
+    if (minValue == double.infinity || maxValue == double.negativeInfinity) {
+      double fallbackMax = _currentBalance > 0 ? _currentBalance : 1000;
+      return {
+        'min': 0,
+        'max': fallbackMax,
+        'interval': _calculateOptimalInterval(fallbackMax)
+      };
+    }
+
+    // Ensure min is never negative for debt charts
+    minValue = max(0, minValue);
+    
+    // Use the current balance as the maximum (starting point of debt repayment)
+    // This prevents extra labels above the actual debt amount
+    double adjustedMax = _currentBalance > 0 ? _currentBalance : maxValue;
+    double adjustedMin = 0; // Always start from 0 for debt charts
+    
+    // Calculate optimal interval based on the range
+    double optimalInterval = _calculateOptimalInterval(adjustedMax);
+    
+    // Ensure we have at least 3 and at most 8 tick marks
+    int tickCount = (adjustedMax / optimalInterval).round();
+    if (tickCount < 3) {
+      optimalInterval = adjustedMax / 3;
+    } else if (tickCount > 8) {
+      optimalInterval = adjustedMax / 8;
+    }
+
+    return {
+      'min': adjustedMin,
+      'max': adjustedMax,
+      'interval': optimalInterval
+    };
+  }
+
+  /// Calculate optimal interval based on value range
+  double _calculateOptimalInterval(double maxValue) {
+    if (maxValue <= 0) return 100;
+    
+    // Create clean intervals that divide evenly into the max value
+    double baseInterval;
+    
+    if (maxValue <= 1000) {
+      // For values under $1K, use intervals of 100, 200, or 500
+      if (maxValue <= 500) {
+        baseInterval = 100;
+      } else {
+        baseInterval = 200;
+      }
+    } else if (maxValue <= 5000) {
+      // For values $1K-$5K, use intervals of 500 or 1000
+      baseInterval = maxValue <= 2500 ? 500 : 1000;
+    } else if (maxValue <= 10000) {
+      // For values $5K-$10K, use intervals of 1000 or 2000
+      baseInterval = maxValue <= 7500 ? 1000 : 2000;
+    } else if (maxValue <= 50000) {
+      // For values $10K-$50K, use intervals of 5000 or 10000
+      baseInterval = maxValue <= 25000 ? 5000 : 10000;
+    } else {
+      // For values over $50K, use larger intervals
+      baseInterval = 10000;
+    }
+    
+    // Ensure we have between 3-8 intervals
+    int intervalCount = (maxValue / baseInterval).ceil();
+    if (intervalCount < 3) {
+      baseInterval = maxValue / 3;
+    } else if (intervalCount > 8) {
+      baseInterval = maxValue / 8;
+    }
+    
+    return baseInterval;
+  }
+
+  /// Calculate smart interval that prevents overlapping while showing Y-axis
+  double _calculateSmartInterval() {
+    Map<String, double> range = _calculateYAxisRange();
+    double min = range['min']!;
+    double max = range['max']!;
+    
+    print('=== Calculating Smart Interval ===');
+    print('Range: min=$min, max=$max');
+    
+    // Estimate chart height in pixels (chart container height minus padding)
+    double estimatedChartHeight = 200.0; // Approximate chart height in pixels
+    
+    return calculateYAxisInterval(
+      maxY: max,
+      minY: min,
+      chartHeightPixels: estimatedChartHeight,
+    );
+  }
+
+  /// Format currency values for Y-axis labels
+  String _formatCurrencyForAxis(double value) {
+    // Round to nearest whole number to avoid decimal places
+    int roundedValue = value.round();
+    
+    if (roundedValue >= 1000000) {
+      return '\$${(roundedValue / 1000000).toStringAsFixed(1)}M';
+    } else if (roundedValue >= 1000) {
+      return '\$${(roundedValue / 1000).toStringAsFixed(0)}K';
+    } else {
+      return '\$${roundedValue.toString()}';
+    }
+  }
+
+  void _setupCreditCardSelection() {
+    print('=== Setting up credit card selection ===');
+    print('Widget allCreditCards: ${widget.allCreditCards?.length ?? 0}');
+    print('Widget accountData: ${widget.accountData != null}');
+    
+    if (widget.allCreditCards != null && widget.allCreditCards!.isNotEmpty) {
+      _availableCreditCards = List.from(widget.allCreditCards!); // Create a copy
+      print('Available credit cards set to: ${_availableCreditCards.length}');
+      
+      // If multiple cards, default to combined view
+      if (_availableCreditCards.length > 1) {
+        print('Multiple cards detected, setting combined view');
+        _showCombinedView = true;
+        _selectedCreditCard = null; // Will use aggregated data
+      } else {
+        print('Single card detected, setting individual view');
+        _showCombinedView = false;
+        _selectedCreditCard = _availableCreditCards.first;
+      }
+    } else {
+      print('No allCreditCards, using accountData');
+      _selectedCreditCard = widget.accountData;
+      _availableCreditCards = widget.accountData != null ? [widget.accountData!] : [];
+      _showCombinedView = false;
+    }
+    
+    // Update tracking variables
+    _updateTrackingVariables();
+    
+    print('Final setup: Available cards: ${_availableCreditCards.length}, Combined view: $_showCombinedView');
+    print('=== End setting up credit card selection ===');
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Update line order when strategy changes
+    _updateLineOrder();
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(4.w),
@@ -96,10 +500,75 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Full Repayment Timeframe',
-                style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Full Repayment Timeframe',
+                      style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (_availableCreditCards.isNotEmpty)
+                      _availableCreditCards.length > 1
+                          ? Row(
+                              children: [
+                                // Toggle between individual and combined view
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _showCombinedView = !_showCombinedView;
+                                      if (!_showCombinedView) {
+                                        _selectedCreditCard = _availableCreditCards.first;
+                                      } else {
+                                        _selectedCreditCard = null;
+                                      }
+                                    });
+                                    _calculateRepaymentStrategies();
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                                    decoration: BoxDecoration(
+                                      color: _showCombinedView 
+                                          ? AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2)
+                                          : AppTheme.lightTheme.colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppTheme.lightTheme.colorScheme.primary,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _showCombinedView ? 'Combined' : 'Individual',
+                                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                        color: AppTheme.lightTheme.colorScheme.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 2.w),
+                                // Show current selection
+                                Expanded(
+                                  child: Text(
+                                    _showCombinedView 
+                                        ? '${_availableCreditCards.length} Cards Combined'
+                                        : _selectedCreditCard?['accountName'] ?? '',
+                                    style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              _selectedCreditCard?['accountName'] ?? '',
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                  ],
                 ),
               ),
               IconButton(
@@ -151,6 +620,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       setState(() {
                         _selectedStrategy = strategy;
                       });
+                      _updateLineOrder();
                     },
                     backgroundColor: AppTheme.lightTheme.colorScheme.surface,
                     selectedColor: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
@@ -171,12 +641,83 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
           // Chart
           Container(
             height: 25.h,
-            child: LineChart(
+            child: _isCalculating
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(
+                          color: AppTheme.lightTheme.colorScheme.primary,
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          'Calculating repayment strategies...',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : _paymentStrategies.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CustomIconWidget(
+                              iconName: 'account_balance',
+                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              size: 48,
+                            ),
+                            SizedBox(height: 2.h),
+                            Text(
+                              'No Debt Account Data Available',
+                              style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(height: 1.h),
+                            Text(
+                              'Add credit card or loan accounts to see\ncombined repayment strategies',
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            SizedBox(height: 3.h),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => AccountManagement(
+                                      onAccountCreated: () {
+                                        // Force widget to recalculate when returning
+                                        _calculateRepaymentStrategies();
+                                      },
+                                      onAccountDeleted: () {
+                                        // Force widget to recalculate when returning
+                                        _calculateRepaymentStrategies();
+                                      },
+                                    ),
+                                  ),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+                                foregroundColor: AppTheme.lightTheme.colorScheme.onPrimary,
+                              ),
+                              child: Text('Add Account'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : LineChart(
               LineChartData(
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: true,
-                  horizontalInterval: 2000,
+                  horizontalInterval: _calculateSmartInterval(),
                   verticalInterval: 6,
                   getDrawingHorizontalLine: (value) {
                     return FlLine(
@@ -205,10 +746,14 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       reservedSize: 30,
                       interval: 12,
                       getTitlesWidget: (value, meta) {
-                        return Text(
-                          '${value.toInt()}m',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            '${value.toInt()}m',
+                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              fontSize: 9.sp,
+                            ),
                           ),
                         );
                       },
@@ -217,12 +762,21 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      interval: 2000,
+                      interval: _calculateSmartInterval(),
                       getTitlesWidget: (value, meta) {
-                        return Text(
-                          '\$${(value / 1000).toInt()}k',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: 35),
+                            child: Text(
+                              _formatCurrencyForAxis(value),
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                fontSize: 9.sp,
+                              ),
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.visible,
+                            ),
                           ),
                         );
                       },
@@ -238,8 +792,8 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                 ),
                 minX: 0,
                 maxX: 60,
-                minY: 0,
-                maxY: 10000,
+                minY: _calculateYAxisRange()['min'],
+                maxY: _calculateYAxisRange()['max'],
                 lineBarsData: _buildLineBarsData(),
                 lineTouchData: LineTouchData(
                   enabled: true,
@@ -250,9 +804,10 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                     tooltipMargin: 8,
                     getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
                       return touchedBarSpots.map((barSpot) {
-                        final flLine = barSpot.bar;
+                        // Use the index of the bar to get the correct strategy name
+                        final strategyName = _lineOrder[barSpot.barIndex];
                         return LineTooltipItem(
-                          '${flLine.color == AppTheme.getSuccessColor() ? _selectedStrategy : "Other Strategy"}\n\$${barSpot.y.toInt()}',
+                          '$strategyName\n\${barSpot.y.toInt()}',
                           AppTheme.lightTheme.textTheme.bodyMedium!,
                         );
                       }).toList();
@@ -274,6 +829,16 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
 
   List<LineChartBarData> _buildLineBarsData() {
     List<LineChartBarData> lineBarsData = [];
+    
+    print('Building line bars data...');
+    print('Payment strategies keys: ${_paymentStrategies.keys.toList()}');
+    print('Selected strategy: $_selectedStrategy');
+    
+    // Check if selected strategy data exists
+    if (!_paymentStrategies.containsKey(_selectedStrategy) || _paymentStrategies[_selectedStrategy]!.isEmpty) {
+      print('Selected strategy data not available: $_selectedStrategy');
+      return lineBarsData;
+    }
     
     // Add selected strategy line
     lineBarsData.add(
@@ -315,7 +880,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     
     // Add other strategies as comparison (dashed lines)
     for (String strategy in _strategies) {
-      if (strategy != _selectedStrategy) {
+      if (strategy != _selectedStrategy && _paymentStrategies.containsKey(strategy) && _paymentStrategies[strategy]!.isNotEmpty) {
         lineBarsData.add(
           LineChartBarData(
             spots: _paymentStrategies[strategy]!,
@@ -330,6 +895,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
       }
     }
     
+    print('Built ${lineBarsData.length} line bars');
     return lineBarsData;
   }
 
@@ -431,4 +997,4 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
       ],
     );
   }
-} 
+}

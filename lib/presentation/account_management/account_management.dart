@@ -3,13 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../../core/services/account_storage_service.dart';
 import './widgets/account_card_widget.dart';
 import './widgets/add_account_bottom_sheet.dart';
 import './widgets/filter_chip_widget.dart';
 import './add_account_details_screen.dart';
 
 class AccountManagement extends StatefulWidget {
-  const AccountManagement({Key? key}) : super(key: key);
+  final VoidCallback? onAccountCreated;
+  final VoidCallback? onAccountDeleted;
+
+  const AccountManagement({
+    Key? key,
+    this.onAccountCreated,
+    this.onAccountDeleted,
+  }) : super(key: key);
 
   @override
   State<AccountManagement> createState() => _AccountManagementState();
@@ -29,91 +37,8 @@ class _AccountManagementState extends State<AccountManagement>
     'Overdue Payments'
   ];
 
-  // Mock data for financial accounts
-  List<Map<String, dynamic>> _accounts = [
-    {
-      "id": "cc_001",
-      "type": "Credit Card",
-      "institutionName": "Chase",
-      "institutionLogo": null,
-      "accountName": "Chase Sapphire Preferred",
-      "accountNumber": "****1234",
-      "currentBalance": 2450.75,
-      "availableCredit": 7549.25,
-      "creditLimit": 10000.00,
-      "nextPaymentDate": "2024-01-15",
-      "minimumPayment": 125.50,
-      "isOverdue": false,
-      "urgencyLevel": "normal"
-    },
-    {
-      "id": "cc_002",
-      "type": "Credit Card",
-      "institutionName": "Discover",
-      "institutionLogo": null,
-      "accountName": "Discover it Cash Back",
-      "accountNumber": "****5678",
-      "currentBalance": 892.30,
-      "availableCredit": 4107.70,
-      "creditLimit": 5000.00,
-      "nextPaymentDate": "2024-01-12",
-      "minimumPayment": 35.00,
-      "isOverdue": true,
-      "urgencyLevel": "high"
-    },
-    {
-      "id": "loan_001",
-      "type": "Loan",
-      "institutionName": "Navy Federal",
-      "institutionLogo": null,
-      "accountName": "Auto Loan",
-      "accountNumber": "****9012",
-      "currentBalance": 18750.00,
-      "monthlyPayment": 425.00,
-      "nextPaymentDate": "2024-01-20",
-      "interestRate": 3.25,
-      "isOverdue": false,
-      "urgencyLevel": "normal"
-    },
-    {
-      "id": "loan_002",
-      "type": "Loan",
-      "institutionName": "USAA",
-      "institutionLogo": null,
-      "accountName": "Personal Loan",
-      "accountNumber": "****3456",
-      "currentBalance": 8250.00,
-      "monthlyPayment": 275.00,
-      "nextPaymentDate": "2024-01-18",
-      "interestRate": 5.75,
-      "isOverdue": false,
-      "urgencyLevel": "normal"
-    },
-    {
-      "id": "bank_001",
-      "type": "Bank Account",
-      "institutionName": "US Bank",
-      "institutionLogo": null,
-      "accountName": "Checking Account",
-      "accountNumber": "****7890",
-      "currentBalance": 3250.75,
-      "accountType": "Checking",
-      "isOverdue": false,
-      "urgencyLevel": "normal"
-    },
-    {
-      "id": "bank_002",
-      "type": "Bank Account",
-      "institutionName": "Alaska Air",
-      "institutionLogo": null,
-      "accountName": "Savings Account",
-      "accountNumber": "****2468",
-      "currentBalance": 15750.50,
-      "accountType": "Savings",
-      "isOverdue": false,
-      "urgencyLevel": "normal"
-    }
-  ];
+  // Accounts list - will be loaded from storage
+  List<Map<String, dynamic>> _accounts = [];
 
   List<Map<String, dynamic>> get _filteredAccounts {
     List<Map<String, dynamic>> filtered = _accounts;
@@ -222,19 +147,62 @@ class _AccountManagementState extends State<AccountManagement>
     );
   }
 
-  void _handleNewAccountCreated(Map<String, dynamic> newAccount) {
+  @override
+  void initState() {
+    super.initState();
+    _loadAccountsFromStorage();
+  }
+
+  void _loadAccountsFromStorage() async {
     setState(() {
-      _accounts.add(newAccount);
+      _isLoading = true;
     });
-    
-    // Show success message
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${newAccount["accountName"]} added successfully!'),
-        backgroundColor: AppTheme.getSuccessColor(),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+
+    try {
+      final accounts = await AccountStorageService.getAccounts();
+      setState(() {
+        _accounts = accounts;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading accounts: $e');
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _handleNewAccountCreated(Map<String, dynamic> newAccount) async {
+    try {
+      // Save the new account to storage
+      await AccountStorageService.saveAccount(newAccount);
+      
+      // Update the local list
+      setState(() {
+        _accounts.add(newAccount);
+      });
+      
+      // Notify parent widget that an account was created
+      widget.onAccountCreated?.call();
+      
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${newAccount["accountName"]} added successfully!'),
+          backgroundColor: AppTheme.getSuccessColor(),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      print('Error saving account: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error saving account. Please try again.'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   void _handleAccountTap(Map<String, dynamic> account) {
@@ -295,17 +263,37 @@ class _AccountManagementState extends State<AccountManagement>
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() {
-                _accounts.removeWhere((acc) => acc["id"] == account["id"]);
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('${account["accountName"]} deleted'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+            onPressed: () async {
+              try {
+                // Remove from storage
+                await AccountStorageService.deleteAccount(account["id"]);
+                
+                // Remove from local list
+                setState(() {
+                  _accounts.removeWhere((acc) => acc["id"] == account["id"]);
+                });
+                
+                // Notify parent widget that an account was deleted
+                widget.onAccountDeleted?.call();
+                
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${account["accountName"]} deleted'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              } catch (e) {
+                print('Error deleting account: $e');
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Error deleting account. Please try again.'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
             },
             child: Text(
               'Delete',

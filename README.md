@@ -11,12 +11,17 @@ A modern Flutter-based mobile application utilizing the latest mobile developmen
 
 ## 🛠️ Installation
 
-1. Install dependencies:
+1. Initialize git repository:
+```bash
+git init
+```
+
+2. Install dependencies:
 ```bash
 flutter pub get
 ```
 
-2. Run the application:
+3. Run the application:
 ```bash
 flutter run
 ```

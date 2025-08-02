@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../../core/services/account_storage_service.dart';
 import './widgets/expense_summary_card_widget.dart';
 import './widgets/quick_actions_widget.dart';
 import './widgets/quick_stats_card_widget.dart';
 import './widgets/recent_transactions_widget.dart';
 import './widgets/spending_chart_widget.dart';
 import './widgets/full_repayment_timeframe_widget.dart';
+import '../account_management/account_management.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -16,11 +18,56 @@ class Dashboard extends StatefulWidget {
   State<Dashboard> createState() => _DashboardState();
 }
 
-class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
+class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   bool _isExpenseVisible = true;
   bool _isRefreshing = false;
   final ScrollController _scrollController = ScrollController();
+
+  void _loadDebtAccountsData() async {
+    try {
+      final creditCards = await AccountStorageService.getAccountsByType('Credit Card');
+      final loans = await AccountStorageService.getAccountsByType('Loan');
+      
+      print('=== Loading Debt Accounts Data ===');
+      print('Loaded credit cards: ${creditCards.length}');
+      print('Loaded loans: ${loans.length}');
+      
+      if (creditCards.isNotEmpty) {
+        print('Credit card details:');
+        for (int i = 0; i < creditCards.length; i++) {
+          final card = creditCards[i];
+          print('  Card ${i + 1}: ${card['accountName']} - Balance: \$${card['currentBalance']} - APR: ${card['interestRate']}%');
+        }
+      }
+      
+      final allDebtAccounts = [...creditCards, ...loans];
+      
+      setState(() {
+        debtAccounts = allDebtAccounts;
+        this.creditCards = creditCards; // Store all credit cards
+        // Select the first credit card for repayment calculations, or first loan if no credit cards
+        primaryCreditCard = creditCards.isNotEmpty ? creditCards.first : loans.isNotEmpty ? loans.first : null;
+      });
+      
+      if (primaryCreditCard != null) {
+        print('Selected account for repayment: ${primaryCreditCard!['accountName']}');
+        print('Selected account balance: \$${primaryCreditCard!['currentBalance']}');
+        print('Selected account APR: ${primaryCreditCard!['interestRate']}%');
+        print('Selected account data: $primaryCreditCard');
+      } else {
+        print('No debt accounts found');
+      }
+      print('=== End Loading Debt Accounts Data ===');
+    } catch (e) {
+      print('Error loading debt account data: $e');
+      setState(() {
+        debtAccounts = [];
+        primaryCreditCard = null;
+        creditCards = [];
+      });
+    }
+  }
 
   // Mock data for dashboard
   final Map<String, dynamic> dashboardData = {
@@ -31,6 +78,11 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
     "lastSynced": "2 minutes ago",
     "isOffline": false,
   };
+
+  // Will be populated with real user data from storage
+  Map<String, dynamic>? primaryCreditCard;
+  List<Map<String, dynamic>> debtAccounts = [];
+  List<Map<String, dynamic>> creditCards = [];
 
   final List<Map<String, dynamic>> recentTransactions = [
     {
@@ -113,13 +165,42 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    WidgetsBinding.instance.addObserver(this);
+    _loadDebtAccountsData();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      // Refresh data when app becomes active (e.g., returning from account management)
+      print('=== App resumed, refreshing debt account data ===');
+      _loadDebtAccountsData();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh data when dependencies change (e.g., when returning from account management)
+    _loadDebtAccountsData();
+  }
+
+  // Add a method to force refresh when returning from account creation or deletion
+  void _refreshData() {
+    print('=== Forcing refresh of debt account data ===');
+    print('Current primaryCreditCard before refresh: ${primaryCreditCard?['accountName']}');
+    print('Current credit cards count before refresh: ${creditCards.length}');
+    _loadDebtAccountsData();
+    print('=== End forcing refresh ===');
   }
 
   Future<void> _handleRefresh() async {
@@ -176,7 +257,15 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
               subtitle: 'Add credit card or bank account',
               onTap: () {
                 Navigator.pop(context);
-                Navigator.pushNamed(context, '/account-management');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AccountManagement(
+                      onAccountCreated: _refreshData,
+                      onAccountDeleted: _refreshData,
+                    ),
+                  ),
+                );
               },
             ),
             _buildQuickActionItem(
@@ -294,7 +383,15 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
           onTap: (index) {
             switch (index) {
               case 1:
-                Navigator.pushNamed(context, '/account-management');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AccountManagement(
+                      onAccountCreated: _refreshData,
+                      onAccountDeleted: _refreshData,
+                    ),
+                  ),
+                );
                 break;
               case 2:
                 Navigator.pushNamed(context, '/add-transaction');
@@ -368,7 +465,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
 
               // Quick Stats Cards
               SizedBox(
-                height: 23.h,
+                height: 27.h,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.symmetric(horizontal: 2.w),
@@ -396,7 +493,11 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
               SizedBox(height: 3.h),
 
               // Full Repayment Timeframe Chart
-              FullRepaymentTimeframeWidget(),
+              FullRepaymentTimeframeWidget(
+                key: ValueKey('credit-cards-${creditCards.length}-${primaryCreditCard?['id'] ?? 'no-account'}'),
+                accountData: primaryCreditCard,
+                allCreditCards: creditCards,
+              ),
 
               SizedBox(height: 3.h),
 
@@ -439,7 +540,18 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin {
                 onAddExpense: () =>
                     Navigator.pushNamed(context, '/add-transaction'),
                 onPayBill: () =>
-                    Navigator.pushNamed(context, '/account-management'),
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => AccountManagement(
+                          onAccountCreated: _refreshData,
+                          onAccountDeleted: _refreshData,
+                        ),
+                      ),
+                    ).then((_) {
+                      // Refresh data when returning from account management
+                      _refreshData();
+                    }),
                 onViewBudget: () =>
                     Navigator.pushNamed(context, '/financial-reports'),
               ),
