@@ -807,7 +807,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                         // Use the index of the bar to get the correct strategy name
                         final strategyName = _lineOrder[barSpot.barIndex];
                         return LineTooltipItem(
-                          '$strategyName\n\${barSpot.y.toInt()}',
+                          '$strategyName\n\$${barSpot.y.toInt()}',
                           AppTheme.lightTheme.textTheme.bodyMedium!,
                         );
                       }).toList();
