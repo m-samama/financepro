@@ -438,47 +438,9 @@ class _AccountManagementState extends State<AccountManagement>
                       )
                     : _filteredAccounts.isEmpty
                         ? _buildEmptyState()
-                        : ListView.builder(
+                        : ListView(
                             padding: EdgeInsets.all(4.w),
-                            itemCount: _groupedAccounts.keys.length,
-                            itemBuilder: (context, index) {
-                              final type =
-                                  _groupedAccounts.keys.elementAt(index);
-                              final accounts = _groupedAccounts[type]!;
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (index > 0) SizedBox(height: 3.h),
-                                  Padding(
-                                    padding:
-                                        EdgeInsets.only(left: 2.w, bottom: 2.h),
-                                    child: Text(
-                                      type,
-                                      style: AppTheme
-                                          .lightTheme.textTheme.titleMedium
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  ...accounts
-                                      .map((account) => Padding(
-                                            padding:
-                                                EdgeInsets.only(bottom: 2.h),
-                                            child: AccountCardWidget(
-                                              account: account,
-                                              onTap: () =>
-                                                  _handleAccountTap(account),
-                                              onAction: (action) =>
-                                                  _handleAccountAction(
-                                                      account, action),
-                                            ),
-                                          ))
-                                      .toList(),
-                                ],
-                              );
-                            },
+                            children: _buildAccountListItems(),
                           ),
               ),
             ],
@@ -538,5 +500,51 @@ class _AccountManagementState extends State<AccountManagement>
         ),
       ),
     );
+  }
+
+  List<Widget> _buildAccountListItems() {
+    final groupedAccounts = _groupedAccounts;
+    final groupKeys = groupedAccounts.keys.toList();
+    
+    List<Widget> items = [];
+    
+    for (int i = 0; i < groupKeys.length; i++) {
+      final type = groupKeys[i];
+      final accounts = groupedAccounts[type]!;
+      
+      // Add spacing between groups (except before the first group)
+      if (i > 0) {
+        items.add(SizedBox(height: 3.h));
+      }
+      
+      // Add group header
+      items.add(
+        Padding(
+          padding: EdgeInsets.only(left: 2.w, bottom: 2.h),
+          child: Text(
+            type,
+            style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+      
+      // Add account cards
+      for (final account in accounts) {
+        items.add(
+          Padding(
+            padding: EdgeInsets.only(bottom: 2.h),
+            child: AccountCardWidget(
+              account: account,
+              onTap: () => _handleAccountTap(account),
+              onAction: (action) => _handleAccountAction(account, action),
+            ),
+          ),
+        );
+      }
+    }
+    
+    return items;
   }
 }

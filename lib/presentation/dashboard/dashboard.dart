@@ -24,6 +24,12 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
   bool _isRefreshing = false;
   final ScrollController _scrollController = ScrollController();
 
+  // Add a ValueNotifier to listen for changes in total monthly expenses
+  late ValueNotifier<double> _totalMonthlyExpensesNotifier;
+  
+  // Add a key for the ExpenseSummaryCardWidget to force rebuild
+  Key _expenseSummaryKey = UniqueKey();
+
   void _loadDebtAccountsData() async {
     try {
       final creditCards = await AccountStorageService.getAccountsByType('Credit Card');
@@ -43,12 +49,39 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
       
       final allDebtAccounts = [...creditCards, ...loans];
       
+      // Calculate dynamic dashboard data
+      double totalMonthlyExpenses = _calculateTotalMonthlyExpenses(allDebtAccounts);
+      double totalDebt = _calculateTotalDebt(allDebtAccounts);
+      double totalMonthlyInterest = _calculateTotalMonthlyInterest(allDebtAccounts);
+      
       setState(() {
         debtAccounts = allDebtAccounts;
         this.creditCards = creditCards; // Store all credit cards
         // Select the first credit card for repayment calculations, or first loan if no credit cards
         primaryCreditCard = creditCards.isNotEmpty ? creditCards.first : loans.isNotEmpty ? loans.first : null;
+        
+        // Update dashboard data with calculated values
+        dashboardData["totalMonthlyExpenses"] = totalMonthlyExpenses;
+        dashboardData["totalDebt"] = totalDebt;
+        dashboardData["monthlyInterest"] = totalMonthlyInterest;
+        dashboardData["upcomingPayments"] = allDebtAccounts.length; // Count of all debt accounts
+        
+        // Force rebuild of ExpenseSummaryCardWidget
+        _expenseSummaryKey = UniqueKey();
+        
+        print('=== Dashboard Data Updated ===');
+        print('Total monthly expenses: \$${totalMonthlyExpenses}');
+        print('Total debt: \$${totalDebt}');
+        print('Monthly interest: \$${totalMonthlyInterest}');
+        print('Upcoming payments: ${allDebtAccounts.length}');
+        print('=== End Dashboard Data Updated ===');
+        
+        // Update quick stats with calculated values
+        _updateQuickStats(allDebtAccounts);
       });
+      
+      // Update the ValueNotifier to trigger listeners
+      _totalMonthlyExpensesNotifier.value = totalMonthlyExpenses;
       
       if (primaryCreditCard != null) {
         print('Selected account for repayment: ${primaryCreditCard!['accountName']}');
@@ -65,16 +98,23 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
         debtAccounts = [];
         primaryCreditCard = null;
         creditCards = [];
+        dashboardData["totalMonthlyExpenses"] = 0.0;
+        dashboardData["totalDebt"] = 0.0;
+        dashboardData["monthlyInterest"] = 0.0;
+        dashboardData["upcomingPayments"] = 0;
+        _expenseSummaryKey = UniqueKey();
       });
+      _totalMonthlyExpensesNotifier.value = 0.0;
+      _updateQuickStats([]);
     }
   }
 
-  // Mock data for dashboard
-  final Map<String, dynamic> dashboardData = {
-    "totalMonthlyExpenses": 2847.32,
-    "upcomingPayments": 3,
-    "totalDebt": 45230.00,
-    "monthlyInterest": 734.00,
+  // Dynamic dashboard data that will be calculated from real account data
+  Map<String, dynamic> dashboardData = {
+    "totalMonthlyExpenses": 0.0,
+    "upcomingPayments": 0,
+    "totalDebt": 0.0,
+    "monthlyInterest": 0.0,
     "lastSynced": "2 minutes ago",
     "isOffline": false,
   };
@@ -137,24 +177,25 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     },
   ];
 
-  final List<Map<String, dynamic>> quickStats = [
+  // Dynamic quick stats that will be updated with real data
+  List<Map<String, dynamic>> quickStats = [
     {
       "title": "Upcoming Payments",
-      "value": "3",
+      "value": "0",
       "subtitle": "Due this week",
       "icon": "schedule",
       "color": "warning",
     },
     {
       "title": "Total Debt",
-      "value": "\$45,230",
+      "value": "\$0",
       "subtitle": "Across all accounts",
       "icon": "credit_card",
       "color": "error",
     },
     {
       "title": "Monthly Interest",
-      "value": "\$734",
+      "value": "\$0",
       "subtitle": "This month",
       "icon": "trending_up",
       "color": "primary",
@@ -165,8 +206,13 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    _totalMonthlyExpensesNotifier = ValueNotifier<double>(0.0);
     WidgetsBinding.instance.addObserver(this);
-    _loadDebtAccountsData();
+    
+    // Load data after the widget is built
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDebtAccountsData();
+    });
   }
 
   @override
@@ -174,6 +220,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     WidgetsBinding.instance.removeObserver(this);
     _tabController.dispose();
     _scrollController.dispose();
+    _totalMonthlyExpensesNotifier.dispose();
     super.dispose();
   }
 
@@ -194,13 +241,119 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     _loadDebtAccountsData();
   }
 
-  // Add a method to force refresh when returning from account creation or deletion
-  void _refreshData() {
+  // Enhanced refresh method with better error handling and notifications
+  void _refreshData() async {
     print('=== Forcing refresh of debt account data ===');
     print('Current primaryCreditCard before refresh: ${primaryCreditCard?['accountName']}');
     print('Current credit cards count before refresh: ${creditCards.length}');
-    _loadDebtAccountsData();
+    
+    // Show loading state
+    setState(() {
+      _isRefreshing = true;
+    });
+    
+    try {
+      _loadDebtAccountsData();
+    } catch (e) {
+      print('Error during refresh: $e');
+    } finally {
+      setState(() {
+        _isRefreshing = false;
+      });
+    }
+    
     print('=== End forcing refresh ===');
+  }
+
+  /// Calculate total monthly expenses from credit cards and loans
+  /// Now accepts accounts as parameter for more predictable calculations
+  double _calculateTotalMonthlyExpenses([List<Map<String, dynamic>>? accounts]) {
+    double total = 0.0;
+    final accountsToUse = accounts ?? debtAccounts;
+    
+    print('=== Calculating Total Monthly Expenses ===');
+    print('Using ${accountsToUse.length} accounts for calculation');
+    
+    // Calculate from provided accounts to ensure consistency and include all accounts
+    for (var account in accountsToUse) {
+      String accountType = account["type"] as String? ?? "";
+      
+      if (accountType == "Credit Card") {
+        // Sum minimum payments from credit cards
+        double minimumPayment = (account["minimumPayment"] as num?)?.toDouble() ?? 0.0;
+        total += minimumPayment;
+        print('Credit card: ${account["accountName"]} - Min payment: \$${minimumPayment}');
+      } else if (accountType == "Loan") {
+        // Sum monthly payments from loans
+        double monthlyPayment = (account["monthlyPayment"] as num?)?.toDouble() ?? 0.0;
+        total += monthlyPayment;
+        print('Loan: ${account["accountName"]} - Monthly payment: \$${monthlyPayment}');
+      }
+    }
+    
+    print('Total monthly expenses: \$${total}');
+    print('=== End Calculating Total Monthly Expenses ===');
+    
+    return total;
+  }
+
+  /// Calculate total debt across all debt accounts
+  double _calculateTotalDebt([List<Map<String, dynamic>>? accounts]) {
+    double total = 0.0;
+    final accountsToUse = accounts ?? debtAccounts;
+    
+    for (var account in accountsToUse) {
+      double balance = (account["currentBalance"] as num?)?.toDouble() ?? 0.0;
+      total += balance;
+    }
+    
+    return total;
+  }
+
+  /// Calculate total monthly interest across all debt accounts
+  double _calculateTotalMonthlyInterest([List<Map<String, dynamic>>? accounts]) {
+    double total = 0.0;
+    final accountsToUse = accounts ?? debtAccounts;
+    
+    for (var account in accountsToUse) {
+      double balance = (account["currentBalance"] as num?)?.toDouble() ?? 0.0;
+      double interestRate = (account["interestRate"] as num?)?.toDouble() ?? 0.0;
+      double monthlyInterest = (balance * interestRate) / 1200; // Convert annual rate to monthly
+      total += monthlyInterest;
+    }
+    
+    return total;
+  }
+
+  /// Update quick stats with calculated values
+  void _updateQuickStats([List<Map<String, dynamic>>? accounts]) {
+    final accountsToUse = accounts ?? debtAccounts;
+    double totalDebt = _calculateTotalDebt(accountsToUse);
+    double totalMonthlyInterest = _calculateTotalMonthlyInterest(accountsToUse);
+    
+    quickStats = [
+      {
+        "title": "Upcoming Payments",
+        "value": "${accountsToUse.length}",
+        "subtitle": "Due this week",
+        "icon": "schedule",
+        "color": "warning",
+      },
+      {
+        "title": "Total Debt",
+        "value": "\$${totalDebt.toStringAsFixed(0)}",
+        "subtitle": "Across all accounts",
+        "icon": "credit_card",
+        "color": "error",
+      },
+      {
+        "title": "Monthly Interest",
+        "value": "\$${totalMonthlyInterest.toStringAsFixed(0)}",
+        "subtitle": "This month",
+        "icon": "trending_up",
+        "color": "primary",
+      },
+    ];
   }
 
   Future<void> _handleRefresh() async {
@@ -208,12 +361,17 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
       _isRefreshing = true;
     });
 
-    // Simulate network call
-    await Future.delayed(const Duration(seconds: 2));
-
-    setState(() {
-      _isRefreshing = false;
-    });
+    try {
+      _loadDebtAccountsData();
+      // Simulate network call
+      await Future.delayed(const Duration(seconds: 1));
+    } catch (e) {
+      print('Error during manual refresh: $e');
+    } finally {
+      setState(() {
+        _isRefreshing = false;
+      });
+    }
   }
 
   void _showQuickActionSheet() {
@@ -255,9 +413,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
               icon: 'account_balance',
               title: 'New Account',
               subtitle: 'Add credit card or bank account',
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
-                Navigator.push(
+                final result = await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => AccountManagement(
@@ -266,6 +424,10 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                     ),
                   ),
                 );
+                // Refresh data after returning from account management
+                if (result != null || mounted) {
+                  _refreshData();
+                }
               },
             ),
             _buildQuickActionItem(
@@ -380,10 +542,10 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             Tab(text: 'Reports'),
             Tab(text: 'Settings'),
           ],
-          onTap: (index) {
+          onTap: (index) async {
             switch (index) {
               case 1:
-                Navigator.push(
+                final result = await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => AccountManagement(
@@ -392,6 +554,10 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                     ),
                   ),
                 );
+                // Refresh data after returning from account management
+                if (result != null || mounted) {
+                  _refreshData();
+                }
                 break;
               case 2:
                 Navigator.pushNamed(context, '/add-transaction');
@@ -450,14 +616,20 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
 
               SizedBox(height: 2.h),
 
-              // Total Monthly Expenses Card
-              ExpenseSummaryCardWidget(
-                totalExpenses: dashboardData["totalMonthlyExpenses"],
-                isVisible: _isExpenseVisible,
-                onVisibilityToggle: () {
-                  setState(() {
-                    _isExpenseVisible = !_isExpenseVisible;
-                  });
+              // Total Monthly Expenses Card with ValueListenableBuilder for automatic updates
+              ValueListenableBuilder<double>(
+                valueListenable: _totalMonthlyExpensesNotifier,
+                builder: (context, totalExpenses, child) {
+                  return ExpenseSummaryCardWidget(
+                    key: _expenseSummaryKey,
+                    totalExpenses: totalExpenses,
+                    isVisible: _isExpenseVisible,
+                    onVisibilityToggle: () {
+                      setState(() {
+                        _isExpenseVisible = !_isExpenseVisible;
+                      });
+                    },
+                  );
                 },
               ),
 
@@ -539,19 +711,21 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
               QuickActionsWidget(
                 onAddExpense: () =>
                     Navigator.pushNamed(context, '/add-transaction'),
-                onPayBill: () =>
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AccountManagement(
-                          onAccountCreated: _refreshData,
-                          onAccountDeleted: _refreshData,
-                        ),
+                onPayBill: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AccountManagement(
+                        onAccountCreated: _refreshData,
+                        onAccountDeleted: _refreshData,
                       ),
-                    ).then((_) {
-                      // Refresh data when returning from account management
-                      _refreshData();
-                    }),
+                    ),
+                  );
+                  // Refresh data when returning from account management
+                  if (result != null || mounted) {
+                    _refreshData();
+                  }
+                },
                 onViewBudget: () =>
                     Navigator.pushNamed(context, '/financial-reports'),
               ),
