@@ -23,9 +23,9 @@ class AccountManagement extends StatefulWidget {
   State<AccountManagement> createState() => _AccountManagementState();
 }
 
-class _AccountManagementState extends State<AccountManagement>
-    with TickerProviderStateMixin {
+class _AccountManagementState extends State<AccountManagement> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _selectedFilter = 'All';
   bool _isLoading = false;
 
@@ -71,6 +71,7 @@ class _AccountManagementState extends State<AccountManagement>
     return filtered;
   }
 
+  // REPLICATED: Same grouping method as original
   Map<String, List<Map<String, dynamic>>> get _groupedAccounts {
     final filtered = _filteredAccounts;
     final Map<String, List<Map<String, dynamic>>> grouped = {};
@@ -89,7 +90,58 @@ class _AccountManagementState extends State<AccountManagement>
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccountsFromStorage();
+    _setupScrollController();
+  }
+
+  void _setupScrollController() {
+    _scrollController.addListener(() {
+      // Calculate maximum scroll extent based on content
+      final maxScrollExtent = _calculateMaxScrollExtent();
+      
+      if (_scrollController.offset > maxScrollExtent) {
+        // Hard stop at 10 pixels after last card
+        _scrollController.jumpTo(maxScrollExtent);
+      }
+    });
+  }
+
+  double _calculateMaxScrollExtent() {
+    if (_filteredAccounts.isEmpty) return 0.0;
+    
+    // Calculate approximate content height
+    final groupCount = _groupedAccounts.keys.length;
+    final totalAccounts = _filteredAccounts.length;
+    
+    // Estimated heights (adjust these based on your actual card sizes)
+    const double cardHeight = 120.0; // Approximate height of AccountCardWidget
+    const double headerHeight = 40.0; // Height of group headers
+    const double cardSpacing = 16.0; // Bottom padding between cards
+    const double groupSpacing = 24.0; // Spacing between groups
+    const double topPadding = 32.0; // Top padding
+    
+    double totalHeight = topPadding;
+    totalHeight += (groupCount * headerHeight); // Group headers
+    totalHeight += (totalAccounts * cardHeight); // All cards
+    totalHeight += (totalAccounts * cardSpacing); // Card spacing
+    totalHeight += ((groupCount - 1) * groupSpacing); // Group spacing
+    
+    // Get viewport height
+    final viewportHeight = _scrollController.hasClients 
+        ? _scrollController.position.viewportDimension 
+        : MediaQuery.of(context).size.height * 0.6; // Approximate
+    
+    // Calculate max scroll with 10px hard stop after content
+    final maxScroll = (totalHeight - viewportHeight) + 10.0;
+    
+    return maxScroll > 0 ? maxScroll : 0.0;
   }
 
   Future<void> _refreshAccounts() async {
@@ -111,6 +163,25 @@ class _AccountManagementState extends State<AccountManagement>
           duration: Duration(seconds: 2),
         ),
       );
+    }
+  }
+
+  void _loadAccountsFromStorage() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final accounts = await AccountStorageService.getAccounts();
+      setState(() {
+        _accounts = accounts;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading accounts: $e');
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
 
@@ -145,31 +216,6 @@ class _AccountManagementState extends State<AccountManagement>
         },
       ),
     );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAccountsFromStorage();
-  }
-
-  void _loadAccountsFromStorage() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final accounts = await AccountStorageService.getAccounts();
-      setState(() {
-        _accounts = accounts;
-        _isLoading = false;
-      });
-    } catch (e) {
-      print('Error loading accounts: $e');
-      setState(() {
-        _isLoading = false;
-      });
-    }
   }
 
   void _handleNewAccountCreated(Map<String, dynamic> newAccount) async {
@@ -428,7 +474,7 @@ class _AccountManagementState extends State<AccountManagement>
                 ),
               ),
 
-              // Account List
+              // Account List - EXACT REPLICATION OF ORIGINAL METHOD
               Expanded(
                 child: _isLoading
                     ? Center(
@@ -438,9 +484,41 @@ class _AccountManagementState extends State<AccountManagement>
                       )
                     : _filteredAccounts.isEmpty
                         ? _buildEmptyState()
-                        : ListView(
+                        : ListView.builder(
+                            controller: _scrollController,
                             padding: EdgeInsets.all(4.w),
-                            children: _buildAccountListItems(),
+                            physics: const ClampingScrollPhysics(), // Prevents over-scroll
+                            itemCount: _groupedAccounts.keys.length,
+                            itemBuilder: (context, index) {
+                              final type = _groupedAccounts.keys.elementAt(index);
+                              final accounts = _groupedAccounts[type]!;
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (index > 0) SizedBox(height: 3.h),
+                                  Padding(
+                                    padding: EdgeInsets.only(left: 2.w, bottom: 2.h),
+                                    child: Text(
+                                      type,
+                                      style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  ...accounts
+                                      .map((account) => Padding(
+                                            padding: EdgeInsets.only(bottom: 2.h),
+                                            child: AccountCardWidget(
+                                              account: account,
+                                              onTap: () => _handleAccountTap(account),
+                                              onAction: (action) => _handleAccountAction(account, action),
+                                            ),
+                                          ))
+                                      .toList(),
+                                ],
+                              );
+                            },
                           ),
               ),
             ],
@@ -500,51 +578,5 @@ class _AccountManagementState extends State<AccountManagement>
         ),
       ),
     );
-  }
-
-  List<Widget> _buildAccountListItems() {
-    final groupedAccounts = _groupedAccounts;
-    final groupKeys = groupedAccounts.keys.toList();
-    
-    List<Widget> items = [];
-    
-    for (int i = 0; i < groupKeys.length; i++) {
-      final type = groupKeys[i];
-      final accounts = groupedAccounts[type]!;
-      
-      // Add spacing between groups (except before the first group)
-      if (i > 0) {
-        items.add(SizedBox(height: 3.h));
-      }
-      
-      // Add group header
-      items.add(
-        Padding(
-          padding: EdgeInsets.only(left: 2.w, bottom: 2.h),
-          child: Text(
-            type,
-            style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      );
-      
-      // Add account cards
-      for (final account in accounts) {
-        items.add(
-          Padding(
-            padding: EdgeInsets.only(bottom: 2.h),
-            child: AccountCardWidget(
-              account: account,
-              onTap: () => _handleAccountTap(account),
-              onAction: (action) => _handleAccountAction(account, action),
-            ),
-          ),
-        );
-      }
-    }
-    
-    return items;
   }
 }
