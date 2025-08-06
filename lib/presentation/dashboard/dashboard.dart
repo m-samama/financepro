@@ -494,7 +494,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             ),
             SizedBox(width: 2.w),
             Text(
-              'FinanceTracker Pro',
+              'ProsperPro',
               style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
                 color: AppTheme.lightTheme.colorScheme.onPrimary,
                 fontWeight: FontWeight.w600,
