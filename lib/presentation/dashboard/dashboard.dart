@@ -659,17 +659,17 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
 
               SizedBox(height: 3.h),
 
-              // Spending Chart
-              SpendingChartWidget(),
-
-              SizedBox(height: 3.h),
-
               // Full Repayment Timeframe Chart
               FullRepaymentTimeframeWidget(
                 key: ValueKey('credit-cards-${creditCards.length}-${primaryCreditCard?['id'] ?? 'no-account'}'),
                 accountData: primaryCreditCard,
                 allCreditCards: creditCards,
               ),
+
+              SizedBox(height: 3.h),
+
+              // Spending Chart
+              SpendingChartWidget(),
 
               SizedBox(height: 3.h),
 
