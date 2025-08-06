@@ -139,7 +139,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   },
                 ),
                 SizedBox(height: 2.h),
-
+                /*
                 // Account Number
                 TextFormField(
                   controller: _accountNumberController,
@@ -157,7 +157,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   ),
                 ),
                 SizedBox(height: 2.h),
-
+                */  
                 // Balance
                 TextFormField(
                   controller: _balanceController,
@@ -214,7 +214,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    keyboardType: TextInputType.number,
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
                   ),
                 ],
 

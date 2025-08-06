@@ -538,9 +538,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
           tabs: const [
             Tab(text: 'Dashboard'),
             Tab(text: 'Accounts'),
-            Tab(text: 'Transactions'),
             Tab(text: 'Reports'),
             Tab(text: 'Settings'),
+            Tab(text: 'Coming Soon\nTransactions'),
           ],
           onTap: (index) async {
             switch (index) {
@@ -560,13 +560,13 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                 }
                 break;
               case 2:
-                Navigator.pushNamed(context, '/add-transaction');
-                break;
-              case 3:
                 Navigator.pushNamed(context, '/financial-reports');
                 break;
-              case 4:
+              case 3:
                 Navigator.pushNamed(context, '/settings');
+                break;
+              case 4:
+                Navigator.pushNamed(context, '/add-transaction');
                 break;
             }
           },

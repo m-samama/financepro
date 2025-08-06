@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+/*import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
@@ -173,7 +173,7 @@ class _AddTransactionState extends State<AddTransaction> {
         leading: TextButton(
           onPressed: _cancelTransaction,
           child: Text(
-            'Cancel',
+            '<-',
             style: TextStyle(
               color: AppTheme.lightTheme.appBarTheme.foregroundColor,
               fontSize: 14.sp,
@@ -355,3 +355,4 @@ class _AddTransactionState extends State<AddTransaction> {
     );
   }
 }
+*/

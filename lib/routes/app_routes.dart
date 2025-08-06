@@ -12,7 +12,7 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
-  static const String addTransaction = '/add-transaction';
+  //static const String addTransaction = '/add-transaction';
 
   static Map<String, WidgetBuilder> routes = {
     initial: (context) => Dashboard(),
@@ -20,7 +20,7 @@ class AppRoutes {
     settings: (context) => Settings(),
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
-    addTransaction: (context) => AddTransaction(),
+    //addTransaction: (context) => AddTransaction(),
     // TODO: Add your other routes here
   };
 }

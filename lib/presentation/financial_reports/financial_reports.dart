@@ -214,7 +214,7 @@ class _FinancialReportsState extends State<FinancialReports>
 
   Widget _buildSummaryCards() {
     return SizedBox(
-        height: 12.h,
+        height: 19.h,
         child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: 4.w),

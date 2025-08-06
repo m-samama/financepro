@@ -71,7 +71,6 @@ class _AccountManagementState extends State<AccountManagement> {
     return filtered;
   }
 
-  // REPLICATED: Same grouping method as original
   Map<String, List<Map<String, dynamic>>> get _groupedAccounts {
     final filtered = _filteredAccounts;
     final Map<String, List<Map<String, dynamic>>> grouped = {};
@@ -98,50 +97,7 @@ class _AccountManagementState extends State<AccountManagement> {
   void initState() {
     super.initState();
     _loadAccountsFromStorage();
-    _setupScrollController();
-  }
-
-  void _setupScrollController() {
-    _scrollController.addListener(() {
-      // Calculate maximum scroll extent based on content
-      final maxScrollExtent = _calculateMaxScrollExtent();
-      
-      if (_scrollController.offset > maxScrollExtent) {
-        // Hard stop at 10 pixels after last card
-        _scrollController.jumpTo(maxScrollExtent);
-      }
-    });
-  }
-
-  double _calculateMaxScrollExtent() {
-    if (_filteredAccounts.isEmpty) return 0.0;
-    
-    // Calculate approximate content height
-    final groupCount = _groupedAccounts.keys.length;
-    final totalAccounts = _filteredAccounts.length;
-    
-    // Estimated heights (adjust these based on your actual card sizes)
-    const double cardHeight = 120.0; // Approximate height of AccountCardWidget
-    const double headerHeight = 40.0; // Height of group headers
-    const double cardSpacing = 16.0; // Bottom padding between cards
-    const double groupSpacing = 24.0; // Spacing between groups
-    const double topPadding = 32.0; // Top padding
-    
-    double totalHeight = topPadding;
-    totalHeight += (groupCount * headerHeight); // Group headers
-    totalHeight += (totalAccounts * cardHeight); // All cards
-    totalHeight += (totalAccounts * cardSpacing); // Card spacing
-    totalHeight += ((groupCount - 1) * groupSpacing); // Group spacing
-    
-    // Get viewport height
-    final viewportHeight = _scrollController.hasClients 
-        ? _scrollController.position.viewportDimension 
-        : MediaQuery.of(context).size.height * 0.6; // Approximate
-    
-    // Calculate max scroll with 10px hard stop after content
-    final maxScroll = (totalHeight - viewportHeight) + 10.0;
-    
-    return maxScroll > 0 ? maxScroll : 0.0;
+    // Removed _setupScrollController() - this was causing the scrolling issues
   }
 
   Future<void> _refreshAccounts() async {
@@ -474,7 +430,7 @@ class _AccountManagementState extends State<AccountManagement> {
                 ),
               ),
 
-              // Account List - EXACT REPLICATION OF ORIGINAL METHOD
+              // Account List - Fixed scrolling behavior
               Expanded(
                 child: _isLoading
                     ? Center(
@@ -487,7 +443,7 @@ class _AccountManagementState extends State<AccountManagement> {
                         : ListView.builder(
                             controller: _scrollController,
                             padding: EdgeInsets.all(4.w),
-                            physics: const ClampingScrollPhysics(), // Prevents over-scroll
+                            physics: const BouncingScrollPhysics(), // Natural bounce behavior
                             itemCount: _groupedAccounts.keys.length,
                             itemBuilder: (context, index) {
                               final type = _groupedAccounts.keys.elementAt(index);
