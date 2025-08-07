@@ -61,7 +61,7 @@ class QuickActionsWidget extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             color: AppTheme.lightTheme.colorScheme.scrim
-                                .withOpacity(0.6),
+                                .withOpacity(0.3),
                           ),
                           child: Center(
                             child: Text(
@@ -123,7 +123,7 @@ class QuickActionsWidget extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             color: AppTheme.lightTheme.colorScheme.scrim
-                                .withOpacity(0.6),
+                                .withOpacity(0.3),
                           ),
                           child: Center(
                             child: Text(
