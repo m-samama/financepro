@@ -213,7 +213,7 @@ class _SpendingChartWidgetState extends State<SpendingChartWidget> {
               child: Container(
                 decoration: BoxDecoration(
                   // Semi-transparent background
-                  color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.6),
+                  color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
                 ),
                 child: Center(
                   child: Column(

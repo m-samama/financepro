@@ -57,7 +57,7 @@ class RecentTransactionsWidget extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   // Semi-transparent background, consistent with the chart
-                  color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.6),
+                  color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
                 ),
                 child: Center(
                   child: Column(
@@ -70,7 +70,7 @@ class RecentTransactionsWidget extends StatelessWidget {
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        'Coming Soon',
+                        'Premium Features\nComing Soon',
                         style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
                           color: AppTheme.lightTheme.colorScheme.onPrimary,
                           fontWeight: FontWeight.bold,
