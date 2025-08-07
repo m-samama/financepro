@@ -205,7 +205,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _totalMonthlyExpensesNotifier = ValueNotifier<double>(0.0);
     WidgetsBinding.instance.addObserver(this);
     
@@ -541,6 +541,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             Tab(text: 'Reports'),
             Tab(text: 'Settings'),
             Tab(text: 'Coming Soon\nTransactions'),
+            Tab(text: 'Coming Soon\nLearning Center'),
           ],
           onTap: (index) async {
             switch (index) {
@@ -567,6 +568,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                 break;
               case 4:
                 Navigator.pushNamed(context, '/add-transaction');
+                break;
+              case 5:
+                Navigator.pushNamed(context, '/add-learning-center');
                 break;
             }
           },
