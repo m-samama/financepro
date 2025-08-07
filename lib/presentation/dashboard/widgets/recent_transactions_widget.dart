@@ -31,19 +31,58 @@ class RecentTransactionsWidget extends StatelessWidget {
           ),
         ],
       ),
-      child: ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: transactions.length > 5 ? 5 : transactions.length,
-        separatorBuilder: (context, index) => Divider(
-          height: 1,
-          color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.2),
-          indent: 20.w,
+      // Use ClipRRect to ensure the overlay's corners are also rounded
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            // Your existing transaction list
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: transactions.length > 5 ? 5 : transactions.length,
+              separatorBuilder: (context, index) => Divider(
+                height: 1,
+                color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.2),
+                indent: 20.w,
+              ),
+              itemBuilder: (context, index) {
+                final transaction = transactions[index];
+                return _buildTransactionItem(transaction);
+              },
+            ),
+
+            // NEW: "Coming Soon" Overlay
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  // Semi-transparent background, consistent with the chart
+                  color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.6),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.rocket_launch_outlined,
+                        color: AppTheme.lightTheme.colorScheme.onPrimary,
+                        size: 48,
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        'Coming Soon',
+                        style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
+                          color: AppTheme.lightTheme.colorScheme.onPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        itemBuilder: (context, index) {
-          final transaction = transactions[index];
-          return _buildTransactionItem(transaction);
-        },
       ),
     );
   }
