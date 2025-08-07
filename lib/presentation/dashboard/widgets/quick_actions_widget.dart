@@ -45,12 +45,38 @@ class QuickActionsWidget extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _buildActionButton(
-                  icon: 'add_circle_outline',
-                  title: 'Add Expense',
-                  subtitle: 'Record new transaction',
-                  color: AppTheme.lightTheme.colorScheme.primary,
-                  onTap: onAddExpense,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    children: [
+                      _buildActionButton(
+                        icon: 'add_circle_outline',
+                        title: 'Add Expense',
+                        subtitle: 'Record transaction',
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                        onTap: onAddExpense,
+                      ),
+                      // Overlay for "Add Expense"
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.lightTheme.colorScheme.scrim
+                                .withOpacity(0.6),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Coming Soon',
+                              style: AppTheme.lightTheme.textTheme.bodyLarge
+                                  ?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               SizedBox(width: 3.w),
@@ -72,21 +98,47 @@ class QuickActionsWidget extends StatelessWidget {
                 child: _buildActionButton(
                   icon: 'pie_chart',
                   title: 'View Budget',
-                  subtitle: 'Check spending limits',
+                  subtitle: 'Check spending',
                   color: AppTheme.getSuccessColor(),
                   onTap: onViewBudget,
                 ),
               ),
               SizedBox(width: 3.w),
               Expanded(
-                child: _buildActionButton(
-                  icon: 'insights',
-                  title: 'Reports',
-                  subtitle: 'Financial insights',
-                  color: const Color(0xFF9C27B0),
-                  onTap: () {
-                    // Handle reports action
-                  },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    children: [
+                      _buildActionButton(
+                        icon: 'insights',
+                        title: 'Reports',
+                        subtitle: 'Financial insights',
+                        color: const Color(0xFF9C27B0),
+                        onTap: () {
+                          // Handle reports action
+                        },
+                      ),
+                      // Overlay for "Reports"
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.lightTheme.colorScheme.scrim
+                                .withOpacity(0.6),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Coming Soon',
+                              style: AppTheme.lightTheme.textTheme.bodyLarge
+                                  ?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -106,6 +158,8 @@ class QuickActionsWidget extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        // NEW: Enforce a uniform height for all buttons
+        width: 22.h,
         padding: EdgeInsets.all(4.w),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
