@@ -37,6 +37,15 @@ class _AccountManagementState extends State<AccountManagement> {
     'Overdue Payments'
   ];
 
+  // Map from filter label -> stored type value
+  final Map<String, String?> _filterMapping = {
+    'All': null,
+    'Credit Cards': 'Credit Card',
+    'Loans': 'Loan',
+    'Bank Accounts': 'Bank Account',
+    'Overdue Payments': null, // special case handled separately
+  };
+
   // Accounts list - will be loaded from storage
   List<Map<String, dynamic>> _accounts = [];
 
@@ -45,26 +54,37 @@ class _AccountManagementState extends State<AccountManagement> {
 
     // Apply search filter
     if (_searchController.text.isNotEmpty) {
+      final searchTerm = _searchController.text.toLowerCase().trim();
       filtered = filtered.where((account) {
-        final searchTerm = _searchController.text.toLowerCase();
-        return (account["accountName"] as String)
-                .toLowerCase()
-                .contains(searchTerm) ||
-            (account["institutionName"] as String)
-                .toLowerCase()
-                .contains(searchTerm);
+        final accountName =
+            (account["accountName"] ?? '').toString().toLowerCase();
+        final institutionName =
+            (account["institutionName"] ?? '').toString().toLowerCase();
+        return accountName.contains(searchTerm) ||
+            institutionName.contains(searchTerm);
       }).toList();
     }
 
     // Apply category filter
     if (_selectedFilter != 'All') {
       if (_selectedFilter == 'Overdue Payments') {
-        filtered =
-            filtered.where((account) => account["isOverdue"] == true).toList();
+        filtered = filtered.where((account) {
+          final overdueVal = account["isOverdue"];
+          if (overdueVal is bool) return overdueVal;
+          if (overdueVal is String) {
+            return overdueVal.toLowerCase() == 'true';
+          }
+          if (overdueVal is num) {
+            return overdueVal != 0;
+          }
+          return false;
+        }).toList();
       } else {
-        filtered = filtered
-            .where((account) => account["type"] == _selectedFilter)
-            .toList();
+        final mappedType = _filterMapping[_selectedFilter];
+        filtered = filtered.where((account) {
+          final type = (account["type"] ?? '').toString().toLowerCase().trim();
+          return type == (mappedType ?? '').toLowerCase().trim();
+        }).toList();
       }
     }
 
@@ -76,7 +96,7 @@ class _AccountManagementState extends State<AccountManagement> {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
 
     for (final account in filtered) {
-      final type = account["type"] as String;
+      final type = account["type"]?.toString() ?? 'Other';
       if (!grouped.containsKey(type)) {
         grouped[type] = [];
       }
@@ -97,7 +117,6 @@ class _AccountManagementState extends State<AccountManagement> {
   void initState() {
     super.initState();
     _loadAccountsFromStorage();
-    // Removed _setupScrollController() - this was causing the scrolling issues
   }
 
   Future<void> _refreshAccounts() async {
@@ -105,7 +124,6 @@ class _AccountManagementState extends State<AccountManagement> {
       _isLoading = true;
     });
 
-    // Simulate API call
     await Future.delayed(const Duration(seconds: 2));
 
     setState(() {
@@ -142,23 +160,21 @@ class _AccountManagementState extends State<AccountManagement> {
   }
 
   void _showAddAccountBottomSheet() {
-    // Add haptic feedback
     HapticFeedback.lightImpact();
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => AddAccountBottomSheet(
         onAccountTypeSelected: (type) {
-          // Add visual feedback
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Selected: $type'),
               duration: const Duration(milliseconds: 500),
             ),
           );
-          
+
           Navigator.pop(context);
           Navigator.push(
             context,
@@ -176,18 +192,11 @@ class _AccountManagementState extends State<AccountManagement> {
 
   void _handleNewAccountCreated(Map<String, dynamic> newAccount) async {
     try {
-      // Save the new account to storage
       await AccountStorageService.saveAccount(newAccount);
-      
-      // Update the local list
       setState(() {
         _accounts.add(newAccount);
       });
-      
-      // Notify parent widget that an account was created
       widget.onAccountCreated?.call();
-      
-      // Show success message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${newAccount["accountName"]} added successfully!'),
@@ -199,7 +208,7 @@ class _AccountManagementState extends State<AccountManagement> {
       print('Error saving account: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error saving account. Please try again.'),
+          content: const Text('Error saving account. Please try again.'),
           backgroundColor: AppTheme.getErrorColor(),
           duration: const Duration(seconds: 2),
         ),
@@ -208,7 +217,6 @@ class _AccountManagementState extends State<AccountManagement> {
   }
 
   void _handleAccountTap(Map<String, dynamic> account) {
-    // Navigate to detailed account view
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Opening ${account["accountName"]}...'),
@@ -267,17 +275,11 @@ class _AccountManagementState extends State<AccountManagement> {
           TextButton(
             onPressed: () async {
               try {
-                // Remove from storage
                 await AccountStorageService.deleteAccount(account["id"]);
-                
-                // Remove from local list
                 setState(() {
                   _accounts.removeWhere((acc) => acc["id"] == account["id"]);
                 });
-                
-                // Notify parent widget that an account was deleted
                 widget.onAccountDeleted?.call();
-                
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -290,7 +292,8 @@ class _AccountManagementState extends State<AccountManagement> {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Error deleting account. Please try again.'),
+                    content: const Text(
+                        'Error deleting account. Please try again.'),
                     backgroundColor: AppTheme.getErrorColor(),
                     duration: const Duration(seconds: 2),
                   ),
@@ -430,7 +433,7 @@ class _AccountManagementState extends State<AccountManagement> {
                 ),
               ),
 
-              // Account List - Fixed scrolling behavior
+              // Account List
               Expanded(
                 child: _isLoading
                     ? Center(
@@ -443,10 +446,11 @@ class _AccountManagementState extends State<AccountManagement> {
                         : ListView.builder(
                             controller: _scrollController,
                             padding: EdgeInsets.all(4.w),
-                            physics: const BouncingScrollPhysics(), // Natural bounce behavior
+                            physics: const BouncingScrollPhysics(),
                             itemCount: _groupedAccounts.keys.length,
                             itemBuilder: (context, index) {
-                              final type = _groupedAccounts.keys.elementAt(index);
+                              final type =
+                                  _groupedAccounts.keys.elementAt(index);
                               final accounts = _groupedAccounts[type]!;
 
                               return Column(
@@ -454,21 +458,28 @@ class _AccountManagementState extends State<AccountManagement> {
                                 children: [
                                   if (index > 0) SizedBox(height: 3.h),
                                   Padding(
-                                    padding: EdgeInsets.only(left: 2.w, bottom: 2.h),
+                                    padding: EdgeInsets.only(
+                                        left: 2.w, bottom: 2.h),
                                     child: Text(
                                       type,
-                                      style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                                      style: AppTheme
+                                          .lightTheme.textTheme.titleMedium
+                                          ?.copyWith(
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
                                   ...accounts
                                       .map((account) => Padding(
-                                            padding: EdgeInsets.only(bottom: 2.h),
+                                            padding: EdgeInsets.only(
+                                                bottom: 2.h),
                                             child: AccountCardWidget(
                                               account: account,
-                                              onTap: () => _handleAccountTap(account),
-                                              onAction: (action) => _handleAccountAction(account, action),
+                                              onTap: () =>
+                                                  _handleAccountTap(account),
+                                              onAction: (action) =>
+                                                  _handleAccountAction(
+                                                      account, action),
                                             ),
                                           ))
                                       .toList(),
@@ -489,7 +500,8 @@ class _AccountManagementState extends State<AccountManagement> {
             AppTheme.lightTheme.floatingActionButtonTheme.foregroundColor,
         child: CustomIconWidget(
           iconName: 'add',
-          color: AppTheme.lightTheme.floatingActionButtonTheme.foregroundColor!,
+          color: AppTheme
+              .lightTheme.floatingActionButtonTheme.foregroundColor!,
           size: 24,
         ),
       ),

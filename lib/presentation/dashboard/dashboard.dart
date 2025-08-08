@@ -439,7 +439,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                     child: Container(
                       margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 0.5.h),
                       decoration: BoxDecoration(
-                        color: AppTheme.lightTheme.colorScheme.scrim.withValues(alpha: 0.7),
+                        color: AppTheme.lightTheme.colorScheme.scrim.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Center(
@@ -473,7 +473,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                     child: Container(
                       margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 0.5.h),
                       decoration: BoxDecoration(
-                        color: AppTheme.lightTheme.colorScheme.scrim.withValues(alpha: 0.7),
+                        color: AppTheme.lightTheme.colorScheme.scrim.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Center(
