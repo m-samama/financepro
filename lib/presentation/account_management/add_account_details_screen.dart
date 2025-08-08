@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import '../../core/app_export.dart';
 import '../../core/services/account_storage_service.dart';
@@ -192,7 +193,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     controller: _dueDateController,
                     decoration: InputDecoration(
                       labelText: 'Due Date',
-                      hintText: 'e.g. 15th of each month',
+                      hintText: 'MM/DD/YYYY',
                       prefixIcon: CustomIconWidget(
                         iconName: 'date_range',
                         color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
@@ -202,6 +203,15 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _DateSlashFormatter(),
+                    ],
+                    validator: (value) {
+                      if (value == null || value.isEmpty) return 'Please enter due date';
+                      return _parseMmDdYyyy(value) == null ? 'Enter a valid date (MM/DD/YYYY)' : null;
+                    },
                   ),
                   SizedBox(height: 2.h),
                   TextFormField(
@@ -322,6 +332,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       double balance = double.tryParse(_balanceController.text) ?? 0.0;
       double interestRate = double.tryParse(_interestRateController.text) ?? 18.99;
       double creditLimit = double.tryParse(_creditLimitController.text) ?? 10000.0;
+      final DateTime dueDate = _parseMmDdYyyy(_dueDateController.text) ?? DateTime.now().add(const Duration(days: 30));
       
       // Calculate minimum payment (typically 1-3% of balance + interest)
       double minimumPayment = (balance * 0.02) + (balance * (interestRate / 100) / 12);
@@ -330,14 +341,17 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       accountData.addAll({
         "availableCredit": (creditLimit - balance).clamp(0, creditLimit),
         "creditLimit": creditLimit,
-        "nextPaymentDate": _dueDateController.text.isNotEmpty ? _dueDateController.text : "2024-01-15",
+        // Store as serializable fields; DateTime is held in local variable for app logic
+        "nextPaymentDate": dueDate.toIso8601String(),
+        "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
         "minimumPayment": minimumPayment,
         "interestRate": interestRate, // Add APR for credit cards
       });
     } else if (widget.accountType == 'Loan') {
       accountData.addAll({
         "monthlyPayment": 250.00,
-        "nextPaymentDate": "2024-01-20",
+        "nextPaymentDate": DateTime.now().add(const Duration(days: 30)).toIso8601String(),
+        "nextPaymentDateEpoch": DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch,
         "interestRate": double.tryParse(_interestRateController.text) ?? 5.0,
       });
     } else if (widget.accountType == 'Bank Account') {
@@ -380,5 +394,43 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _interestRateController.dispose();
     _creditLimitController.dispose();
     super.dispose();
+  }
+}
+
+/// InputFormatter that auto-inserts '/' after MM and DD while typing (MM/DD/YYYY)
+class _DateSlashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final buffer = StringBuffer();
+    for (int i = 0; i < digits.length && i < 8; i++) {
+      if (i == 2 || i == 4) buffer.write('/');
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+    // Place cursor at end of formatted text so it "skips" over inserted '/'
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+/// Parse MM/DD/YYYY into a DateTime; returns null if invalid
+DateTime? _parseMmDdYyyy(String? input) {
+  if (input == null) return null;
+  final match = RegExp(r'^(\d{2})\/(\d{2})\/(\d{4})$').firstMatch(input.trim());
+  if (match == null) return null;
+  final month = int.tryParse(match.group(1)!);
+  final day = int.tryParse(match.group(2)!);
+  final year = int.tryParse(match.group(3)!);
+  if (month == null || day == null || year == null) return null;
+  try {
+    final dt = DateTime(year, month, day);
+    // Validate that DateTime didn't overflow (e.g., 02/30/2024)
+    if (dt.month != month || dt.day != day || dt.year != year) return null;
+    return dt;
+  } catch (_) {
+    return null;
   }
 }
