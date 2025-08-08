@@ -401,15 +401,6 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             ),
             SizedBox(height: 3.h),
             _buildQuickActionItem(
-              icon: 'add',
-              title: 'New Transaction',
-              subtitle: 'Add income or expense',
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/add-transaction');
-              },
-            ),
-            _buildQuickActionItem(
               icon: 'account_balance',
               title: 'New Account',
               subtitle: 'Add credit card or bank account',
@@ -428,6 +419,15 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                 if (result != null || mounted) {
                   _refreshData();
                 }
+              },
+            ),
+            _buildQuickActionItem(
+              icon: 'add',
+              title: 'New Transaction',
+              subtitle: 'Add income or expense',
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, '/add-transaction');
               },
             ),
             _buildQuickActionItem(
