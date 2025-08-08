@@ -72,12 +72,20 @@ class ExpenseSummaryCardWidget extends StatelessWidget {
           ),
           SizedBox(height: 2.h),
           isVisible
-              ? Text(
-                  '\$${totalExpenses.toStringAsFixed(2)}',
-                  style: AppTheme.lightTheme.textTheme.displayMedium?.copyWith(
-                    color: AppTheme.lightTheme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 36.sp,
+              ? SizedBox(
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _formatCurrencyWithCommas(totalExpenses),
+                      style: AppTheme.lightTheme.textTheme.displayMedium?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 36.sp,
+                      ),
+                      softWrap: false,
+                    ),
                   ),
                 )
               : Container(
@@ -121,4 +129,16 @@ class ExpenseSummaryCardWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatCurrencyWithCommas(num value) {
+  final String digits = value.toStringAsFixed(2);
+  final parts = digits.split('.');
+  final intPart = parts[0];
+  final fracPart = parts.length > 1 ? parts[1] : '00';
+  final withCommas = intPart.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (m) => ',',
+  );
+  return '\$' + withCommas + '.' + fracPart;
 }
