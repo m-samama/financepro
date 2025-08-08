@@ -759,30 +759,55 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       },
                     ),
                   ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      interval: _calculateSmartInterval(),
-                      getTitlesWidget: (value, meta) {
-                        return SideTitleWidget(
-                          axisSide: meta.axisSide,
-                          child: Container(
-                            constraints: BoxConstraints(maxWidth: 35),
-                            child: Text(
-                              _formatCurrencyForAxis(value),
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                                fontSize: 9.sp,
-                              ),
-                              textAlign: TextAlign.right,
-                              overflow: TextOverflow.visible,
-                            ),
-                          ),
-                        );
-                      },
-                      reservedSize: 40,
-                    ),
-                  ),
+                  // [!code word:leftTitles]
+leftTitles: AxisTitles(
+  sideTitles: SideTitles(
+    showTitles: true,
+    interval: _calculateSmartInterval(),
+    getTitlesWidget: (value, meta) {
+      // The top-most value is the max value of the axis.
+      final bool isTopLabel = value == meta.max;
+      // The calculated interval for the axis.
+      final double interval = meta.appliedInterval;
+
+      // When the balance is positive, we apply custom label logic.
+      if (_currentBalance > 0) {
+        // This prevents an interval label from drawing if it's too close to the top (max value).
+        // We skip it if it's not the top label itself and is within a certain fraction of the interval.
+        if (!isTopLabel && meta.max - value < interval / 1.5) {
+          // Return an empty widget to hide the label.
+          return SideTitleWidget(axisSide: meta.axisSide, child: const Text(''));
+        }
+      }
+
+      final String text;
+      if (isTopLabel && _currentBalance > 0) {
+        // For the very top label, display the exact rounded current balance.
+        text = '\$${_currentBalance.round()}';
+      } else {
+        // For all other labels, use the standard abbreviation format.
+        text = _formatCurrencyForAxis(value);
+      }
+
+      return SideTitleWidget(
+        axisSide: meta.axisSide,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 35),
+          child: Text(
+            text,
+            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+              fontSize: 9.sp,
+            ),
+            textAlign: TextAlign.right,
+            overflow: TextOverflow.visible,
+          ),
+        ),
+      );
+    },
+    reservedSize: 40,
+  ),
+),
                 ),
                 borderData: FlBorderData(
                   show: true,
