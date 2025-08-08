@@ -25,6 +25,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   final TextEditingController _balanceController = TextEditingController();
   final TextEditingController _dueDateController = TextEditingController();
   final TextEditingController _interestRateController = TextEditingController();
+  final TextEditingController _creditLimitController = TextEditingController();
 
   @override
   void initState() {
@@ -41,6 +42,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _balanceController.addListener(_saveFormData);
     _dueDateController.addListener(_saveFormData);
     _interestRateController.addListener(_saveFormData);
+    _creditLimitController.addListener(_saveFormData);
   }
 
   void _loadSavedFormData() async {
@@ -53,6 +55,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         _balanceController.text = savedData['balance'] ?? '';
         _dueDateController.text = savedData['dueDate'] ?? '';
         _interestRateController.text = savedData['interestRate'] ?? '';
+        _creditLimitController.text = savedData['creditLimit'] ?? '';
       });
     }
   }
@@ -66,6 +69,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       'balance': _balanceController.text,
       'dueDate': _dueDateController.text,
       'interestRate': _interestRateController.text,
+      'creditLimit': _creditLimitController.text,
     };
     await AccountStorageService.saveFormData(formData);
   }
@@ -204,7 +208,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     controller: _interestRateController,
                     decoration: InputDecoration(
                       labelText: 'Interest Rate',
-                      hintText: 'e.g. 18.99%',
+                      hintText: 'e.g. 18.99%'
+                      ,
                       prefixIcon: CustomIconWidget(
                         iconName: 'trending_up',
                         color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
@@ -215,6 +220,33 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       ),
                     ),
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  SizedBox(height: 2.h),
+                  TextFormField(
+                    controller: _creditLimitController,
+                    decoration: InputDecoration(
+                      labelText: 'Credit Limit',
+                      hintText: 'e.g. 10000',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'account_balance',
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please enter credit limit';
+                      }
+                      final parsed = double.tryParse(value);
+                      if (parsed == null || parsed <= 0) {
+                        return 'Enter a valid amount';
+                      }
+                      return null;
+                    },
                   ),
                 ],
 
@@ -289,14 +321,15 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     if (widget.accountType == 'Credit Card') {
       double balance = double.tryParse(_balanceController.text) ?? 0.0;
       double interestRate = double.tryParse(_interestRateController.text) ?? 18.99;
+      double creditLimit = double.tryParse(_creditLimitController.text) ?? 10000.0;
       
       // Calculate minimum payment (typically 1-3% of balance + interest)
       double minimumPayment = (balance * 0.02) + (balance * (interestRate / 100) / 12);
       minimumPayment = minimumPayment < 25.0 ? 25.0 : minimumPayment; // Minimum $25
       
       accountData.addAll({
-        "availableCredit": 10000.00 - balance,
-        "creditLimit": 10000.00,
+        "availableCredit": (creditLimit - balance).clamp(0, creditLimit),
+        "creditLimit": creditLimit,
         "nextPaymentDate": _dueDateController.text.isNotEmpty ? _dueDateController.text : "2024-01-15",
         "minimumPayment": minimumPayment,
         "interestRate": interestRate, // Add APR for credit cards
@@ -336,6 +369,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _balanceController.removeListener(_saveFormData);
     _dueDateController.removeListener(_saveFormData);
     _interestRateController.removeListener(_saveFormData);
+    _creditLimitController.removeListener(_saveFormData);
     
     // Dispose controllers
     _institutionNameController.dispose();
@@ -344,6 +378,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _balanceController.dispose();
     _dueDateController.dispose();
     _interestRateController.dispose();
+    _creditLimitController.dispose();
     super.dispose();
   }
 }
