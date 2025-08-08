@@ -441,6 +441,15 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     return '\$${floored.toString()}';
   }
 
+  /// Format a number with US thousands separators (e.g., 21163 -> 21,163)
+  String _formatWithCommas(num value) {
+    final String digits = value.round().toString();
+    return digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (Match m) => ',',
+    );
+  }
+
   /// Estimate width needed for left Y-axis labels so long values (e.g., $21,163) don't wrap
   double _computeLeftAxisLabelWidth(BuildContext context) {
     final range = _calculateYAxisRange();
@@ -804,7 +813,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                         }
 
                         final String text = (isTopLabel && _currentBalance > 0)
-                            ? '\$${_currentBalance.round()}'
+                            ? '\$${_formatWithCommas(_currentBalance)}'
                             : _formatCurrencyForAxis(value);
 
                         return SideTitleWidget(
