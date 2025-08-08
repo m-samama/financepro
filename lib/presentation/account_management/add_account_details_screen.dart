@@ -101,6 +101,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                /*
                 // Institution Name
                 TextFormField(
                   controller: _institutionNameController,
@@ -124,7 +125,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   },
                 ),
                 SizedBox(height: 2.h),
-
+                */
                 // Account Name
                 TextFormField(
                   controller: _accountNameController,
@@ -196,7 +197,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   TextFormField(
                     controller: _dueDateController,
                     decoration: InputDecoration(
-                      labelText: 'Due Date',
+                      labelText: 'Next Due Date',
                       hintText: 'MM/DD/YYYY',
                       prefixIcon: CustomIconWidget(
                         iconName: 'date_range',
