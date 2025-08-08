@@ -421,23 +421,74 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                 }
               },
             ),
-            _buildQuickActionItem(
-              icon: 'add',
-              title: 'New Transaction',
-              subtitle: 'Add income or expense',
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/add-transaction');
-              },
+            // MODIFICATION: Wrapped 'New Transaction' in a Stack for the "Coming Soon" overlay
+            Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                // The original item, with onTap disabled
+                _buildQuickActionItem(
+                  icon: 'add',
+                  title: 'New Transaction',
+                  subtitle: 'Add income or expense',
+                  onTap: () {}, // Disabled tap action
+                ),
+
+                // The "Coming Soon" overlay
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 0.5.h),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Text(
+                          'Coming Soon',
+                          style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            _buildQuickActionItem(
-              icon: 'camera_alt',
-              title: 'Scan Receipt',
-              subtitle: 'Capture expense from receipt',
-              onTap: () {
-                Navigator.pop(context);
-                // Handle receipt scanning
-              },
+            Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                // The original item, with onTap disabled
+                _buildQuickActionItem(
+                  icon: 'camera_alt',
+                  title: 'Scan Receipt',
+                  subtitle: 'Capture expense from receipt',
+                  onTap: () {}, // Disabled tap action
+                ),
+
+                // The "Coming Soon" overlay
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 0.5.h),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Text(
+                          'Coming Soon',
+                          style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             SizedBox(height: 2.h),
           ],
