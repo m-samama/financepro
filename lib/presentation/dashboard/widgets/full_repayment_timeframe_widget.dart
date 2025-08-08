@@ -427,16 +427,38 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
 
   /// Format currency values for Y-axis labels
   String _formatCurrencyForAxis(double value) {
-    // Round to nearest whole number to avoid decimal places
-    int roundedValue = value.round();
-    
-    if (roundedValue >= 1000000) {
-      return '\$${(roundedValue / 1000000).toStringAsFixed(1)}M';
-    } else if (roundedValue >= 1000) {
-      return '\$${(roundedValue / 1000).toStringAsFixed(0)}K';
-    } else {
-      return '\$${roundedValue.toString()}';
+    // Use floor to avoid rounding two nearby ticks to the same label (e.g., 14.9k -> 14k)
+    final int floored = value.floor();
+    if (floored >= 1000000) {
+      final double millions = floored / 1000000;
+      // Keep one decimal for readability when under 10M, else no decimals
+      return '\$${millions >= 10 ? millions.toStringAsFixed(0) : millions.toStringAsFixed(1)}M';
     }
+    if (floored >= 1000) {
+      final int thousands = floored ~/ 1000; // integer division
+      return '\$${thousands}K';
+    }
+    return '\$${floored.toString()}';
+  }
+
+  /// Estimate width needed for left Y-axis labels so long values (e.g., $21,163) don't wrap
+  double _computeLeftAxisLabelWidth(BuildContext context) {
+    final range = _calculateYAxisRange();
+    final double maxY = range['max'] ?? 0;
+    final String topLabel = '\$${maxY.round()}';
+    final TextStyle style = AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+          fontSize: 9.sp,
+        ) ?? const TextStyle(fontSize: 12);
+
+    final TextPainter tp = TextPainter(
+      text: TextSpan(text: topLabel, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout(minWidth: 0, maxWidth: double.infinity);
+
+    // Add padding for right alignment breathing room
+    return tp.width + 10;
   }
 
   void _setupCreditCardSelection() {
@@ -759,55 +781,51 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       },
                     ),
                   ),
-                  // [!code word:leftTitles]
-leftTitles: AxisTitles(
-  sideTitles: SideTitles(
-    showTitles: true,
-    interval: _calculateSmartInterval(),
-    getTitlesWidget: (value, meta) {
-      // The top-most value is the max value of the axis.
-      final bool isTopLabel = value == meta.max;
-      // The calculated interval for the axis.
-      final double interval = meta.appliedInterval;
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: _calculateSmartInterval(),
+                      getTitlesWidget: (value, meta) {
+                        // The top-most value is the max value of the axis.
+                        final bool isTopLabel = value == meta.max;
+                        // The calculated interval for the axis.
+                        final double interval = meta.appliedInterval;
 
-      // When the balance is positive, we apply custom label logic.
-      if (_currentBalance > 0) {
-        // This prevents an interval label from drawing if it's too close to the top (max value).
-        // We skip it if it's not the top label itself and is within a certain fraction of the interval.
-        if (!isTopLabel && meta.max - value < interval / 1.5) {
-          // Return an empty widget to hide the label.
-          return SideTitleWidget(axisSide: meta.axisSide, child: const Text(''));
-        }
-      }
+                        // When the balance is positive, we apply custom label logic.
+                        if (_currentBalance > 0) {
+                          // Prevent a label from drawing if it's too close to the top (max value),
+                          // unless it's the top label itself.
+                          if (!isTopLabel && meta.max - value < interval / 1.5) {
+                            return SideTitleWidget(
+                              axisSide: meta.axisSide,
+                              child: const Text(''),
+                            );
+                          }
+                        }
 
-      final String text;
-      if (isTopLabel && _currentBalance > 0) {
-        // For the very top label, display the exact rounded current balance.
-        text = '\$${_currentBalance.round()}';
-      } else {
-        // For all other labels, use the standard abbreviation format.
-        text = _formatCurrencyForAxis(value);
-      }
+                        final String text = (isTopLabel && _currentBalance > 0)
+                            ? '\$${_currentBalance.round()}'
+                            : _formatCurrencyForAxis(value);
 
-      return SideTitleWidget(
-        axisSide: meta.axisSide,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 35),
-          child: Text(
-            text,
-            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-              fontSize: 9.sp,
-            ),
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.visible,
-          ),
-        ),
-      );
-    },
-    reservedSize: 40,
-  ),
-),
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: _computeLeftAxisLabelWidth(context)),
+                            child: Text(
+                              text,
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                fontSize: 9.sp,
+                              ),
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.visible,
+                            ),
+                          ),
+                        );
+                      },
+                      reservedSize: _computeLeftAxisLabelWidth(context) + 4,
+                    ),
+                  ),
                 ),
                 borderData: FlBorderData(
                   show: true,
