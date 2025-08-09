@@ -269,6 +269,37 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       return null;
                     },
                   ),
+                ] else if (widget.accountType == 'Loan') ...[
+                  SizedBox(height: 2.h),
+                  TextFormField(
+                    controller: _dueDateController,
+                    decoration: InputDecoration(
+                      labelText: 'Next Due Date',
+                      hintText: 'MM/DD/YYYY',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'date_range',
+                        color:
+                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _DateSlashFormatter(),
+                    ],
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please enter due date';
+                      }
+                      return _parseMmDdYyyy(value) == null
+                          ? 'Enter a valid date (MM/DD/YYYY)'
+                          : null;
+                    },
+                  ),
                 ],
 
                 SizedBox(height: 4.h),
@@ -309,7 +340,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       style: AppTheme.lightTheme.textTheme.titleMedium
                           ?.copyWith(
                         color: AppTheme.lightTheme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -368,13 +399,12 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         "interestRate": interestRate, // Add APR for credit cards
       });
     } else if (widget.accountType == 'Loan') {
+      final DateTime dueDate =
+          _parseMmDdYyyy(_dueDateController.text) ?? DateTime.now();
       accountData.addAll({
         "monthlyPayment": 250.00,
-        "nextPaymentDate":
-            DateTime.now().add(const Duration(days: 30)).toIso8601String(),
-        "nextPaymentDateEpoch": DateTime.now()
-            .add(const Duration(days: 30))
-            .millisecondsSinceEpoch,
+        "nextPaymentDate": dueDate.toIso8601String(),
+        "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
         "interestRate": double.tryParse(_interestRateController.text) ?? 5.0,
       });
     } else if (widget.accountType == 'Bank Account') {
