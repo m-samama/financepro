@@ -21,17 +21,15 @@ class AddAccountDetailsScreen extends StatefulWidget {
 
 class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _institutionNameController =
-      TextEditingController();
+
+  final TextEditingController _institutionNameController = TextEditingController();
   final TextEditingController _accountNameController = TextEditingController();
-  final TextEditingController _accountNumberController =
-      TextEditingController();
+  final TextEditingController _accountNumberController = TextEditingController();
   final TextEditingController _balanceController = TextEditingController();
   final TextEditingController _dueDateController = TextEditingController();
-  final TextEditingController _interestRateController =
-      TextEditingController();
+  final TextEditingController _interestRateController = TextEditingController();
   final TextEditingController _creditLimitController = TextEditingController();
-  final TextEditingController _monthlyPaymentController = TextEditingController();
+  final TextEditingController _monthlyPaymentController = TextEditingController(); // Added for Loans
 
   @override
   void initState() {
@@ -41,7 +39,6 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   void _setupTextControllers() {
-    // Add listeners to save form data as user types
     _institutionNameController.addListener(_saveFormData);
     _accountNameController.addListener(_saveFormData);
     _accountNumberController.addListener(_saveFormData);
@@ -105,31 +102,6 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                /*
-                // Institution Name
-                TextFormField(
-                  controller: _institutionNameController,
-                  decoration: InputDecoration(
-                    labelText: 'Institution Name',
-                    hintText: 'e.g. Chase Bank',
-                    prefixIcon: CustomIconWidget(
-                      iconName: 'account_balance',
-                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter institution name';
-                    }
-                    return null;
-                  },
-                ),
-                SizedBox(height: 2.h),
-                */
                 // Account Name
                 TextFormField(
                   controller: _accountNameController,
@@ -153,31 +125,13 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   },
                 ),
                 SizedBox(height: 2.h),
-                /*
-                // Account Number
-                TextFormField(
-                  controller: _accountNumberController,
-                  decoration: InputDecoration(
-                    labelText: 'Account Number',
-                    hintText: 'e.g. 1234-5678-9012',
-                    prefixIcon: CustomIconWidget(
-                      iconName: 'credit_card',
-                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                */
-                // Balance
+
+                // Current Balance
                 TextFormField(
                   controller: _balanceController,
                   decoration: InputDecoration(
                     labelText: 'Current Balance',
-                    hintText: 'e.g. 1000.00',
+                    hintText: '\$0.00',
                     prefixIcon: CustomIconWidget(
                       iconName: 'account_balance_wallet',
                       color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
@@ -188,6 +142,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     ),
                   ),
                   keyboardType: TextInputType.number,
+                  inputFormatters: [_CurrencyFormatter()],
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Please enter balance';
@@ -198,6 +153,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
 
                 if (widget.accountType == 'Credit Card') ...[
                   SizedBox(height: 2.h),
+                  // Due Date
                   TextFormField(
                     controller: _dueDateController,
                     decoration: InputDecoration(
@@ -205,8 +161,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       hintText: 'MM/DD/YYYY',
                       prefixIcon: CustomIconWidget(
                         iconName: 'date_range',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                         size: 20,
                       ),
                       border: OutlineInputBorder(
@@ -227,6 +182,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     },
                   ),
                   SizedBox(height: 2.h),
+
+                  // Interest Rate
                   TextFormField(
                     controller: _interestRateController,
                     decoration: InputDecoration(
@@ -234,27 +191,26 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       hintText: 'e.g. 18.99%',
                       prefixIcon: CustomIconWidget(
                         iconName: 'trending_up',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                         size: 20,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    keyboardType:
-                        TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
                   ),
                   SizedBox(height: 2.h),
+
+                  // Credit Limit
                   TextFormField(
                     controller: _creditLimitController,
                     decoration: InputDecoration(
                       labelText: 'Credit Limit',
-                      hintText: 'e.g. 10000',
+                      hintText: '\$0.00',
                       prefixIcon: CustomIconWidget(
                         iconName: 'account_balance',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                         size: 20,
                       ),
                       border: OutlineInputBorder(
@@ -262,85 +218,32 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       ),
                     ),
                     keyboardType: TextInputType.number,
+                    inputFormatters: [_CurrencyFormatter()],
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Please enter credit limit';
                       }
-                      final parsed = double.tryParse(value);
-                      if (parsed == null || parsed <= 0) {
+                      final parsed = _parseCurrency(value);
+                      if (parsed <= 0) {
                         return 'Enter a valid amount';
                       }
                       return null;
                     },
                   ),
-                ] else if (widget.accountType == 'Loan') ...[
+                ],
+
+                if (widget.accountType == 'Loan') ...[
                   SizedBox(height: 2.h),
-                  TextFormField(
-                    controller: _dueDateController,
-                    decoration: InputDecoration(
-                      labelText: 'Next Due Date',
-                      hintText: 'MM/DD/YYYY',
-                      prefixIcon: CustomIconWidget(
-                        iconName: 'date_range',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                        size: 20,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      _DateSlashFormatter(),
-                    ],
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter due date';
-                      }
-                      return _parseMmDdYyyy(value) == null
-                          ? 'Enter a valid date (MM/DD/YYYY)'
-                          : null;
-                    },
-                  ),
-                  SizedBox(height: 2.h),
-                  TextFormField(
-                    controller: _interestRateController,
-                    decoration: InputDecoration(
-                      labelText: 'Interest Rate (APR)',
-                      hintText: 'e.g. 5.99',
-                      prefixIcon: CustomIconWidget(
-                        iconName: 'trending_up',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                        size: 20,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return null; // optional
-                      final parsed = double.tryParse(value);
-                      if (parsed == null || parsed < 0) {
-                        return 'Enter a valid rate';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: 2.h),
+
+                  // Monthly Payment
                   TextFormField(
                     controller: _monthlyPaymentController,
                     decoration: InputDecoration(
-                      labelText: 'Monthly Payment Amount',
-                      hintText: 'e.g. 250.00',
+                      labelText: 'Monthly Payment',
+                      hintText: '\$0.00',
                       prefixIcon: CustomIconWidget(
                         iconName: 'payments',
-                        color:
-                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                         size: 20,
                       ),
                       border: OutlineInputBorder(
@@ -348,16 +251,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       ),
                     ),
                     keyboardType: TextInputType.number,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter monthly payment amount';
-                      }
-                      final parsed = double.tryParse(value);
-                      if (parsed == null || parsed < 0) {
-                        return 'Enter a valid amount';
-                      }
-                      return null;
-                    },
+                    inputFormatters: [_CurrencyFormatter()],
                   ),
                 ],
 
@@ -369,21 +263,14 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       if (_formKey.currentState!.validate()) {
-                        // Create account data based on type
-                        Map<String, dynamic> newAccount =
-                            _createAccountData();
-
-                        // Pass the new account back to the parent
+                        Map<String, dynamic> newAccount = _createAccountData();
                         widget.onAccountCreated(newAccount);
-
-                        // Clear saved form data since account was successfully created
                         AccountStorageService.clearFormData();
 
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                                '${widget.accountType} added successfully'),
+                            content: Text('${widget.accountType} added successfully'),
                             backgroundColor: AppTheme.getSuccessColor(),
                           ),
                         );
@@ -391,15 +278,13 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     },
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 2.h),
-                      backgroundColor:
-                          AppTheme.lightTheme.colorScheme.primary,
+                      backgroundColor: AppTheme.lightTheme.colorScheme.primary,
                     ),
                     child: Text(
                       'Add Account',
-                      style: AppTheme.lightTheme.textTheme.titleMedium
-                          ?.copyWith(
+                      style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                         color: AppTheme.lightTheme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -413,7 +298,6 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   Map<String, dynamic> _createAccountData() {
-    // Generate a unique ID based on account type and timestamp
     String accountId = _generateAccountId();
 
     Map<String, dynamic> accountData = {
@@ -427,44 +311,37 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       "accountNumber": _accountNumberController.text.isNotEmpty
           ? "****${_accountNumberController.text.substring(_accountNumberController.text.length - 4)}"
           : "****0000",
-      "currentBalance": double.tryParse(_balanceController.text) ?? 0.0,
+      "currentBalance": _parseCurrency(_balanceController.text),
       "isOverdue": false,
       "urgencyLevel": "normal"
     };
 
-    // Add type-specific fields
     if (widget.accountType == 'Credit Card') {
-      double balance = double.tryParse(_balanceController.text) ?? 0.0;
-      double interestRate =
-          double.tryParse(_interestRateController.text) ?? 18.99;
-      double creditLimit =
-          double.tryParse(_creditLimitController.text) ?? 10000.0;
+      double balance = _parseCurrency(_balanceController.text);
+      double interestRate = double.tryParse(_interestRateController.text) ?? 18.99;
+      double creditLimit = _parseCurrency(_creditLimitController.text);
       final DateTime dueDate = _parseMmDdYyyy(_dueDateController.text) ??
           DateTime.now().add(const Duration(days: 30));
 
-      // Calculate minimum payment (typically 1-3% of balance + interest)
       double minimumPayment =
           (balance * 0.02) + (balance * (interestRate / 100) / 12);
-      minimumPayment =
-          minimumPayment < 25.0 ? 25.0 : minimumPayment; // Minimum $25
+      minimumPayment = minimumPayment < 25.0 ? 25.0 : minimumPayment;
 
       accountData.addAll({
         "availableCredit": (creditLimit - balance).clamp(0, creditLimit),
         "creditLimit": creditLimit,
-        // Store as serializable fields; DateTime is held in local variable for app logic
         "nextPaymentDate": dueDate.toIso8601String(),
         "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
         "minimumPayment": minimumPayment,
-        "interestRate": interestRate, // Add APR for credit cards
+        "interestRate": interestRate,
       });
     } else if (widget.accountType == 'Loan') {
-      final DateTime dueDate =
-          _parseMmDdYyyy(_dueDateController.text) ?? DateTime.now();
       accountData.addAll({
-        "monthlyPayment":
-            (double.tryParse(_monthlyPaymentController.text) ?? 0.0),
-        "nextPaymentDate": dueDate.toIso8601String(),
-        "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
+        "monthlyPayment": _parseCurrency(_monthlyPaymentController.text),
+        "nextPaymentDate":
+            DateTime.now().add(const Duration(days: 30)).toIso8601String(),
+        "nextPaymentDateEpoch":
+            DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch,
         "interestRate": double.tryParse(_interestRateController.text) ?? 5.0,
       });
     } else if (widget.accountType == 'Bank Account') {
@@ -474,6 +351,10 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     }
 
     return accountData;
+  }
+
+  double _parseCurrency(String value) {
+    return double.tryParse(value.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
   }
 
   String _generateAccountId() {
@@ -486,13 +367,11 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   String? _getDefaultLogo(String accountType) {
-    // Return null for now to avoid broken image URLs
     return null;
   }
 
   @override
   void dispose() {
-    // Remove listeners
     _institutionNameController.removeListener(_saveFormData);
     _accountNameController.removeListener(_saveFormData);
     _accountNumberController.removeListener(_saveFormData);
@@ -502,7 +381,6 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _creditLimitController.removeListener(_saveFormData);
     _monthlyPaymentController.removeListener(_saveFormData);
 
-    // Dispose controllers
     _institutionNameController.dispose();
     _accountNameController.dispose();
     _accountNumberController.dispose();
@@ -515,8 +393,6 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 }
 
-/// InputFormatter that auto-inserts '/' after MM and DD while typing (MM/DD/YYYY)
-/// and handles backspacing correctly.
 class _DateSlashFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -524,9 +400,7 @@ class _DateSlashFormatter extends TextInputFormatter {
     final String newText = newValue.text;
     final String oldText = oldValue.text;
 
-    // If the user is deleting text
     if (newText.length < oldText.length) {
-      // If the character being deleted was a '/', also delete the preceding digit.
       if (oldText.endsWith('/') &&
           oldText.substring(0, oldText.length - 1) == newText) {
         final String strippedText = newText.substring(0, newText.length - 1);
@@ -538,10 +412,9 @@ class _DateSlashFormatter extends TextInputFormatter {
       return newValue;
     }
 
-    // If adding text
     final digits = newText.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length > 8) {
-      return oldValue; // Don't allow more than 8 digits
+      return oldValue;
     }
 
     final oldDigitsLength = oldText.replaceAll(RegExp(r'[^0-9]'), '').length;
@@ -554,7 +427,6 @@ class _DateSlashFormatter extends TextInputFormatter {
       formatted = '${digits.substring(0, 2)}/${digits.substring(2)}';
     }
 
-    // Add slash automatically after typing 2nd or 4th digit
     if (digits.length > oldDigitsLength) {
       if (digits.length == 2 || digits.length == 4) {
         formatted += '/';
@@ -568,8 +440,22 @@ class _DateSlashFormatter extends TextInputFormatter {
   }
 }
 
+class _CurrencyFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    String newText = newValue.text.replaceAll(RegExp(r'[^\d.]'), '');
+    if (newText.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+    String formatted = '\$' + newText;
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
 
-/// Parse MM/DD/YYYY into a DateTime; returns null if invalid
 DateTime? _parseMmDdYyyy(String? input) {
   if (input == null) return null;
   final match = RegExp(r'^(\d{2})\/(\d{2})\/(\d{4})$').firstMatch(input.trim());
@@ -580,7 +466,6 @@ DateTime? _parseMmDdYyyy(String? input) {
   if (month == null || day == null || year == null) return null;
   try {
     final dt = DateTime(year, month, day);
-    // Validate that DateTime didn't overflow (e.g., 02/30/2024)
     if (dt.month != month || dt.day != day || dt.year != year) return null;
     return dt;
   } catch (_) {
