@@ -141,7 +141,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  keyboardType: TextInputType.number,
+                  keyboardType: TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [_CurrencyFormatter()],
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -217,7 +217,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    keyboardType: TextInputType.number,
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [_CurrencyFormatter()],
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -250,7 +250,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    keyboardType: TextInputType.number,
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [_CurrencyFormatter()],
                   ),
                 ],
@@ -354,6 +354,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   double _parseCurrency(String value) {
+    // This function correctly strips '$' and ',' before parsing. No changes needed.
     return double.tryParse(value.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
   }
 
@@ -440,21 +441,76 @@ class _DateSlashFormatter extends TextInputFormatter {
   }
 }
 
+// ** MODIFIED CLASS **
+// This class now automatically adds a '$' prefix and comma separators for thousands.
 class _CurrencyFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
-    String newText = newValue.text.replaceAll(RegExp(r'[^\d.]'), '');
-    if (newText.isEmpty) {
+    if (newValue.text.isEmpty) {
       return newValue.copyWith(text: '');
     }
-    String formatted = '\$' + newText;
+
+    // If the user tries to delete the '$' prefix, clear the field
+    if (newValue.text == "\$") {
+      return const TextEditingValue(
+        text: "",
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    // Clean the input to get just digits and a decimal point
+    String cleanText = newValue.text.replaceAll(RegExp(r'[^\d.]'), '');
+
+    // Prevent multiple decimal points
+    if (cleanText.split('.').length > 2) {
+      return oldValue;
+    }
+
+    String integerPart = cleanText;
+    String? decimalPart;
+
+    if (cleanText.contains('.')) {
+      final parts = cleanText.split('.');
+      integerPart = parts[0];
+      decimalPart = parts.length > 1 ? parts[1] : null;
+
+      // Limit to two decimal places
+      if (decimalPart != null && decimalPart.length > 2) {
+        decimalPart = decimalPart.substring(0, 2);
+      }
+    }
+    
+    // Add commas for thousands separation
+    final regEx = RegExp(r'\B(?=(\d{3})+(?!\d))');
+    integerPart = integerPart.replaceAllMapped(regEx, (match) => ',');
+
+    // Reconstruct the formatted text
+    String formattedText;
+    if (decimalPart != null) {
+      formattedText = '\$$integerPart.$decimalPart';
+    } else {
+      formattedText = '\$$integerPart';
+    }
+    
+    // Append a decimal point if the user just typed it
+    if (newValue.text.endsWith('.') && !formattedText.endsWith('.')) {
+      formattedText += '.';
+    }
+
+    // Calculate the new cursor position, accounting for added/removed commas
+    int selectionIndex = newValue.selection.end + (formattedText.length - newValue.text.length);
+    if (selectionIndex > formattedText.length) {
+      selectionIndex = formattedText.length;
+    }
+
     return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
+      text: formattedText,
+      selection: TextSelection.collapsed(offset: selectionIndex),
     );
   }
 }
+
 
 DateTime? _parseMmDdYyyy(String? input) {
   if (input == null) return null;
