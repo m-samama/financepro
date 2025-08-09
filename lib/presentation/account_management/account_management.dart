@@ -217,10 +217,26 @@ class _AccountManagementState extends State<AccountManagement> {
   }
 
   void _handleAccountTap(Map<String, dynamic> account) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Opening ${account["accountName"]}...'),
-        duration: const Duration(seconds: 2),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddAccountDetailsScreen(
+          accountType: account['type'] as String,
+          existingAccount: account,
+          onAccountUpdated: (updated) async {
+            await AccountStorageService.updateAccount(updated);
+            setState(() {
+              final idx = _accounts.indexWhere((a) => a['id'] == updated['id']);
+              if (idx != -1) _accounts[idx] = updated;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${updated["accountName"]} updated'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -247,10 +263,26 @@ class _AccountManagementState extends State<AccountManagement> {
         );
         break;
       case 'edit':
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Editing ${account["accountName"]}...'),
-            duration: const Duration(seconds: 2),
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AddAccountDetailsScreen(
+              accountType: account['type'] as String,
+              existingAccount: account,
+              onAccountUpdated: (updated) async {
+                await AccountStorageService.updateAccount(updated);
+                setState(() {
+                  final idx = _accounts.indexWhere((a) => a['id'] == updated['id']);
+                  if (idx != -1) _accounts[idx] = updated;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${updated["accountName"]} updated'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
           ),
         );
         break;

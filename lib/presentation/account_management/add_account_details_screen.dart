@@ -6,12 +6,16 @@ import '../../core/services/account_storage_service.dart';
 
 class AddAccountDetailsScreen extends StatefulWidget {
   final String accountType;
-  final Function(Map<String, dynamic>) onAccountCreated;
+  final Function(Map<String, dynamic>)? onAccountCreated;
+  final Map<String, dynamic>? existingAccount;
+  final Function(Map<String, dynamic>)? onAccountUpdated;
 
   const AddAccountDetailsScreen({
     Key? key,
     required this.accountType,
-    required this.onAccountCreated,
+    this.onAccountCreated,
+    this.existingAccount,
+    this.onAccountUpdated,
   }) : super(key: key);
 
   @override
@@ -36,6 +40,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     super.initState();
     _loadSavedFormData();
     _setupTextControllers();
+    _prefillForEditingIfNeeded();
   }
 
   void _setupTextControllers() {
@@ -47,6 +52,37 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _interestRateController.addListener(_saveFormData);
     _creditLimitController.addListener(_saveFormData);
     _monthlyPaymentController.addListener(_saveFormData);
+  }
+
+  void _prefillForEditingIfNeeded() {
+    final existing = widget.existingAccount;
+    if (existing == null) return;
+
+    // Prefill common fields
+    _institutionNameController.text = (existing['institutionName'] ?? '').toString();
+    _accountNameController.text = (existing['accountName'] ?? '').toString();
+    _balanceController.text = _formatCurrencyText((existing['currentBalance'] as num? ?? 0).toDouble());
+
+    final type = widget.accountType;
+    if (type == 'Credit Card') {
+      // Next due date from ISO → MM/DD/YYYY
+      final iso = existing['nextPaymentDate'] as String?;
+      if (iso != null && iso.isNotEmpty) {
+        try {
+          final dt = DateTime.parse(iso);
+          final mm = dt.month.toString().padLeft(2, '0');
+          final dd = dt.day.toString().padLeft(2, '0');
+          final yyyy = dt.year.toString().padLeft(4, '0');
+          _dueDateController.text = '$mm/$dd/$yyyy';
+        } catch (_) {}
+      }
+      _interestRateController.text = (existing['interestRate'] ?? '').toString();
+      _creditLimitController.text = _formatCurrencyText((existing['creditLimit'] as num? ?? 0).toDouble());
+    } else if (type == 'Loan') {
+      _monthlyPaymentController.text = _formatCurrencyText((existing['monthlyPayment'] as num? ?? 0).toDouble());
+      // Interest rate optional for Loan in current UI; leave as-is if provided
+      _interestRateController.text = (existing['interestRate'] ?? '').toString();
+    }
   }
 
   void _loadSavedFormData() async {
@@ -87,7 +123,9 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         backgroundColor: AppTheme.lightTheme.colorScheme.primary,
         elevation: 0,
         title: Text(
-          'Add ${widget.accountType}',
+          widget.existingAccount == null
+              ? 'Add ${widget.accountType}'
+              : 'Edit ${widget.accountType}',
           style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
             color: AppTheme.lightTheme.colorScheme.onPrimary,
             fontWeight: FontWeight.w600,
@@ -263,17 +301,31 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       if (_formKey.currentState!.validate()) {
-                        Map<String, dynamic> newAccount = _createAccountData();
-                        widget.onAccountCreated(newAccount);
-                        AccountStorageService.clearFormData();
-
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${widget.accountType} added successfully'),
-                            backgroundColor: AppTheme.getSuccessColor(),
-                          ),
-                        );
+                        if (widget.existingAccount == null) {
+                          // Add flow
+                          final newAccount = _createAccountData();
+                          widget.onAccountCreated?.call(newAccount);
+                          AccountStorageService.clearFormData();
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${widget.accountType} added successfully'),
+                              backgroundColor: AppTheme.getSuccessColor(),
+                            ),
+                          );
+                        } else {
+                          // Edit flow
+                          final updated = _createAccountData(keepExistingId: true, preserveExisting: widget.existingAccount);
+                          widget.onAccountUpdated?.call(updated);
+                          AccountStorageService.clearFormData();
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${widget.accountType} updated successfully'),
+                              backgroundColor: AppTheme.getSuccessColor(),
+                            ),
+                          );
+                        }
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -281,7 +333,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                       backgroundColor: AppTheme.lightTheme.colorScheme.primary,
                     ),
                     child: Text(
-                      'Add Account',
+                      widget.existingAccount == null ? 'Add Account' : 'Save Changes',
                       style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                         color: AppTheme.lightTheme.colorScheme.onPrimary,
                         fontWeight: FontWeight.w600,
@@ -297,11 +349,13 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     );
   }
 
-  Map<String, dynamic> _createAccountData() {
+  Map<String, dynamic> _createAccountData({bool keepExistingId = false, Map<String, dynamic>? preserveExisting}) {
     String accountId = _generateAccountId();
 
     Map<String, dynamic> accountData = {
-      "id": accountId,
+      "id": keepExistingId
+          ? (preserveExisting != null ? preserveExisting['id'] : accountId)
+          : accountId,
       "type": widget.accountType,
       "institutionName": _institutionNameController.text,
       "institutionLogo": _getDefaultLogo(widget.accountType),
@@ -312,8 +366,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
           ? "****${_accountNumberController.text.substring(_accountNumberController.text.length - 4)}"
           : "****0000",
       "currentBalance": _parseCurrency(_balanceController.text),
-      "isOverdue": false,
-      "urgencyLevel": "normal"
+      "isOverdue": preserveExisting?['isOverdue'] ?? false,
+      "urgencyLevel": preserveExisting?['urgencyLevel'] ?? "normal"
     };
 
     if (widget.accountType == 'Credit Card') {
@@ -336,13 +390,15 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         "interestRate": interestRate,
       });
     } else if (widget.accountType == 'Loan') {
+      // Preserve nextPaymentDate if editing and not in the form
+      final nowPlus30 = DateTime.now().add(const Duration(days: 30));
+      final existingNext = preserveExisting?['nextPaymentDate'] as String?;
+      final existingNextEpoch = preserveExisting?['nextPaymentDateEpoch'] as int?;
       accountData.addAll({
         "monthlyPayment": _parseCurrency(_monthlyPaymentController.text),
-        "nextPaymentDate":
-            DateTime.now().add(const Duration(days: 30)).toIso8601String(),
-        "nextPaymentDateEpoch":
-            DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch,
-        "interestRate": double.tryParse(_interestRateController.text) ?? 5.0,
+        "nextPaymentDate": existingNext ?? nowPlus30.toIso8601String(),
+        "nextPaymentDateEpoch": existingNextEpoch ?? nowPlus30.millisecondsSinceEpoch,
+        "interestRate": double.tryParse(_interestRateController.text) ?? (preserveExisting?['interestRate'] as num?)?.toDouble() ?? 5.0,
       });
     } else if (widget.accountType == 'Bank Account') {
       accountData.addAll({
@@ -351,6 +407,17 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     }
 
     return accountData;
+  }
+
+  String _formatCurrencyText(double amount) {
+    final fixed = amount.toStringAsFixed(2);
+    final parts = fixed.split('.');
+    final whole = parts[0].replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    final decimals = parts.length > 1 ? '.${parts[1]}' : '';
+    return '\$' + whole + decimals;
   }
 
   double _parseCurrency(String value) {
