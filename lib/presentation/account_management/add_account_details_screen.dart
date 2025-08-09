@@ -31,6 +31,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   final TextEditingController _interestRateController =
       TextEditingController();
   final TextEditingController _creditLimitController = TextEditingController();
+  final TextEditingController _monthlyPaymentController = TextEditingController();
 
   @override
   void initState() {
@@ -48,6 +49,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _dueDateController.addListener(_saveFormData);
     _interestRateController.addListener(_saveFormData);
     _creditLimitController.addListener(_saveFormData);
+    _monthlyPaymentController.addListener(_saveFormData);
   }
 
   void _loadSavedFormData() async {
@@ -61,6 +63,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         _dueDateController.text = savedData['dueDate'] ?? '';
         _interestRateController.text = savedData['interestRate'] ?? '';
         _creditLimitController.text = savedData['creditLimit'] ?? '';
+        _monthlyPaymentController.text = savedData['monthlyPayment'] ?? '';
       });
     }
   }
@@ -75,6 +78,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       'dueDate': _dueDateController.text,
       'interestRate': _interestRateController.text,
       'creditLimit': _creditLimitController.text,
+      'monthlyPayment': _monthlyPaymentController.text,
     };
     await AccountStorageService.saveFormData(formData);
   }
@@ -300,6 +304,61 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                           : null;
                     },
                   ),
+                  SizedBox(height: 2.h),
+                  TextFormField(
+                    controller: _interestRateController,
+                    decoration: InputDecoration(
+                      labelText: 'Interest Rate (APR)',
+                      hintText: 'e.g. 5.99',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'trending_up',
+                        color:
+                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) return null; // optional
+                      final parsed = double.tryParse(value);
+                      if (parsed == null || parsed < 0) {
+                        return 'Enter a valid rate';
+                      }
+                      return null;
+                    },
+                  ),
+                  SizedBox(height: 2.h),
+                  TextFormField(
+                    controller: _monthlyPaymentController,
+                    decoration: InputDecoration(
+                      labelText: 'Monthly Payment Amount',
+                      hintText: 'e.g. 250.00',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'payments',
+                        color:
+                            AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please enter monthly payment amount';
+                      }
+                      final parsed = double.tryParse(value);
+                      if (parsed == null || parsed < 0) {
+                        return 'Enter a valid amount';
+                      }
+                      return null;
+                    },
+                  ),
                 ],
 
                 SizedBox(height: 4.h),
@@ -402,7 +461,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       final DateTime dueDate =
           _parseMmDdYyyy(_dueDateController.text) ?? DateTime.now();
       accountData.addAll({
-        "monthlyPayment": 250.00,
+        "monthlyPayment":
+            (double.tryParse(_monthlyPaymentController.text) ?? 0.0),
         "nextPaymentDate": dueDate.toIso8601String(),
         "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
         "interestRate": double.tryParse(_interestRateController.text) ?? 5.0,
@@ -440,6 +500,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _dueDateController.removeListener(_saveFormData);
     _interestRateController.removeListener(_saveFormData);
     _creditLimitController.removeListener(_saveFormData);
+    _monthlyPaymentController.removeListener(_saveFormData);
 
     // Dispose controllers
     _institutionNameController.dispose();
@@ -449,6 +510,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
     _dueDateController.dispose();
     _interestRateController.dispose();
     _creditLimitController.dispose();
+    _monthlyPaymentController.dispose();
     super.dispose();
   }
 }
