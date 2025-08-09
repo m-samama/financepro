@@ -392,7 +392,9 @@ class _AccountManagementState extends State<AccountManagement> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: Listener(
+        onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        child: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshAccounts,
           color: AppTheme.lightTheme.primaryColor,
@@ -494,7 +496,8 @@ class _AccountManagementState extends State<AccountManagement> {
                       )
                     : _filteredAccounts.isEmpty
                         ? _buildEmptyState()
-                        : ListView.builder(
+                          : ListView.builder(
+                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                             controller: _scrollController,
                             padding: EdgeInsets.all(4.w),
                             physics: const BouncingScrollPhysics(),
@@ -543,6 +546,7 @@ class _AccountManagementState extends State<AccountManagement> {
           ),
         ),
       ),
+    ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddAccountBottomSheet,
         backgroundColor:
