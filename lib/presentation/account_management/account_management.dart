@@ -194,6 +194,9 @@ class _AccountManagementState extends State<AccountManagement> {
             ),
           );
 
+          // Clear any previously saved draft form data to avoid cross-populating fields
+          AccountStorageService.clearFormData();
+
           Navigator.pop(context);
           Navigator.push(
             context,

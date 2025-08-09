@@ -431,7 +431,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         : widget.accountType == 'Loan'
             ? 'loan'
             : 'bank';
-    return '${prefix}_${DateTime.now().millisecondsSinceEpoch}';
+    // Use microseconds to reduce likelihood of collisions when creating accounts rapidly
+    return '${prefix}_${DateTime.now().microsecondsSinceEpoch}';
   }
 
   String? _getDefaultLogo(String accountType) {
