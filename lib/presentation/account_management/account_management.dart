@@ -194,19 +194,19 @@ class _AccountManagementState extends State<AccountManagement> {
             ),
           );
 
-          // Clear any previously saved draft form data to avoid cross-populating fields
-          AccountStorageService.clearFormData();
-
-          Navigator.pop(context);
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => AddAccountDetailsScreen(
-                accountType: type,
-                onAccountCreated: _handleNewAccountCreated,
+          // Clear draft form data fully before navigating (avoid race)
+          AccountStorageService.clearFormData().then((_) {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => AddAccountDetailsScreen(
+                  accountType: type,
+                  onAccountCreated: _handleNewAccountCreated,
+                ),
               ),
-            ),
-          );
+            );
+          });
         },
       ),
     );
