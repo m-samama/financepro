@@ -68,17 +68,7 @@ class _AccountManagementState extends State<AccountManagement> {
     // Apply category filter
     if (_selectedFilter != 'All') {
       if (_selectedFilter == 'Overdue Payments') {
-        filtered = filtered.where((account) {
-          final overdueVal = account["isOverdue"];
-          if (overdueVal is bool) return overdueVal;
-          if (overdueVal is String) {
-            return overdueVal.toLowerCase() == 'true';
-          }
-          if (overdueVal is num) {
-            return overdueVal != 0;
-          }
-          return false;
-        }).toList();
+        filtered = filtered.where(_isAccountOverdue).toList();
       } else {
         final mappedType = _filterMapping[_selectedFilter];
         filtered = filtered.where((account) {
@@ -89,6 +79,35 @@ class _AccountManagementState extends State<AccountManagement> {
     }
 
     return filtered;
+  }
+
+  bool _isAccountOverdue(Map<String, dynamic> account) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    // Prefer explicit epoch if available
+    final epoch = account['nextPaymentDateEpoch'];
+    if (epoch is int) {
+      return epoch < nowMs;
+    }
+    if (epoch is num) {
+      return epoch.toInt() < nowMs;
+    }
+
+    // Fallback to ISO date string
+    final iso = account['nextPaymentDate'];
+    if (iso is String && iso.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(iso);
+        return dt.isBefore(DateTime.now());
+      } catch (_) {}
+    }
+
+    // Finally, use stored flag if present
+    final overdueVal = account['isOverdue'];
+    if (overdueVal is bool) return overdueVal;
+    if (overdueVal is String) return overdueVal.toLowerCase().trim() == 'true';
+    if (overdueVal is num) return overdueVal != 0;
+    return false;
   }
 
   Map<String, List<Map<String, dynamic>>> get _groupedAccounts {
