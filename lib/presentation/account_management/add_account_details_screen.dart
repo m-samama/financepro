@@ -86,6 +86,17 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       _interestRateController.text = (existing['interestRate'] ?? '').toString();
       _creditLimitController.text = _formatCurrencyText((existing['creditLimit'] as num? ?? 0).toDouble());
     } else if (type == 'Loan') {
+      // Next due date from ISO → MM/DD/YYYY
+      final iso = existing['nextPaymentDate'] as String?;
+      if (iso != null && iso.isNotEmpty) {
+        try {
+          final dt = DateTime.parse(iso);
+          final mm = dt.month.toString().padLeft(2, '0');
+          final dd = dt.day.toString().padLeft(2, '0');
+          final yyyy = dt.year.toString().padLeft(4, '0');
+          _dueDateController.text = '$mm/$dd/$yyyy';
+        } catch (_) {}
+      }
       _monthlyPaymentController.text = _formatCurrencyText((existing['monthlyPayment'] as num? ?? 0).toDouble());
       // Interest rate optional for Loan in current UI; leave as-is if provided
       _interestRateController.text = (existing['interestRate'] ?? '').toString();
@@ -281,6 +292,35 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                 if (widget.accountType == 'Loan') ...[
                   SizedBox(height: 2.h),
 
+                  // Due Date
+                  TextFormField(
+                    controller: _dueDateController,
+                    decoration: InputDecoration(
+                      labelText: 'Next Due Date',
+                      hintText: 'MM/DD/YYYY',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'date_range',
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _DateSlashFormatter(),
+                    ],
+                    validator: (value) {
+                      if (value == null || value.isEmpty) return 'Please enter due date';
+                      return _parseMmDdYyyy(value) == null
+                          ? 'Enter a valid date (MM/DD/YYYY)'
+                          : null;
+                    },
+                  ),
+                  SizedBox(height: 2.h),
+
                   // Monthly Payment
                   TextFormField(
                     controller: _monthlyPaymentController,
@@ -298,6 +338,26 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                     ),
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [_CurrencyFormatter()],
+                  ),
+
+                  SizedBox(height: 2.h),
+
+                  // Interest Rate (APR)
+                  TextFormField(
+                    controller: _interestRateController,
+                    decoration: InputDecoration(
+                      labelText: 'Interest Rate',
+                      hintText: 'e.g. 5.99%',
+                      prefixIcon: CustomIconWidget(
+                        iconName: 'trending_up',
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
                   ),
                 ],
 
@@ -397,14 +457,16 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
         "interestRate": interestRate,
       });
     } else if (widget.accountType == 'Loan') {
-      // Preserve nextPaymentDate if editing and not in the form
       final nowPlus30 = DateTime.now().add(const Duration(days: 30));
       final existingNext = preserveExisting?['nextPaymentDate'] as String?;
-      final existingNextEpoch = preserveExisting?['nextPaymentDateEpoch'] as int?;
+      final parsedFormDue = _parseMmDdYyyy(_dueDateController.text);
+      final DateTime dueDate = parsedFormDue ?? (existingNext != null
+          ? DateTime.tryParse(existingNext) ?? nowPlus30
+          : nowPlus30);
       accountData.addAll({
         "monthlyPayment": _parseCurrency(_monthlyPaymentController.text),
-        "nextPaymentDate": existingNext ?? nowPlus30.toIso8601String(),
-        "nextPaymentDateEpoch": existingNextEpoch ?? nowPlus30.millisecondsSinceEpoch,
+        "nextPaymentDate": dueDate.toIso8601String(),
+        "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
         "interestRate": double.tryParse(_interestRateController.text) ?? (preserveExisting?['interestRate'] as num?)?.toDouble() ?? 5.0,
       });
     } else if (widget.accountType == 'Bank Account') {

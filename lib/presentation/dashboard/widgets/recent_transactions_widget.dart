@@ -70,7 +70,7 @@ class RecentTransactionsWidget extends StatelessWidget {
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        'Premium Features\nComing Soon',
+                        'Coming Soon',
                         style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
                           color: AppTheme.lightTheme.colorScheme.onPrimary,
                           fontWeight: FontWeight.bold,
