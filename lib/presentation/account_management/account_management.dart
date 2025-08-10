@@ -27,6 +27,7 @@ class _AccountManagementState extends State<AccountManagement> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   String _selectedFilter = 'All';
+  String _sortOption = 'None';
   bool _isLoading = false;
 
   final List<String> _filterOptions = [
@@ -78,6 +79,15 @@ class _AccountManagementState extends State<AccountManagement> {
       }
     }
 
+    // Apply sorting
+    if (_sortOption == 'Balance ↑') {
+      filtered = List<Map<String, dynamic>>.from(filtered)
+        ..sort((a, b) => _getBalance(a).compareTo(_getBalance(b)));
+    } else if (_sortOption == 'Balance ↓') {
+      filtered = List<Map<String, dynamic>>.from(filtered)
+        ..sort((a, b) => _getBalance(b).compareTo(_getBalance(a)));
+    }
+
     return filtered;
   }
 
@@ -108,6 +118,13 @@ class _AccountManagementState extends State<AccountManagement> {
     if (overdueVal is String) return overdueVal.toLowerCase().trim() == 'true';
     if (overdueVal is num) return overdueVal != 0;
     return false;
+  }
+
+  double _getBalance(Map<String, dynamic> account) {
+    final val = account['currentBalance'];
+    if (val is num) return val.toDouble();
+    if (val is String) return double.tryParse(val) ?? 0.0;
+    return 0.0;
   }
 
   Map<String, List<Map<String, dynamic>>> get _groupedAccounts {
@@ -608,14 +625,14 @@ class _AccountManagementState extends State<AccountManagement> {
 // Bottom-sheet UI for filter/sort options (presentation only, no functionality yet)
 extension _FilterOptionsModal on _AccountManagementState {
   void _showFilterOptionsModal() {
-    final options = <String>[
-      'Balance ↑ (lowest → highest)',
-      'Balance ↓ (highest → lowest)',
-      'Interest ↑ (lowest → highest)',
-      'Interest ↓ (highest → lowest)',
-      'Due Soonest (next closest due date first)',
-      'Due Latest (farthest out due date first)',
-      'Most Overdue (most overdue → least overdue)',
+    final options = <Map<String, String>>[
+      {'value': 'Balance ↑', 'label': 'Balance ↑ (lowest → highest)'},
+      {'value': 'Balance ↓', 'label': 'Balance ↓ (highest → lowest)'},
+      {'value': 'Interest ↑', 'label': 'Interest ↑ (lowest → highest)'},
+      {'value': 'Interest ↓', 'label': 'Interest ↓ (highest → lowest)'},
+      {'value': 'Due Soonest', 'label': 'Due Soonest (next closest due date first)'},
+      {'value': 'Due Latest', 'label': 'Due Latest (farthest out due date first)'},
+      {'value': 'Most Overdue', 'label': 'Most Overdue (most overdue → least overdue)'},
     ];
 
     showModalBottomSheet(
@@ -662,22 +679,26 @@ extension _FilterOptionsModal on _AccountManagementState {
                   ),
                 ),
                 SizedBox(height: 2.h),
-                ...options.map((label) => ListTile(
+                ...options.map((opt) => ListTile(
                       dense: false,
                       contentPadding: EdgeInsets.zero,
-                      leading: const IgnorePointer(
-                        // Presentational only for now
-                        child: Radio<String>(
-                          value: '',
-                          groupValue: null,
-                          onChanged: null,
-                        ),
+                      leading: Radio<String>(
+                        value: opt['value']!,
+                        groupValue: _sortOption,
+                        onChanged: (value) {
+                          setState(() => _sortOption = value ?? 'None');
+                          Navigator.pop(context);
+                        },
+                        activeColor: AppTheme.lightTheme.colorScheme.primary,
                       ),
                       title: Text(
-                        label,
+                        opt['label']!,
                         style: AppTheme.lightTheme.textTheme.bodyLarge,
                       ),
-                      onTap: null, // No behavior yet
+                      onTap: () {
+                        setState(() => _sortOption = opt['value']!);
+                        Navigator.pop(context);
+                      },
                     )),
                 SizedBox(height: 1.h),
                 Align(
