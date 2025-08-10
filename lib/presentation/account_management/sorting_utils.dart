@@ -35,6 +35,48 @@ class SortingUtils {
         break;
       }
       case 'Due Soonest': {
+        // Isolate non-bank accounts; classify by due date and explicit overdue flag
+        final nonBank = sorted.where((acc) => _getTypeLower(acc) != 'bank account').toList();
+        final bankAccounts = sorted.where((acc) => _getTypeLower(acc) == 'bank account').toList();
+
+        final now = DateTime.now();
+        final upcoming = <Map<String, dynamic>>[]; // dueDate >= now
+        final overdue = <Map<String, dynamic>>[];  // due (or flagged) < now
+        final undated = <Map<String, dynamic>>[];  // no due date and not flagged overdue
+
+        for (final acc in nonBank) {
+          final dt = _getDueDate(acc);
+          final flaggedOverdue = _isOverdue(acc);
+          if (dt == null) {
+            // If explicitly flagged overdue without a date, treat as overdue
+            if (flaggedOverdue) {
+              overdue.add(acc);
+            } else {
+              undated.add(acc);
+            }
+          } else if (dt.isBefore(now) || flaggedOverdue) {
+            overdue.add(acc);
+          } else {
+            upcoming.add(acc);
+          }
+        }
+
+        // Sort upcoming by earliest due date first
+        upcoming.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
+        // Sort overdue by earliest due date first (most overdue first)
+        overdue.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
+        // undated left in original relative order
+
+        // Final order: upcoming → undated → banks → overdue (overdue isolated at the end)
+        sorted
+          ..clear()
+          ..addAll(upcoming)
+          ..addAll(undated)
+          ..addAll(bankAccounts)
+          ..addAll(overdue);
+        break;
+      }
+      case 'Due Latest': {
         // Isolate non-bank accounts with due dates, and separate overdue/undated
         final nonBank = sorted.where((acc) => _getTypeLower(acc) != 'bank account').toList();
         final bankAccounts = sorted.where((acc) => _getTypeLower(acc) == 'bank account').toList();
@@ -55,9 +97,10 @@ class SortingUtils {
           }
         }
 
-        upcoming.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
-        overdue.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
-        // undated left in original relative order
+        // Farthest out due date first for upcoming
+        upcoming.sort((a, b) => _getDueDate(b)!.compareTo(_getDueDate(a)!));
+        // For overdue, keep descending as well (least overdue first within the group)
+        overdue.sort((a, b) => _getDueDate(b)!.compareTo(_getDueDate(a)!));
 
         sorted
           ..clear()
@@ -67,21 +110,45 @@ class SortingUtils {
           ..addAll(bankAccounts);
         break;
       }
-      case 'Due Latest':
-        sorted.sort((a, b) => _compareDates(_getDueDate(b), _getDueDate(a)));
-        break;
-      case 'Most Overdue':
-        sorted.sort((a, b) {
-          final ao = _isOverdue(a);
-          final bo = _isOverdue(b);
-          if (ao && !bo) return -1;
-          if (!ao && bo) return 1;
-          if (ao && bo) {
-            return _compareDates(_getDueDate(a), _getDueDate(b));
+      case 'Most Overdue': {
+        // Group non-bank accounts by overdue status and isolate banks
+        final nonBank = sorted.where((acc) => _getTypeLower(acc) != 'bank account').toList();
+        final bankAccounts = sorted.where((acc) => _getTypeLower(acc) == 'bank account').toList();
+
+        final now = DateTime.now();
+        final overdue = <Map<String, dynamic>>[];   // due < now or flagged overdue
+        final upcoming = <Map<String, dynamic>>[];  // due >= now
+        final undated = <Map<String, dynamic>>[];   // no due date and not flagged
+
+        for (final acc in nonBank) {
+          final dt = _getDueDate(acc);
+          final flaggedOverdue = _isOverdue(acc);
+          if (dt == null) {
+            if (flaggedOverdue) {
+              overdue.add(acc);
+            } else {
+              undated.add(acc);
+            }
+          } else if (dt.isBefore(now) || flaggedOverdue) {
+            overdue.add(acc);
+          } else {
+            upcoming.add(acc);
           }
-          return 0;
-        });
+        }
+
+        // Most overdue first: earliest due date first
+        overdue.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
+        // For upcoming, keep soonest first so farthest out (least overdue) ends up last
+        upcoming.sort((a, b) => _getDueDate(a)!.compareTo(_getDueDate(b)!));
+
+        sorted
+          ..clear()
+          ..addAll(overdue)
+          ..addAll(upcoming)
+          ..addAll(undated)
+          ..addAll(bankAccounts);
         break;
+      }
       default:
         // No sorting
         break;
