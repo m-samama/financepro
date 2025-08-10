@@ -450,9 +450,7 @@ class _AccountManagementState extends State<AccountManagement> {
                         ),
                       ),
                       child: IconButton(
-                        onPressed: () {
-                          // Show filter options
-                        },
+                        onPressed: _showFilterOptionsModal,
                         icon: CustomIconWidget(
                           iconName: 'filter_list',
                           color: AppTheme.lightTheme.colorScheme.primary,
@@ -603,6 +601,97 @@ class _AccountManagementState extends State<AccountManagement> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Bottom-sheet UI for filter/sort options (presentation only, no functionality yet)
+extension _FilterOptionsModal on _AccountManagementState {
+  void _showFilterOptionsModal() {
+    final options = <String>[
+      'Balance ↑ (lowest → highest)',
+      'Balance ↓ (highest → lowest)',
+      'Interest ↑ (lowest → highest)',
+      'Interest ↓ (highest → lowest)',
+      'Due Soonest (next closest due date first)',
+      'Due Latest (farthest out due date first)',
+      'Most Overdue (most overdue → least overdue)',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: AppTheme.lightTheme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+            ),
+          ),
+          padding: EdgeInsets.only(
+            left: 6.w,
+            right: 6.w,
+            top: 1.5.h,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 3.h,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 12.w,
+                    height: 0.5.h,
+                    decoration: BoxDecoration(
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 2.5.h),
+                Text(
+                  'Sort & Filter',
+                  style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                ...options.map((label) => ListTile(
+                      dense: false,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const IgnorePointer(
+                        // Presentational only for now
+                        child: Radio<String>(
+                          value: '',
+                          groupValue: null,
+                          onChanged: null,
+                        ),
+                      ),
+                      title: Text(
+                        label,
+                        style: AppTheme.lightTheme.textTheme.bodyLarge,
+                      ),
+                      onTap: null, // No behavior yet
+                    )),
+                SizedBox(height: 1.h),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
