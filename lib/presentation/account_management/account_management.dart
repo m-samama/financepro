@@ -8,6 +8,7 @@ import './widgets/account_card_widget.dart';
 import './widgets/add_account_bottom_sheet.dart';
 import './widgets/filter_chip_widget.dart';
 import './add_account_details_screen.dart';
+import './sorting_utils.dart';
 
 class AccountManagement extends StatefulWidget {
   final VoidCallback? onAccountCreated;
@@ -79,14 +80,8 @@ class _AccountManagementState extends State<AccountManagement> {
       }
     }
 
-    // Apply sorting
-    if (_sortOption == 'Balance ↑') {
-      filtered = List<Map<String, dynamic>>.from(filtered)
-        ..sort((a, b) => _getBalance(a).compareTo(_getBalance(b)));
-    } else if (_sortOption == 'Balance ↓') {
-      filtered = List<Map<String, dynamic>>.from(filtered)
-        ..sort((a, b) => _getBalance(b).compareTo(_getBalance(a)));
-    }
+    // Apply sorting (delegated to utils)
+    filtered = SortingUtils.applySorting(filtered, _sortOption);
 
     return filtered;
   }
@@ -120,12 +115,7 @@ class _AccountManagementState extends State<AccountManagement> {
     return false;
   }
 
-  double _getBalance(Map<String, dynamic> account) {
-    final val = account['currentBalance'];
-    if (val is num) return val.toDouble();
-    if (val is String) return double.tryParse(val) ?? 0.0;
-    return 0.0;
-  }
+  // balance helper moved to SortingUtils
 
   Map<String, List<Map<String, dynamic>>> get _groupedAccounts {
     final filtered = _filteredAccounts;
