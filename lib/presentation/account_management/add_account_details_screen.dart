@@ -25,6 +25,7 @@ class AddAccountDetailsScreen extends StatefulWidget {
 
 class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
+  late final bool _isEditing;
 
   final TextEditingController _institutionNameController = TextEditingController();
   final TextEditingController _accountNameController = TextEditingController();
@@ -38,9 +39,15 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSavedFormData();
-    _setupTextControllers();
-    _prefillForEditingIfNeeded();
+    _isEditing = widget.existingAccount != null;
+
+    // When editing, do not load or persist temp form data to avoid cross-account contamination
+    if (_isEditing) {
+      _prefillForEditingIfNeeded();
+    } else {
+      _loadSavedFormData();
+      _setupTextControllers();
+    }
   }
 
   void _setupTextControllers() {
@@ -102,6 +109,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   void _saveFormData() async {
+    if (_isEditing) return; // Avoid saving temp data during edit flow
     final formData = {
       'accountType': widget.accountType,
       'institutionName': _institutionNameController.text,
@@ -350,12 +358,11 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
   }
 
   Map<String, dynamic> _createAccountData({bool keepExistingId = false, Map<String, dynamic>? preserveExisting}) {
-    String accountId = _generateAccountId();
+    final preserveId = keepExistingId && preserveExisting != null;
+    String accountId = preserveId ? (preserveExisting!['id'] as String) : _generateAccountId();
 
     Map<String, dynamic> accountData = {
-      "id": keepExistingId
-          ? (preserveExisting != null ? preserveExisting['id'] : accountId)
-          : accountId,
+      "id": accountId,
       "type": widget.accountType,
       "institutionName": _institutionNameController.text,
       "institutionLogo": _getDefaultLogo(widget.accountType),

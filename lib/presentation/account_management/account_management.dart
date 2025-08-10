@@ -251,7 +251,7 @@ class _AccountManagementState extends State<AccountManagement> {
       MaterialPageRoute(
         builder: (context) => AddAccountDetailsScreen(
           accountType: account['type'] as String,
-          existingAccount: account,
+          existingAccount: Map<String, dynamic>.from(account), // pass a copy to avoid side-effects
           onAccountUpdated: (updated) async {
             await AccountStorageService.updateAccount(updated);
             setState(() {
@@ -297,7 +297,7 @@ class _AccountManagementState extends State<AccountManagement> {
           MaterialPageRoute(
             builder: (context) => AddAccountDetailsScreen(
               accountType: account['type'] as String,
-              existingAccount: account,
+              existingAccount: Map<String, dynamic>.from(account), // pass a copy to avoid side-effects
               onAccountUpdated: (updated) async {
                 await AccountStorageService.updateAccount(updated);
                 setState(() {
