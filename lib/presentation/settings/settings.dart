@@ -51,7 +51,7 @@ class _SettingsState extends State<Settings> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+        backgroundColor: Color(0xFF70A1C0),
         elevation: 2,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),

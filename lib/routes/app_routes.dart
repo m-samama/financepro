@@ -3,7 +3,7 @@ import '../presentation/dashboard/dashboard.dart';
 import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
-import '../presentation/add_transaction/add_transaction.dart';
+//import '../presentation/add_transaction/add_transaction.dart';
 
 class AppRoutes {
   // TODO: Add your routes here

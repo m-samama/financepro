@@ -527,7 +527,7 @@ class _FinancialReportsState extends State<FinancialReports>
         appBar: AppBar(
             title: Text('Financial Reports',
                 style: AppTheme.lightTheme.appBarTheme.titleTextStyle),
-            backgroundColor: AppTheme.lightTheme.appBarTheme.backgroundColor,
+            backgroundColor: Color(0xFF70A1C0),
             foregroundColor: AppTheme.lightTheme.appBarTheme.foregroundColor,
             elevation: AppTheme.lightTheme.appBarTheme.elevation,
             actions: [
