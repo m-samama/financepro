@@ -132,6 +132,26 @@ class _AccountManagementState extends State<AccountManagement> {
     return grouped;
   }
 
+  List<String> _getOrderedGroupKeys(Map<String, List<Map<String, dynamic>>> grouped) {
+    final keys = grouped.keys.toList();
+    if (_selectedFilter == 'All' && _sortOption == 'None') {
+      int prio(String type) {
+        switch (type) {
+          case 'Credit Card':
+            return 0;
+          case 'Loan':
+            return 1;
+          case 'Bank Account':
+            return 2;
+          default:
+            return 3;
+        }
+      }
+      keys.sort((a, b) => prio(a).compareTo(prio(b)));
+    }
+    return keys;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -486,6 +506,9 @@ class _AccountManagementState extends State<AccountManagement> {
                         onSelected: (selected) {
                           setState(() {
                             _selectedFilter = selected ? option : 'All';
+                            if (_selectedFilter == 'All') {
+                              _sortOption = 'None';
+                            }
                           });
                         },
                       ),
@@ -509,10 +532,10 @@ class _AccountManagementState extends State<AccountManagement> {
                             controller: _scrollController,
                             padding: EdgeInsets.all(4.w),
                             physics: const BouncingScrollPhysics(),
-                            itemCount: _groupedAccounts.keys.length,
+                            itemCount: _getOrderedGroupKeys(_groupedAccounts).length,
                             itemBuilder: (context, index) {
-                              final type =
-                                  _groupedAccounts.keys.elementAt(index);
+                              final keys = _getOrderedGroupKeys(_groupedAccounts);
+                              final type = keys[index];
                               final accounts = _groupedAccounts[type]!;
 
                               return Column(
