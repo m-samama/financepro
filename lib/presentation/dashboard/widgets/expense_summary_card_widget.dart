@@ -23,8 +23,8 @@ class ExpenseSummaryCardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppTheme.lightTheme.colorScheme.primary,
-            AppTheme.lightTheme.colorScheme.primaryContainer,
+            Color(0xFF70A1C0),
+            Color(0xFF8DB4CC),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
