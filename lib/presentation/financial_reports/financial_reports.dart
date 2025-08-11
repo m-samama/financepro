@@ -4,6 +4,7 @@ import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
 import '../../core/services/account_storage_service.dart';
+import '../../core/services/interest_amount.dart';
 import './widgets/chart_container_widget.dart';
 import './widgets/export_options_widget.dart';
 import './widgets/summary_card_widget.dart';
@@ -25,6 +26,7 @@ class _FinancialReportsState extends State<FinancialReports>
   // Live data sourced from saved accounts
   List<Map<String, dynamic>> _debtAccounts = [];
   double _totalMonthlyExpenses = 0.0;
+  double _totalMonthlyInterest = 0.0;
 
   final List<String> _timePeriods = ['Monthly', 'Quarterly', 'Yearly'];
   final List<String> _chartTypes = [
@@ -123,17 +125,20 @@ class _FinancialReportsState extends State<FinancialReports>
       final allDebt = [...creditCards, ...loans];
 
       final totalMonthlyExpenses = _calculateTotalMonthlyExpenses(allDebt);
+      final totalMonthlyInterest = InterestAmount.totalMonthlyInterest(allDebt);
 
       if (!mounted) return;
       setState(() {
         _debtAccounts = allDebt;
         _totalMonthlyExpenses = totalMonthlyExpenses;
+        _totalMonthlyInterest = totalMonthlyInterest;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _debtAccounts = [];
         _totalMonthlyExpenses = 0.0;
+        _totalMonthlyInterest = 0.0;
       });
     }
   }
@@ -263,6 +268,13 @@ class _FinancialReportsState extends State<FinancialReports>
       },
       ..._summaryData.map((e) => {...e}),
     ];
+
+    // Inject live interest paid value into the Interest Paid card
+    for (final card in runtimeSummary) {
+      if ((card['title'] as String).toLowerCase() == 'interest paid') {
+        card['amount'] = _formatCurrencyWithCommas(_totalMonthlyInterest);
+      }
+    }
 
     return SizedBox(
         height: 19.h,
