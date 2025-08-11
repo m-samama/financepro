@@ -47,7 +47,7 @@ class _FinancialReportsState extends State<FinancialReports>
     },
     {
       "title": "Total Income",
-      "amount": "+\$320.00",
+      "amount": "+\$3200.00",
       "change": "+5.1%",
       "isPositive": true,
       "icon": "assessment"
@@ -266,7 +266,13 @@ class _FinancialReportsState extends State<FinancialReports>
         "isPositive": true,
         "icon": "trending_down",
       },
-      ..._summaryData.map((e) => {...e}),
+      // Temporarily hide Total Income and Debt Reduction cards
+      ..._summaryData
+          .where((e) {
+            final title = (e['title'] as String);
+            return title != 'Total Income' && title != 'Debt Reduction';
+          })
+          .map((e) => {...e}),
     ];
 
     return SizedBox(
