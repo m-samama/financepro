@@ -34,7 +34,7 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
     "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=150&h=150&fit=crop&crop=face",
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face",
     "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face",
-    "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop&crop=face",
+    "https://unsplash.com/illustrations/a-yellow-star-with-a-smiling-face-Zn8LJijDZtw",
   ];
 
   void _showEditProfileDialog(BuildContext context) {

@@ -137,6 +137,12 @@ class _SettingsState extends State<Settings> {
           ),
         ),
         SettingsItemWidget(
+          icon: 'password',
+          title: 'Password',
+          subtitle: 'Last changed 45 days ago',
+          onTap: () => _showChangePasswordDialog(),
+        ),
+        SettingsItemWidget(
           icon: 'lock',
           title: 'Change PIN',
           subtitle: 'Last changed 30 days ago',
@@ -481,6 +487,181 @@ class _SettingsState extends State<Settings> {
               );
             },
             child: Text('Change PIN'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showChangePasswordDialog() {
+    final TextEditingController currentPasswordController = TextEditingController();
+    final TextEditingController newPasswordController = TextEditingController();
+    final TextEditingController confirmPasswordController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.password,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Change Password'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: currentPasswordController,
+              decoration: InputDecoration(
+                labelText: 'Current Password',
+                hintText: 'Enter your current password',
+                prefixIcon: Icon(
+                  Icons.lock_outline,
+                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.visiblePassword,
+            ),
+            SizedBox(height: 2.h),
+            TextField(
+              controller: newPasswordController,
+              decoration: InputDecoration(
+                labelText: 'New Password',
+                hintText: 'Enter new password',
+                prefixIcon: Icon(
+                  Icons.lock,
+                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.visiblePassword,
+            ),
+            SizedBox(height: 2.h),
+            TextField(
+              controller: confirmPasswordController,
+              decoration: InputDecoration(
+                labelText: 'Confirm New Password',
+                hintText: 'Confirm new password',
+                prefixIcon: Icon(
+                  Icons.lock_reset,
+                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              obscureText: true,
+              keyboardType: TextInputType.visiblePassword,
+            ),
+            SizedBox(height: 2.h),
+            Container(
+              padding: EdgeInsets.all(3.w),
+              decoration: BoxDecoration(
+                color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: AppTheme.lightTheme.colorScheme.primary,
+                    size: 20,
+                  ),
+                  SizedBox(width: 2.w),
+                  Expanded(
+                    child: Text(
+                      'Password must be at least 8 characters long and contain letters, numbers, and special characters.',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Validate inputs
+              if (currentPasswordController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter your current password'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              if (newPasswordController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter a new password'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              if (newPasswordController.text.length < 8) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('New password must be at least 8 characters long'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              if (newPasswordController.text != confirmPasswordController.text) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('New passwords do not match'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              // TODO: Implement actual password change logic here
+              // For now, just show success message
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Password changed successfully'),
+                  backgroundColor: AppTheme.getSuccessColor(),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Change Password'),
           ),
         ],
       ),
