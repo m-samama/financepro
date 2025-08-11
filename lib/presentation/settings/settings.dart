@@ -224,37 +224,44 @@ class _SettingsState extends State<Settings> {
     return SettingsSectionWidget(
       title: 'Data Management',
       children: [
-        SettingsItemWidget(
-          icon: 'cloud_sync',
-          title: 'Backup & Sync',
-          subtitle: autoBackup ? 'Auto-backup enabled' : 'Manual backup only',
-          trailing: Switch(
-            value: autoBackup,
-            onChanged: (value) {
-              setState(() {
-                autoBackup = value;
-              });
-            },
-            activeColor: AppTheme.getSuccessColor(),
-          ),
-        ),
-        SettingsItemWidget(
-          icon: 'download',
-          title: 'Export Data',
-          subtitle: 'Download your financial data',
-          onTap: () => _showExportDialog(),
-        ),
-        SettingsItemWidget(
-          icon: 'cached',
-          title: 'Clear Cache',
-          subtitle: 'Free up storage space',
-          onTap: () => _showClearCacheDialog(),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'cloud_sync',
+        //   title: 'Backup & Sync',
+        //   subtitle: autoBackup ? 'Auto-backup enabled' : 'Manual backup only',
+        //   trailing: Switch(
+        //     value: autoBackup,
+        //     onChanged: (value) {
+        //       setState(() {
+        //         autoBackup = value;
+        //       });
+        //     },
+        //     activeColor: AppTheme.getSuccessColor(),
+        //   ),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'download',
+        //   title: 'Export Data',
+        //   subtitle: 'Download your financial data',
+        //   onTap: () => _showExportDialog(),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'cached',
+        //   title: 'Clear Cache',
+        //   subtitle: 'Free up storage space',
+        //   onTap: () => _showClearCacheDialog(),
+        // ),
         SettingsItemWidget(
           icon: 'delete_forever',
           title: 'Clear All Data',
           subtitle: 'Permanently delete all data',
           onTap: () => _showClearAllDataDialog(),
+          isDestructive: true,
+        ),
+        SettingsItemWidget(
+          icon: 'person_remove',
+          title: 'Delete Account',
+          subtitle: 'Permanently delete your account',
+          onTap: () => _showDeleteAccountDialog(),
           isDestructive: true,
         ),
       ],
