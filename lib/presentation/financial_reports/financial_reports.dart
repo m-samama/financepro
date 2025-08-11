@@ -477,264 +477,247 @@ class _FinancialReportsState extends State<FinancialReports>
             maxY: 6000)));
   }
 
-  Widget _buildAccountComparisonChart() {
-    return ChartContainerWidget(
-        title: 'Account Balance Comparison',
-        child: BarChart(BarChartData(
+ Widget _buildAccountComparisonChart() {
+  return ChartContainerWidget(
+    title: 'Account Balance Comparison',
+    child: Stack(
+      children: [
+        // The actual chart
+        BarChart(
+          BarChartData(
             alignment: BarChartAlignment.spaceAround,
             maxY: 5000,
-            barTouchData: BarTouchData(touchTooltipData: BarTouchTooltipData(
+            barTouchData: BarTouchData(
+              touchTooltipData: BarTouchTooltipData(
                 getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final account = _accountComparison[group.x.toInt()];
-              return BarTooltipItem(
-                  '${account["account"]}\n\$${rod.toY.toStringAsFixed(0)}',
-                  AppTheme.lightTheme.textTheme.labelSmall
-                          ?.copyWith(color: Colors.white) ??
-                      const TextStyle(color: Colors.white));
-            })),
+                  final account = _accountComparison[group.x.toInt()];
+                  return BarTooltipItem(
+                    '${account["account"]}\n\$${rod.toY.toStringAsFixed(0)}',
+                    AppTheme.lightTheme.textTheme.labelSmall
+                            ?.copyWith(color: Colors.white) ??
+                        const TextStyle(color: Colors.white),
+                  );
+                },
+              ),
+            ),
             titlesData: FlTitlesData(
-                leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 12.w,
-                        getTitlesWidget: (value, meta) {
-                          return Text('\$${(value / 1000).toStringAsFixed(0)}k',
-                              style: AppTheme.lightTheme.textTheme.labelSmall);
-                        })),
-                bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index >= 0 && index < _accountComparison.length) {
-                            final account =
-                                _accountComparison[index]["account"] as String;
-                            return Padding(
-                                padding: EdgeInsets.only(top: 1.h),
-                                child: Text(account.split(' ')[0],
-                                    style: AppTheme
-                                        .lightTheme.textTheme.labelSmall));
-                          }
-                          return const Text('');
-                        })),
-                rightTitles:
-                    const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false))),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 12.w,
+                  getTitlesWidget: (value, meta) {
+                    return Text(
+                      '\$${(value / 1000).toStringAsFixed(0)}k',
+                      style: AppTheme.lightTheme.textTheme.labelSmall,
+                    );
+                  },
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  getTitlesWidget: (value, meta) {
+                    final index = value.toInt();
+                    if (index >= 0 && index < _accountComparison.length) {
+                      final account = _accountComparison[index]["account"] as String;
+                      return Padding(
+                        padding: EdgeInsets.only(top: 1.h),
+                        child: Text(
+                          account.split(' ')[0],
+                          style: AppTheme.lightTheme.textTheme.labelSmall,
+                        ),
+                      );
+                    }
+                    return const Text('');
+                  },
+                ),
+              ),
+              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            ),
             borderData: FlBorderData(show: false),
             barGroups: _accountComparison.asMap().entries.map((entry) {
               final index = entry.key;
               final data = entry.value;
-              return BarChartGroupData(x: index, barRods: [
-                BarChartRodData(
+              return BarChartGroupData(
+                x: index,
+                barRods: [
+                  BarChartRodData(
                     toY: data["balance"] as double,
                     color: AppTheme.lightTheme.primaryColor,
                     width: 6.w,
-                    borderRadius: BorderRadius.circular(4)),
-              ]);
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ],
+              );
             }).toList(),
             gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: 1000,
-                getDrawingHorizontalLine: (value) {
-                  return FlLine(
-                      color: AppTheme.lightTheme.colorScheme.outline
-                          .withValues(alpha: 0.3),
-                      strokeWidth: 1);
-                }))));
-  }
+              show: true,
+              drawVerticalLine: false,
+              horizontalInterval: 1000,
+              getDrawingHorizontalLine: (value) {
+                return FlLine(
+                  color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                  strokeWidth: 1,
+                );
+              },
+            ),
+          ),
+        ),
+        // Coming Soon overlay
+        Positioned.fill(
+          child: Container(
+            color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.rocket_launch_outlined,
+                    color: AppTheme.lightTheme.colorScheme.onPrimary,
+                    size: 48,
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    'Coming Soon',
+                    style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
+                      color: AppTheme.lightTheme.colorScheme.onPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
-  Widget _buildInterestAnalysisChart() {
-    final interestData = [
-      {"month": "Jan", "interest": 245.0},
-      {"month": "Feb", "interest": 289.0},
-      {"month": "Mar", "interest": 312.0},
-      {"month": "Apr", "interest": 298.0},
-      {"month": "May", "interest": 267.0},
-      {"month": "Jun", "interest": 234.0},
-    ];
+Widget _buildInterestAnalysisChart() {
+  final interestData = [
+    {"month": "Jan", "interest": 245.0},
+    {"month": "Feb", "interest": 289.0},
+    {"month": "Mar", "interest": 312.0},
+    {"month": "Apr", "interest": 298.0},
+    {"month": "May", "interest": 267.0},
+    {"month": "Jun", "interest": 234.0},
+  ];
 
-    return ChartContainerWidget(
-        title: 'Interest Payments Analysis',
-        child: BarChart(BarChartData(
+  return ChartContainerWidget(
+    title: 'Interest Payments Analysis',
+    child: Stack(
+      children: [
+        // The actual chart
+        BarChart(
+          BarChartData(
             alignment: BarChartAlignment.spaceAround,
             maxY: 400,
-            barTouchData: BarTouchData(touchTooltipData: BarTouchTooltipData(
+            barTouchData: BarTouchData(
+              touchTooltipData: BarTouchTooltipData(
                 getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final month = interestData[group.x.toInt()]["month"];
-              return BarTooltipItem(
-                  '$month\n\$${rod.toY.toStringAsFixed(0)}',
-                  AppTheme.lightTheme.textTheme.labelSmall
-                          ?.copyWith(color: Colors.white) ??
-                      const TextStyle(color: Colors.white));
-            })),
+                  final month = interestData[group.x.toInt()]["month"];
+                  return BarTooltipItem(
+                    '$month\n\$${rod.toY.toStringAsFixed(0)}',
+                    AppTheme.lightTheme.textTheme.labelSmall
+                            ?.copyWith(color: Colors.white) ??
+                        const TextStyle(color: Colors.white),
+                  );
+                },
+              ),
+            ),
             titlesData: FlTitlesData(
-                leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 12.w,
-                        getTitlesWidget: (value, meta) {
-                          return Text('\$${value.toStringAsFixed(0)}',
-                              style: AppTheme.lightTheme.textTheme.labelSmall);
-                        })),
-                bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index >= 0 && index < interestData.length) {
-                            return Text(interestData[index]["month"] as String,
-                                style:
-                                    AppTheme.lightTheme.textTheme.labelSmall);
-                          }
-                          return const Text('');
-                        })),
-                rightTitles:
-                    const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false))),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 12.w,
+                  getTitlesWidget: (value, meta) {
+                    return Text(
+                      '\$${value.toStringAsFixed(0)}',
+                      style: AppTheme.lightTheme.textTheme.labelSmall,
+                    );
+                  },
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  getTitlesWidget: (value, meta) {
+                    final index = value.toInt();
+                    if (index >= 0 && index < interestData.length) {
+                      return Text(
+                        interestData[index]["month"] as String,
+                        style: AppTheme.lightTheme.textTheme.labelSmall,
+                      );
+                    }
+                    return const Text('');
+                  },
+                ),
+              ),
+              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            ),
             borderData: FlBorderData(show: false),
             barGroups: interestData.asMap().entries.map((entry) {
               final index = entry.key;
               final data = entry.value;
-              return BarChartGroupData(x: index, barRods: [
-                BarChartRodData(
+              return BarChartGroupData(
+                x: index,
+                barRods: [
+                  BarChartRodData(
                     toY: data["interest"] as double,
                     color: AppTheme.warningLight,
                     width: 6.w,
-                    borderRadius: BorderRadius.circular(4)),
-              ]);
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ],
+              );
             }).toList(),
             gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: 100,
-                getDrawingHorizontalLine: (value) {
-                  return FlLine(
-                      color: AppTheme.lightTheme.colorScheme.outline
-                          .withValues(alpha: 0.3),
-                      strokeWidth: 1);
-                }))));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-        backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
-        appBar: AppBar(
-            title: Text('Financial Reports',
-                style: AppTheme.lightTheme.appBarTheme.titleTextStyle),
-            backgroundColor: Color(0xFF70A1C0),
-            foregroundColor: AppTheme.lightTheme.appBarTheme.foregroundColor,
-            elevation: AppTheme.lightTheme.appBarTheme.elevation,
-            actions: [
-              IconButton(
-                  onPressed: _showFilterOptions,
-                  icon: CustomIconWidget(
-                      iconName: 'filter_list',
-                      color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
-                      size: 24)),
-              IconButton(
-                  onPressed: _showExportOptions,
-                  icon: CustomIconWidget(
-                      iconName: 'share',
-                      color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
-                      size: 24)),
-            ],
-            bottom: TabBar(
-                controller: _tabController,
-                tabs: [
-                  Tab(
-                      icon: CustomIconWidget(
-                          iconName: 'dashboard',
-                          color: _tabController.index == 0
-                              ? AppTheme.lightTheme.primaryColor
-                              : AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                          size: 20),
-                      text: 'Dashboard'),
-                  Tab(
-                      icon: CustomIconWidget(
-                          iconName: 'account_balance',
-                          color: _tabController.index == 1
-                              ? AppTheme.lightTheme.primaryColor
-                              : AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                          size: 20),
-                      text: 'Accounts'),
-                  Tab(
-                      icon: CustomIconWidget(
-                          iconName: 'add_circle',
-                          color: _tabController.index == 2
-                              ? AppTheme.lightTheme.primaryColor
-                              : AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                          size: 20),
-                      text: 'Add'),
-                  Tab(
-                      icon: CustomIconWidget(
-                          iconName: 'assessment',
-                          color: _tabController.index == 3
-                              ? AppTheme.lightTheme.primaryColor
-                              : AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                          size: 20),
-                      text: 'Reports'),
-                  Tab(
-                      icon: CustomIconWidget(
-                          iconName: 'settings',
-                          color: _tabController.index == 4
-                              ? AppTheme.lightTheme.primaryColor
-                              : AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                          size: 20),
-                      text: 'Settings'),
+              show: true,
+              drawVerticalLine: false,
+              horizontalInterval: 100,
+              getDrawingHorizontalLine: (value) {
+                return FlLine(
+                  color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                  strokeWidth: 1,
+                );
+              },
+            ),
+          ),
+        ),
+        // Coming Soon overlay
+        Positioned.fill(
+          child: Container(
+            color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.rocket_launch_outlined,
+                    color: AppTheme.lightTheme.colorScheme.onPrimary,
+                    size: 48,
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    'Coming Soon',
+                    style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
+                      color: AppTheme.lightTheme.colorScheme.onPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
-                onTap: (index) {
-                  switch (index) {
-                    case 0:
-                      Navigator.pushNamed(context, '/dashboard');
-                      break;
-                    case 1:
-                      Navigator.pushNamed(context, '/account-management');
-                      break;
-                    case 2:
-                      Navigator.pushNamed(context, '/add-transaction');
-                      break;
-                    case 3:
-                      // Current screen - do nothing
-                      break;
-                    case 4:
-                      Navigator.pushNamed(context, '/settings');
-                      break;
-                  }
-                })),
-        body: SafeArea(
-            child: RefreshIndicator(
-                onRefresh: _refreshData,
-                color: AppTheme.lightTheme.primaryColor,
-                child: _isLoading
-                    ? Center(
-                        child: CircularProgressIndicator(
-                            color: AppTheme.lightTheme.primaryColor))
-                    : SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(height: 2.h),
-                              _buildTimePeriodSelector(),
-                              SizedBox(height: 2.h),
-                              _buildSummaryCards(),
-                              SizedBox(height: 3.h),
-                              _buildChartTypeSelector(),
-                              SizedBox(height: 2.h),
-                              _buildCurrentChart(),
-                              SizedBox(height: 4.h),
-                            ])))));
-  }
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
+
 
 // Local currency formatter matching dashboard formatting
 String _formatCurrencyWithCommas(num value) {
@@ -747,4 +730,142 @@ String _formatCurrencyWithCommas(num value) {
     (m) => ',',
   );
   return '\$' + withCommas + '.' + fracPart;
+}
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          'Financial Reports',
+          style: AppTheme.lightTheme.appBarTheme.titleTextStyle,
+        ),
+        backgroundColor: const Color(0xFF70A1C0),
+        foregroundColor: AppTheme.lightTheme.appBarTheme.foregroundColor,
+        elevation: AppTheme.lightTheme.appBarTheme.elevation,
+        actions: [
+          IconButton(
+            onPressed: _showFilterOptions,
+            icon: CustomIconWidget(
+              iconName: 'filter_list',
+              color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+              size: 24,
+            ),
+          ),
+          IconButton(
+            onPressed: _showExportOptions,
+            icon: CustomIconWidget(
+              iconName: 'share',
+              color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+              size: 24,
+            ),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: [
+            Tab(
+              icon: CustomIconWidget(
+                iconName: 'dashboard',
+                color: _tabController.index == 0
+                    ? AppTheme.lightTheme.primaryColor
+                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              text: 'Dashboard',
+            ),
+            Tab(
+              icon: CustomIconWidget(
+                iconName: 'account_balance',
+                color: _tabController.index == 1
+                    ? AppTheme.lightTheme.primaryColor
+                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              text: 'Accounts',
+            ),
+            Tab(
+              icon: CustomIconWidget(
+                iconName: 'add_circle',
+                color: _tabController.index == 2
+                    ? AppTheme.lightTheme.primaryColor
+                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              text: 'Add',
+            ),
+            Tab(
+              icon: CustomIconWidget(
+                iconName: 'assessment',
+                color: _tabController.index == 3
+                    ? AppTheme.lightTheme.primaryColor
+                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              text: 'Reports',
+            ),
+            Tab(
+              icon: CustomIconWidget(
+                iconName: 'settings',
+                color: _tabController.index == 4
+                    ? AppTheme.lightTheme.primaryColor
+                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              text: 'Settings',
+            ),
+          ],
+          onTap: (index) {
+            switch (index) {
+              case 0:
+                Navigator.pushNamed(context, '/dashboard');
+                break;
+              case 1:
+                Navigator.pushNamed(context, '/account-management');
+                break;
+              case 2:
+                Navigator.pushNamed(context, '/add-transaction');
+                break;
+              case 3:
+                // Current screen - do nothing
+                break;
+              case 4:
+                Navigator.pushNamed(context, '/settings');
+                break;
+            }
+          },
+        ),
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refreshData,
+          color: AppTheme.lightTheme.primaryColor,
+          child: _isLoading
+              ? Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.lightTheme.primaryColor,
+                  ),
+                )
+              : SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(height: 2.h),
+                      _buildTimePeriodSelector(),
+                      SizedBox(height: 2.h),
+                      _buildSummaryCards(),
+                      SizedBox(height: 3.h),
+                      _buildChartTypeSelector(),
+                      SizedBox(height: 2.h),
+                      _buildCurrentChart(),
+                      SizedBox(height: 4.h),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
 }
