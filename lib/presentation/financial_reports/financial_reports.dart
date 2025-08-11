@@ -792,14 +792,14 @@ String _formatCurrencyWithCommas(num value) {
         foregroundColor: AppTheme.lightTheme.appBarTheme.foregroundColor,
         elevation: AppTheme.lightTheme.appBarTheme.elevation,
         actions: [
-          IconButton(
-            onPressed: _showFilterOptions,
-            icon: CustomIconWidget(
-              iconName: 'filter_list',
-              color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
-              size: 24,
-            ),
-          ),
+          // IconButton(
+          //   onPressed: _showFilterOptions,
+          //   icon: CustomIconWidget(
+          //     iconName: 'filter_list',
+          //     color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+          //     size: 24,
+          //   ),
+          // ),
           IconButton(
             onPressed: _showExportOptions,
             icon: CustomIconWidget(
