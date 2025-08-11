@@ -121,45 +121,45 @@ class _SettingsState extends State<Settings> {
     return SettingsSectionWidget(
       title: 'Security',
       children: [
-        SettingsItemWidget(
-          icon: 'fingerprint',
-          title: 'Biometric Authentication',
-          subtitle: biometricEnabled ? 'Face ID enabled' : 'Disabled',
-          trailing: Switch(
-            value: biometricEnabled,
-            onChanged: (value) {
-              setState(() {
-                biometricEnabled = value;
-              });
-              _showBiometricDialog(value);
-            },
-            activeColor: AppTheme.getSuccessColor(),
-          ),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'fingerprint',
+        //   title: 'Biometric Authentication',
+        //   subtitle: biometricEnabled ? 'Face ID enabled' : 'Disabled',
+        //   trailing: Switch(
+        //     value: biometricEnabled,
+        //     onChanged: (value) {
+        //       setState(() {
+        //         biometricEnabled = value;
+        //       });
+        //       _showBiometricDialog(value);
+        //     },
+        //     activeColor: AppTheme.getSuccessColor(),
+        //   ),
+        // ),
         SettingsItemWidget(
           icon: 'password',
           title: 'Password',
           subtitle: 'Last changed 45 days ago',
           onTap: () => _showChangePasswordDialog(),
         ),
-        SettingsItemWidget(
-          icon: 'lock',
-          title: 'Change PIN',
-          subtitle: 'Last changed 30 days ago',
-          onTap: () => _showChangePinDialog(),
-        ),
-        SettingsItemWidget(
-          icon: 'timer',
-          title: 'Auto-Lock Timer',
-          subtitle: autoLockTimer,
-          onTap: () => _showAutoLockDialog(),
-        ),
-        SettingsItemWidget(
-          icon: 'security',
-          title: 'Security Audit',
-          subtitle: 'Review security settings',
-          onTap: () => _showSecurityAuditDialog(),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'lock',
+        //   title: 'Change PIN',
+        //   subtitle: 'Last changed 30 days ago',
+        //   onTap: () => _showChangePinDialog(),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'timer',
+        //   title: 'Auto-Lock Timer',
+        //   subtitle: autoLockTimer,
+        //   onTap: () => _showAutoLockDialog(),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'security',
+        //   title: 'Security Audit',
+        //   subtitle: 'Review security settings',
+        //   onTap: () => _showSecurityAuditDialog(),
+        // ),
       ],
     );
   }
@@ -182,40 +182,40 @@ class _SettingsState extends State<Settings> {
             activeColor: AppTheme.getSuccessColor(),
           ),
         ),
-        SettingsItemWidget(
-          icon: 'trending_up',
-          title: 'Budget Alerts',
-          subtitle: budgetAlerts ? 'Enabled' : 'Disabled',
-          trailing: Switch(
-            value: budgetAlerts,
-            onChanged: (value) {
-              setState(() {
-                budgetAlerts = value;
-              });
-            },
-            activeColor: AppTheme.getSuccessColor(),
-          ),
-        ),
-        SettingsItemWidget(
-          icon: 'shield',
-          title: 'Security Notifications',
-          subtitle: securityNotifications ? 'Enabled' : 'Disabled',
-          trailing: Switch(
-            value: securityNotifications,
-            onChanged: (value) {
-              setState(() {
-                securityNotifications = value;
-              });
-            },
-            activeColor: AppTheme.getSuccessColor(),
-          ),
-        ),
-        SettingsItemWidget(
-          icon: 'notifications_active',
-          title: 'Test Notification',
-          subtitle: 'Send a test notification',
-          onTap: () => _sendTestNotification(),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'trending_up',
+        //   title: 'Budget Alerts',
+        //   subtitle: budgetAlerts ? 'Enabled' : 'Disabled',
+        //   trailing: Switch(
+        //     value: budgetAlerts,
+        //     onChanged: (value) {
+        //       setState(() {
+        //         budgetAlerts = value;
+        //       });
+        //     },
+        //     activeColor: AppTheme.getSuccessColor(),
+        //   ),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'shield',
+        //   title: 'Security Notifications',
+        //   subtitle: securityNotifications ? 'Enabled' : 'Disabled',
+        //   trailing: Switch(
+        //     value: securityNotifications,
+        //     onChanged: (value) {
+        //       setState(() {
+        //       securityNotifications = value;
+        //       });
+        //     },
+        //     activeColor: AppTheme.getSuccessColor(),
+        //   ),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'notifications_active',
+        //   title: 'Test Notification',
+        //   subtitle: 'Send a test notification',
+        //   onTap: () => _sendTestNotification(),
+        // ),
       ],
     );
   }
