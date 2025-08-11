@@ -28,8 +28,7 @@ class _SettingsState extends State<Settings> {
     "id": 1,
     "name": "John Anderson",
     "email": "john.anderson@email.com",
-    "avatar":
-        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+    "avatar": "default", // Start with default avatar
     "accountStatus": "Premium Member",
     "lastBackup": "2024-01-15 14:30:00",
     "appVersion": "2.1.3"

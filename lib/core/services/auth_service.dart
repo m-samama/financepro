@@ -33,7 +33,7 @@ class AuthService {
         "id": 1,
         "name": "John Anderson",
         "email": email,
-        "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+        "avatar": "default", // Start with default avatar
         "accountStatus": "Premium Member",
         "lastBackup": DateTime.now().toIso8601String(),
         "appVersion": "2.1.3"
@@ -93,7 +93,7 @@ class AuthService {
         "id": DateTime.now().millisecondsSinceEpoch,
         "name": name,
         "email": email,
-        "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+        "avatar": "default", // Start with default avatar
         "accountStatus": "Free Member",
         "lastBackup": DateTime.now().toIso8601String(),
         "appVersion": "2.1.3"

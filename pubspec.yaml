@@ -15,6 +15,8 @@ dependencies:
   sizer: ^2.0.15
   fl_chart: ^0.65.0
   google_fonts: ^6.1.0
+  image_picker: ^1.0.7
+  permission_handler: ^11.3.1
   web: any
 dev_dependencies: 
   flutter_test: 
