@@ -24,6 +24,17 @@ class _SettingsState extends State<Settings> {
   String selectedDateFormat = 'MM/DD/YYYY';
   String autoLockTimer = '5 minutes';
 
+  Map<String, dynamic> userData = {
+    "id": 1,
+    "name": "John Anderson",
+    "email": "john.anderson@email.com",
+    "avatar":
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+    "accountStatus": "Premium Member",
+    "lastBackup": "2024-01-15 14:30:00",
+    "appVersion": "2.1.3"
+  };
+
   final List<Map<String, dynamic>> mockUserData = [
     {
       "id": 1,
@@ -33,13 +44,18 @@ class _SettingsState extends State<Settings> {
           "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
       "accountStatus": "Premium Member",
       "lastBackup": "2024-01-15 14:30:00",
-      "appVersion": "2.1.4"
+      "appVersion": "2.1.3"
     }
   ];
 
+  void _handleProfileUpdate(Map<String, dynamic> updatedUserData) {
+    setState(() {
+      userData = updatedUserData;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final userData = mockUserData.first;
 
     return Scaffold(
       backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
@@ -78,7 +94,10 @@ class _SettingsState extends State<Settings> {
           child: Column(
             children: [
               SizedBox(height: 2.h),
-              UserProfileWidget(userData: userData),
+              UserProfileWidget(
+                userData: userData,
+                onProfileUpdated: _handleProfileUpdate,
+              ),
               SizedBox(height: 3.h),
               _buildSecuritySection(),
               SizedBox(height: 2.h),
@@ -90,7 +109,7 @@ class _SettingsState extends State<Settings> {
               SizedBox(height: 2.h),
               _buildSupportSection(),
               SizedBox(height: 3.h),
-              _buildFooter(userData),
+              _buildFooter(),
               SizedBox(height: 4.h),
             ],
           ),
@@ -301,7 +320,7 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  Widget _buildFooter(Map<String, dynamic> userData) {
+  Widget _buildFooter() {
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 4.w),
       padding: EdgeInsets.all(4.w),
