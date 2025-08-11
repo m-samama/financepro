@@ -313,12 +313,12 @@ class _FinancialReportsState extends State<FinancialReports>
                           EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.h),
                       decoration: BoxDecoration(
                           color: isSelected
-                              ? AppTheme.lightTheme.primaryColor
+                              ? const Color(0xFF70A1C0)
                               : AppTheme.lightTheme.colorScheme.surface,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                               color: isSelected
-                                  ? AppTheme.lightTheme.primaryColor
+                                  ? const Color(0xFF70A1C0)
                                   : AppTheme.lightTheme.colorScheme.outline)),
                       child: Text(_chartTypes[index],
                           style: AppTheme.lightTheme.textTheme.labelMedium
@@ -351,26 +351,62 @@ class _FinancialReportsState extends State<FinancialReports>
 
   Widget _buildCategoryBreakdownChart() {
     return ChartContainerWidget(
-        title: 'Spending by Category',
-        child: PieChart(PieChartData(
-            sections: _categoryData.map((data) {
-              final value = data["amount"] as double;
-              final total = _categoryData.fold<double>(
-                  0, (sum, item) => sum + (item["amount"] as double));
-              final percentage = (value / total * 100);
+      title: 'Spending by Category',
+      child: Stack(
+        children: [
+          PieChart(
+            PieChartData(
+              sections: _categoryData.map((data) {
+                final value = data["amount"] as double;
+                final total = _categoryData.fold<double>(
+                    0, (sum, item) => sum + (item["amount"] as double));
+                final percentage = (value / total * 100);
 
-              return PieChartSectionData(
+                return PieChartSectionData(
                   value: value,
                   title: '${percentage.toStringAsFixed(1)}%',
                   color: Color(int.parse(data["color"] as String)),
                   radius: 15.w,
-                  titleStyle: AppTheme.lightTheme.textTheme.labelSmall
-                      ?.copyWith(
-                          color: Colors.white, fontWeight: FontWeight.w600));
-            }).toList(),
-            sectionsSpace: 2,
-            centerSpaceRadius: 8.w,
-            startDegreeOffset: -90)));
+                  titleStyle: AppTheme.lightTheme.textTheme.labelSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              }).toList(),
+              sectionsSpace: 2,
+              centerSpaceRadius: 8.w,
+              startDegreeOffset: -90,
+            ),
+          ),
+          // Coming Soon overlay (matches dashboard style)
+          Positioned.fill(
+            child: Container(
+              color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.rocket_launch_outlined,
+                      color: AppTheme.lightTheme.colorScheme.onPrimary,
+                      size: 48,
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'Coming Soon',
+                      style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildMonthlyTrendsChart() {
