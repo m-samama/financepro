@@ -800,14 +800,14 @@ String _formatCurrencyWithCommas(num value) {
           //     size: 24,
           //   ),
           // ),
-          IconButton(
-            onPressed: _showExportOptions,
-            icon: CustomIconWidget(
-              iconName: 'share',
-              color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
-              size: 24,
-            ),
-          ),
+          // IconButton(
+          //   onPressed: _showExportOptions,
+          //   icon: CustomIconWidget(
+          //     iconName: 'share',
+          //     color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+          //     size: 24,
+          //   ),
+          // ),
         ],
         bottom: TabBar(
           controller: _tabController,
