@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../../core/services/account_storage_service.dart';
 import './widgets/chart_container_widget.dart';
 import './widgets/export_options_widget.dart';
 import './widgets/summary_card_widget.dart';
@@ -21,6 +22,10 @@ class _FinancialReportsState extends State<FinancialReports>
   int _selectedChartIndex = 0;
   bool _isLoading = false;
 
+  // Live data sourced from saved accounts
+  List<Map<String, dynamic>> _debtAccounts = [];
+  double _totalMonthlyExpenses = 0.0;
+
   final List<String> _timePeriods = ['Monthly', 'Quarterly', 'Yearly'];
   final List<String> _chartTypes = [
     'Category Breakdown',
@@ -31,13 +36,6 @@ class _FinancialReportsState extends State<FinancialReports>
 
   // Mock data for financial reports
   final List<Map<String, dynamic>> _summaryData = [
-    {
-      "title": "Total Expenses",
-      "amount": "\$4,250.00",
-      "change": "+12.5%",
-      "isPositive": false,
-      "icon": "account_balance_wallet"
-    },
     {
       "title": "Interest Paid",
       "amount": "\$734.00",
@@ -92,6 +90,10 @@ class _FinancialReportsState extends State<FinancialReports>
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this, initialIndex: 3);
+    // Load account-driven metrics after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDebtAccountsData();
+    });
   }
 
   @override
@@ -107,9 +109,46 @@ class _FinancialReportsState extends State<FinancialReports>
 
     await Future.delayed(const Duration(seconds: 2));
 
+    await _loadDebtAccountsData();
+
     setState(() {
       _isLoading = false;
     });
+  }
+
+  Future<void> _loadDebtAccountsData() async {
+    try {
+      final creditCards = await AccountStorageService.getAccountsByType('Credit Card');
+      final loans = await AccountStorageService.getAccountsByType('Loan');
+      final allDebt = [...creditCards, ...loans];
+
+      final totalMonthlyExpenses = _calculateTotalMonthlyExpenses(allDebt);
+
+      if (!mounted) return;
+      setState(() {
+        _debtAccounts = allDebt;
+        _totalMonthlyExpenses = totalMonthlyExpenses;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _debtAccounts = [];
+        _totalMonthlyExpenses = 0.0;
+      });
+    }
+  }
+
+  double _calculateTotalMonthlyExpenses(List<Map<String, dynamic>> accounts) {
+    double total = 0.0;
+    for (final account in accounts) {
+      final type = (account['type'] as String?) ?? '';
+      if (type == 'Credit Card') {
+        total += (account['minimumPayment'] as num?)?.toDouble() ?? 0.0;
+      } else if (type == 'Loan') {
+        total += (account['monthlyPayment'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+    return total;
   }
 
   void _showExportOptions() {
@@ -213,14 +252,26 @@ class _FinancialReportsState extends State<FinancialReports>
   }
 
   Widget _buildSummaryCards() {
+    // Build a dynamic first card for Total Expenses, then append the remaining mock cards
+    final runtimeSummary = <Map<String, dynamic>>[
+      {
+        "title": "Total Expenses",
+        "amount": _formatCurrencyWithCommas(_totalMonthlyExpenses),
+        "change": "", // could be computed later
+        "isPositive": true,
+        "icon": "account_balance_wallet",
+      },
+      ..._summaryData.map((e) => {...e}),
+    ];
+
     return SizedBox(
         height: 19.h,
         child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: 4.w),
-            itemCount: _summaryData.length,
+            itemCount: runtimeSummary.length,
             itemBuilder: (context, index) {
-              final data = _summaryData[index];
+              final data = runtimeSummary[index];
               return SummaryCardWidget(
                   title: data["title"] as String,
                   amount: data["amount"] as String,
@@ -636,4 +687,17 @@ class _FinancialReportsState extends State<FinancialReports>
                               SizedBox(height: 4.h),
                             ])))));
   }
+}
+
+// Local currency formatter matching dashboard formatting
+String _formatCurrencyWithCommas(num value) {
+  final String digits = value.toStringAsFixed(2);
+  final parts = digits.split('.');
+  final intPart = parts[0];
+  final fracPart = parts.length > 1 ? parts[1] : '00';
+  final withCommas = intPart.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (m) => ',',
+  );
+  return '\$' + withCommas + '.' + fracPart;
 }
