@@ -230,7 +230,7 @@ class _FinancialReportsState extends State<FinancialReports>
                       padding: EdgeInsets.symmetric(vertical: 1.5.h),
                       decoration: BoxDecoration(
                           color: isSelected
-                              ? AppTheme.lightTheme.primaryColor
+                              ? const Color(0xFF70A1C0)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(10)),
                       child: Text(period,
