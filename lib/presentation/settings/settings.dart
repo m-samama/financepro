@@ -501,6 +501,7 @@ class _SettingsState extends State<Settings> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
         title: Row(
           children: [
             Icon(
@@ -512,93 +513,101 @@ class _SettingsState extends State<Settings> {
             Text('Change Password'),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: currentPasswordController,
-              decoration: InputDecoration(
-                labelText: 'Current Password',
-                hintText: 'Enter your current password',
-                prefixIcon: Icon(
-                  Icons.lock_outline,
-                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                  size: 20,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              obscureText: true,
-              keyboardType: TextInputType.visiblePassword,
-            ),
-            SizedBox(height: 2.h),
-            TextField(
-              controller: newPasswordController,
-              decoration: InputDecoration(
-                labelText: 'New Password',
-                hintText: 'Enter new password',
-                prefixIcon: Icon(
-                  Icons.lock,
-                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                  size: 20,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              obscureText: true,
-              keyboardType: TextInputType.visiblePassword,
-            ),
-            SizedBox(height: 2.h),
-            TextField(
-              controller: confirmPasswordController,
-              decoration: InputDecoration(
-                labelText: 'Confirm New Password',
-                hintText: 'Confirm new password',
-                prefixIcon: Icon(
-                  Icons.lock_reset,
-                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                  size: 20,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              obscureText: true,
-              keyboardType: TextInputType.visiblePassword,
-            ),
-            SizedBox(height: 2.h),
-            Container(
-              padding: EdgeInsets.all(3.w),
-              decoration: BoxDecoration(
-                color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: AppTheme.lightTheme.colorScheme.primary,
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentPasswordController,
+                decoration: InputDecoration(
+                  labelText: 'Current Password',
+                  hintText: 'Enter your current password',
+                  prefixIcon: Icon(
+                    Icons.lock_outline,
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                     size: 20,
                   ),
-                  SizedBox(width: 2.w),
-                  Expanded(
-                    child: Text(
-                      'Password must be at least 8 characters long and contain letters, numbers, and special characters.',
-                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+              ),
+              SizedBox(height: 2.h),
+              TextField(
+                controller: newPasswordController,
+                decoration: InputDecoration(
+                  labelText: 'New Password',
+                  hintText: 'Enter new password',
+                  prefixIcon: Icon(
+                    Icons.lock,
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                    size: 20,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+              ),
+              SizedBox(height: 2.h),
+              TextField(
+                controller: confirmPasswordController,
+                decoration: InputDecoration(
+                  labelText: 'Confirm New Password',
+                  hintText: 'Confirm new password',
+                  prefixIcon: Icon(
+                    Icons.lock_reset,
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                    size: 20,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+              ),
+              SizedBox(height: 2.h),
+              Container(
+                padding: EdgeInsets.all(3.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: AppTheme.lightTheme.colorScheme.primary,
+                      size: 20,
+                    ),
+                    SizedBox(width: 2.w),
+                    Expanded(
+                      child: Text(
+                        'Password must be at least 8 characters long and contain letters, numbers, and special characters.',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
