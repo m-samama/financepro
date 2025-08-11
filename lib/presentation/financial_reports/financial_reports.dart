@@ -809,80 +809,80 @@ String _formatCurrencyWithCommas(num value) {
           //   ),
           // ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(
-              icon: CustomIconWidget(
-                iconName: 'dashboard',
-                color: _tabController.index == 0
-                    ? AppTheme.lightTheme.primaryColor
-                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-              text: 'Dashboard',
-            ),
-            Tab(
-              icon: CustomIconWidget(
-                iconName: 'account_balance',
-                color: _tabController.index == 1
-                    ? AppTheme.lightTheme.primaryColor
-                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-              text: 'Accounts',
-            ),
-            Tab(
-              icon: CustomIconWidget(
-                iconName: 'add_circle',
-                color: _tabController.index == 2
-                    ? AppTheme.lightTheme.primaryColor
-                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-              text: 'Add',
-            ),
-            Tab(
-              icon: CustomIconWidget(
-                iconName: 'assessment',
-                color: _tabController.index == 3
-                    ? AppTheme.lightTheme.primaryColor
-                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-              text: 'Reports',
-            ),
-            Tab(
-              icon: CustomIconWidget(
-                iconName: 'settings',
-                color: _tabController.index == 4
-                    ? AppTheme.lightTheme.primaryColor
-                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-              text: 'Settings',
-            ),
-          ],
-          onTap: (index) {
-            switch (index) {
-              case 0:
-                Navigator.pushNamed(context, '/dashboard');
-                break;
-              case 1:
-                Navigator.pushNamed(context, '/account-management');
-                break;
-              case 2:
-                Navigator.pushNamed(context, '/add-transaction');
-                break;
-              case 3:
-                // Current screen - do nothing
-                break;
-              case 4:
-                Navigator.pushNamed(context, '/settings');
-                break;
-            }
-          },
-        ),
+        // bottom: TabBar(
+        //   controller: _tabController,
+        //   tabs: [
+        //     Tab(
+        //       icon: CustomIconWidget(
+        //         iconName: 'dashboard',
+        //         color: _tabController.index == 0
+        //             ? AppTheme.lightTheme.primaryColor
+        //             : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+        //         size: 20,
+        //       ),
+        //       text: 'Dashboard',
+        //     ),
+        //     Tab(
+        //       icon: CustomIconWidget(
+        //         iconName: 'account_balance',
+        //         color: _tabController.index == 1
+        //             ? AppTheme.lightTheme.primaryColor
+        //             : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+        //         size: 20,
+        //       ),
+        //       text: 'Accounts',
+        //     ),
+        //     Tab(
+        //       icon: CustomIconWidget(
+        //         iconName: 'add_circle',
+        //         color: _tabController.index == 2
+        //             ? AppTheme.lightTheme.primaryColor
+        //             : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+        //         size: 20,
+        //       ),
+        //       text: 'Add',
+        //     ),
+        //     Tab(
+        //       icon: CustomIconWidget(
+        //         iconName: 'assessment',
+        //         color: _tabController.index == 3
+        //             ? AppTheme.lightTheme.primaryColor
+        //             : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+        //         size: 20,
+        //       ),
+        //       text: 'Reports',
+        //     ),
+        //     Tab(
+        //       icon: CustomIconWidget(
+        //         iconName: 'settings',
+        //         color: _tabController.index == 4
+        //             ? AppTheme.lightTheme.primaryColor
+        //             : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+        //         size: 20,
+        //       ),
+        //       text: 'Settings',
+        //     ),
+        //   ],
+        //   onTap: (index) {
+        //     switch (index) {
+        //       case 0:
+        //         Navigator.pushNamed(context, '/dashboard');
+        //         break;
+        //       case 1:
+        //         Navigator.pushNamed(context, '/account-management');
+        //         break;
+        //       case 2:
+        //         Navigator.pushNamed(context, '/add-transaction');
+        //         break;
+        //       case 3:
+        //         // Current screen - do nothing
+        //         break;
+        //       case 4:
+        //         Navigator.pushNamed(context, '/settings');
+        //         break;
+        //     }
+        //   },
+        // ),
       ),
       body: SafeArea(
         child: RefreshIndicator(
