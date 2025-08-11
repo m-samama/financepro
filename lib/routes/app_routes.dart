@@ -3,6 +3,7 @@ import '../presentation/dashboard/dashboard.dart';
 import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
+import '../presentation/rewards/rewards.dart';
 //import '../presentation/add_transaction/add_transaction.dart';
 
 class AppRoutes {
@@ -12,6 +13,7 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
+  static const String rewards = '/rewards';
   //static const String addTransaction = '/add-transaction';
 
   static Map<String, WidgetBuilder> routes = {
@@ -20,6 +22,7 @@ class AppRoutes {
     settings: (context) => Settings(),
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
+    rewards: (context) => Rewards(),
     //addTransaction: (context) => AddTransaction(),
     // TODO: Add your other routes here
   };
