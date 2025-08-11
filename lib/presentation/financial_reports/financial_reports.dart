@@ -411,70 +411,117 @@ class _FinancialReportsState extends State<FinancialReports>
 
   Widget _buildMonthlyTrendsChart() {
     return ChartContainerWidget(
-        title: 'Monthly Expense Trends',
-        child: LineChart(LineChartData(
-            gridData: FlGridData(
+      title: 'Monthly Expense Trends',
+      child: Stack(
+        children: [
+          // The actual chart
+          LineChart(
+            LineChartData(
+              gridData: FlGridData(
                 show: true,
                 drawVerticalLine: false,
                 horizontalInterval: 1000,
                 getDrawingHorizontalLine: (value) {
                   return FlLine(
-                      color: AppTheme.lightTheme.colorScheme.outline
-                          .withValues(alpha: 0.3),
-                      strokeWidth: 1);
-                }),
-            titlesData: FlTitlesData(
+                    color: AppTheme.lightTheme.colorScheme.outline
+                        .withValues(alpha: 0.3),
+                    strokeWidth: 1,
+                  );
+                },
+              ),
+              titlesData: FlTitlesData(
                 leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 12.w,
-                        getTitlesWidget: (value, meta) {
-                          return Text('\$${(value / 1000).toStringAsFixed(0)}k',
-                              style: AppTheme.lightTheme.textTheme.labelSmall);
-                        })),
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 12.w,
+                    getTitlesWidget: (value, meta) {
+                      return Text(
+                        '\$${(value / 1000).toStringAsFixed(0)}k',
+                        style: AppTheme.lightTheme.textTheme.labelSmall,
+                      );
+                    },
+                  ),
+                ),
                 bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index >= 0 && index < _monthlyTrends.length) {
-                            return Text(
-                                _monthlyTrends[index]["month"] as String,
-                                style:
-                                    AppTheme.lightTheme.textTheme.labelSmall);
-                          }
-                          return const Text('');
-                        })),
-                rightTitles:
-                    const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false))),
-            borderData: FlBorderData(show: false),
-            lineBarsData: [
-              LineChartBarData(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (value, meta) {
+                      final index = value.toInt();
+                      if (index >= 0 && index < _monthlyTrends.length) {
+                        return Text(
+                          _monthlyTrends[index]["month"] as String,
+                          style: AppTheme.lightTheme.textTheme.labelSmall,
+                        );
+                      }
+                      return const Text('');
+                    },
+                  ),
+                ),
+                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              ),
+              borderData: FlBorderData(show: false),
+              lineBarsData: [
+                LineChartBarData(
                   spots: _monthlyTrends.asMap().entries.map((entry) {
-                    return FlSpot(entry.key.toDouble(),
-                        entry.value["expenses"] as double);
+                    return FlSpot(
+                      entry.key.toDouble(),
+                      entry.value["expenses"] as double,
+                    );
                   }).toList(),
                   isCurved: true,
                   color: AppTheme.lightTheme.primaryColor,
                   barWidth: 3,
                   dotData: FlDotData(
-                      show: true,
-                      getDotPainter: (spot, percent, barData, index) {
-                        return FlDotCirclePainter(
-                            radius: 4,
-                            color: AppTheme.lightTheme.primaryColor,
-                            strokeWidth: 2,
-                            strokeColor: Colors.white);
-                      }),
+                    show: true,
+                    getDotPainter: (spot, percent, barData, index) {
+                      return FlDotCirclePainter(
+                        radius: 4,
+                        color: AppTheme.lightTheme.primaryColor,
+                        strokeWidth: 2,
+                        strokeColor: Colors.white,
+                      );
+                    },
+                  ),
                   belowBarData: BarAreaData(
-                      show: true,
-                      color: AppTheme.lightTheme.primaryColor
-                          .withValues(alpha: 0.1))),
-            ],
-            minY: 0,
-            maxY: 6000)));
+                    show: true,
+                    color: AppTheme.lightTheme.primaryColor.withValues(alpha: 0.1),
+                  ),
+                ),
+              ],
+              minY: 0,
+              maxY: 6000,
+            ),
+          ),
+          // Coming Soon overlay
+          Positioned.fill(
+            child: Container(
+              color: AppTheme.lightTheme.colorScheme.scrim.withOpacity(0.3),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.rocket_launch_outlined,
+                      color: AppTheme.lightTheme.colorScheme.onPrimary,
+                      size: 48,
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'Coming Soon',
+                      style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
  Widget _buildAccountComparisonChart() {
