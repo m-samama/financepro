@@ -31,14 +31,14 @@ class FilterChipWidget extends StatelessWidget {
       selected: isSelected,
       onSelected: onSelected,
       backgroundColor: AppTheme.lightTheme.colorScheme.surface,
-      selectedColor: AppTheme.lightTheme.colorScheme.primary,
+      selectedColor: const Color(0xFF70A1C0),
       checkmarkColor: AppTheme.lightTheme.colorScheme.onPrimary,
-      side: BorderSide(
-        color: isSelected
-            ? AppTheme.lightTheme.colorScheme.primary
-            : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.5),
-        width: 1,
-      ),
+              side: BorderSide(
+          color: isSelected
+              ? const Color(0xFF70A1C0)
+              : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.5),
+          width: 1,
+        ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
       ),
