@@ -205,7 +205,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
     _totalMonthlyExpensesNotifier = ValueNotifier<double>(0.0);
     WidgetsBinding.instance.addObserver(this);
     
@@ -589,9 +589,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
           tabs: const [
             Tab(text: 'Dashboard'),
             Tab(text: 'Accounts'),
+            Tab(text: 'Rewards'),
             Tab(text: 'Reports'),
             Tab(text: 'Settings'),
-            Tab(text: 'Rewards'),
             Tab(text: 'Coming Soon\nTransactions'),
             Tab(text: 'Coming Soon\nLearning Center'),
           ],
@@ -613,13 +613,13 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                 }
                 break;
               case 2:
-                Navigator.pushNamed(context, '/financial-reports');
+                Navigator.pushNamed(context, '/rewards');
                 break;
               case 3:
-                Navigator.pushNamed(context, '/settings');
+                Navigator.pushNamed(context, '/financial-reports');
                 break;
               case 4:
-                Navigator.pushNamed(context, '/rewards');
+                Navigator.pushNamed(context, '/settings');
                 break;
               case 5:
                 Navigator.pushNamed(context, '/add-transaction');
