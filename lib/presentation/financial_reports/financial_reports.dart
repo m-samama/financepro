@@ -149,6 +149,33 @@ class _FinancialReportsState extends State<FinancialReports>
     return total;
   }
 
+  // Calculate data for different time periods
+  double _calculateTimePeriodExpenses(double monthlyAmount) {
+    switch (_selectedTimeIndex) {
+      case 0: // Monthly
+        return monthlyAmount;
+      case 1: // Quarterly
+        return monthlyAmount * 3;
+      case 2: // Yearly
+        return monthlyAmount * 12;
+      default:
+        return monthlyAmount;
+    }
+  }
+
+  double _calculateTimePeriodInterest(double monthlyInterest) {
+    switch (_selectedTimeIndex) {
+      case 0: // Monthly
+        return monthlyInterest;
+      case 1: // Quarterly
+        return monthlyInterest * 3;
+      case 2: // Yearly
+        return monthlyInterest * 12;
+      default:
+        return monthlyInterest;
+    }
+  }
+
   void _showExportOptions() {
     showModalBottomSheet(
         context: context,
@@ -225,6 +252,8 @@ class _FinancialReportsState extends State<FinancialReports>
                     setState(() {
                       _selectedTimeIndex = index;
                     });
+                    // Trigger rebuild to update charts and summary cards
+                    setState(() {});
                   },
                   child: Container(
                       padding: EdgeInsets.symmetric(vertical: 1.5.h),
@@ -250,18 +279,22 @@ class _FinancialReportsState extends State<FinancialReports>
   }
 
   Widget _buildSummaryCards() {
+    // Calculate time period adjusted amounts
+    final timePeriodExpenses = _calculateTimePeriodExpenses(_totalMonthlyExpenses);
+    final timePeriodInterest = _calculateTimePeriodInterest(_totalMonthlyInterest);
+    
     // Build dynamic cards for Total Expenses and Interest Paid, then append the remaining mock cards
     final runtimeSummary = <Map<String, dynamic>>[
       {
         "title": "Total Expenses",
-        "amount": _formatCurrencyWithCommas(_totalMonthlyExpenses),
+        "amount": _formatCurrencyWithCommas(timePeriodExpenses),
         "change": "", // could be computed later
         "isPositive": true,
         "icon": "account_balance_wallet",
       },
       {
         "title": "Interest Paid",
-        "amount": _formatCurrencyWithCommas(_totalMonthlyInterest),
+        "amount": _formatCurrencyWithCommas(timePeriodInterest),
         "change": "", // could be computed later
         "isPositive": true,
         "icon": "trending_down",
@@ -643,7 +676,8 @@ class _FinancialReportsState extends State<FinancialReports>
 }
 
 Widget _buildInterestAnalysisChart() {
-  final interestData = [
+  // Base monthly interest data
+  final baseInterestData = [
     {"month": "Jan", "interest": 245.0},
     {"month": "Feb", "interest": 289.0},
     {"month": "Mar", "interest": 312.0},
@@ -651,6 +685,13 @@ Widget _buildInterestAnalysisChart() {
     {"month": "May", "interest": 267.0},
     {"month": "Jun", "interest": 234.0},
   ];
+
+  // Apply time period multiplier to interest data
+  final interestData = baseInterestData.map((data) {
+    final baseInterest = data["interest"] as double;
+    final adjustedInterest = _calculateTimePeriodInterest(baseInterest);
+    return {"month": data["month"], "interest": adjustedInterest};
+  }).toList();
 
   return ChartContainerWidget(
     title: 'Interest Payments Analysis',
