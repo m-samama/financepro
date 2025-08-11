@@ -36,15 +36,8 @@ class _FinancialReportsState extends State<FinancialReports>
     'Interest Analysis'
   ];
 
-  // Mock data for financial reports
+  // Mock data for financial reports (excluding Interest Paid which is dynamic)
   final List<Map<String, dynamic>> _summaryData = [
-    {
-      "title": "Interest Paid",
-      "amount": "\$734.00",
-      "change": "-8.2%",
-      "isPositive": true,
-      "icon": "trending_down"
-    },
     {
       "title": "Debt Reduction",
       "amount": "\$1,850.00",
@@ -53,10 +46,10 @@ class _FinancialReportsState extends State<FinancialReports>
       "icon": "trending_up"
     },
     {
-      "title": "Budget Variance",
-      "amount": "-\$320.00",
+      "title": "Total Income",
+      "amount": "+\$320.00",
       "change": "+5.1%",
-      "isPositive": false,
+      "isPositive": true,
       "icon": "assessment"
     }
   ];
@@ -257,7 +250,7 @@ class _FinancialReportsState extends State<FinancialReports>
   }
 
   Widget _buildSummaryCards() {
-    // Build a dynamic first card for Total Expenses, then append the remaining mock cards
+    // Build dynamic cards for Total Expenses and Interest Paid, then append the remaining mock cards
     final runtimeSummary = <Map<String, dynamic>>[
       {
         "title": "Total Expenses",
@@ -266,15 +259,15 @@ class _FinancialReportsState extends State<FinancialReports>
         "isPositive": true,
         "icon": "account_balance_wallet",
       },
+      {
+        "title": "Interest Paid",
+        "amount": _formatCurrencyWithCommas(_totalMonthlyInterest),
+        "change": "", // could be computed later
+        "isPositive": true,
+        "icon": "trending_down",
+      },
       ..._summaryData.map((e) => {...e}),
     ];
-
-    // Inject live interest paid value into the Interest Paid card
-    for (final card in runtimeSummary) {
-      if ((card['title'] as String).toLowerCase() == 'interest paid') {
-        card['amount'] = _formatCurrencyWithCommas(_totalMonthlyInterest);
-      }
-    }
 
     return SizedBox(
         height: 19.h,
