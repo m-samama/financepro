@@ -19,10 +19,12 @@ class _SettingsState extends State<Settings> {
   bool budgetAlerts = true;
   bool securityNotifications = true;
   bool autoBackup = false;
-  String selectedTheme = 'System';
   String selectedCurrency = 'USD (\$)';
   String selectedDateFormat = 'MM/DD/YYYY';
   String autoLockTimer = '5 minutes';
+  
+  // Theme service instance
+  final ThemeService _themeService = ThemeService();
 
   Map<String, dynamic> userData = {
     "id": 1,
@@ -272,30 +274,35 @@ class _SettingsState extends State<Settings> {
     return SettingsSectionWidget(
       title: 'Preferences',
       children: [
-        SettingsItemWidget(
-          icon: 'attach_money',
-          title: 'Currency Format',
-          subtitle: selectedCurrency,
-          onTap: () => _showCurrencyDialog(),
+        // SettingsItemWidget(
+        //   icon: 'attach_money',
+        //   title: 'Currency Format',
+        //   subtitle: selectedCurrency,
+        //   onTap: () => _showCurrencyDialog(),
+        // ),
+        // SettingsItemWidget(
+        //   icon: 'date_range',
+        //   title: 'Date Format',
+        //   subtitle: selectedDateFormat,
+        //   onTap: () => _showDateFormatDialog(),
+        // ),
+        ListenableBuilder(
+          listenable: _themeService,
+          builder: (context, child) {
+            return SettingsItemWidget(
+              icon: 'palette',
+              title: 'Theme',
+              subtitle: _themeService.themeModeString,
+              onTap: () => _showThemeDialog(),
+            );
+          },
         ),
-        SettingsItemWidget(
-          icon: 'date_range',
-          title: 'Date Format',
-          subtitle: selectedDateFormat,
-          onTap: () => _showDateFormatDialog(),
-        ),
-        SettingsItemWidget(
-          icon: 'palette',
-          title: 'Theme',
-          subtitle: selectedTheme,
-          onTap: () => _showThemeDialog(),
-        ),
-        SettingsItemWidget(
-          icon: 'language',
-          title: 'Language',
-          subtitle: 'English (US)',
-          onTap: () => _showLanguageDialog(),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'language',
+        //   title: 'Language',
+        //   subtitle: 'English (US)',
+        //   onTap: () => _showLanguageDialog(),
+        // ),
       ],
     );
   }
@@ -1168,12 +1175,25 @@ class _SettingsState extends State<Settings> {
               .map((theme) => RadioListTile<String>(
                     title: Text(theme),
                     value: theme,
-                    groupValue: selectedTheme,
-                    onChanged: (value) {
-                      setState(() {
-                        selectedTheme = value!;
-                      });
-                      Navigator.pop(context);
+                    groupValue: _themeService.themeModeString,
+                    onChanged: (value) async {
+                      if (value != null) {
+                        print('Settings: User selected theme: $value');
+                        await _themeService.setThemeModeFromString(value);
+                        print('Settings: Theme change completed');
+                        // Small delay to ensure theme change is processed
+                        await Future.delayed(Duration(milliseconds: 100));
+                        Navigator.pop(context);
+                        
+                        // Show success message
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Theme changed to $value'),
+                            backgroundColor: AppTheme.getSuccessColor(),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
                     },
                   ))
               .toList(),
