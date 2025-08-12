@@ -209,6 +209,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     _totalMonthlyExpensesNotifier = ValueNotifier<double>(0.0);
     WidgetsBinding.instance.addObserver(this);
     
+    // Set up listener for account clearing events
+    AccountStorageService.addAccountsClearedCallback(_handleAccountsCleared);
+    
     // Load data after the widget is built
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDebtAccountsData();
@@ -221,6 +224,10 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     _tabController.dispose();
     _scrollController.dispose();
     _totalMonthlyExpensesNotifier.dispose();
+    
+    // Remove listener for account clearing events
+    AccountStorageService.removeAccountsClearedCallback(_handleAccountsCleared);
+    
     super.dispose();
   }
 
@@ -372,6 +379,63 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
         _isRefreshing = false;
       });
     }
+  }
+
+  // Handle accounts cleared event
+  void _handleAccountsCleared() {
+    print('=== Accounts cleared event received, refreshing dashboard ===');
+    // Schedule the update for the next frame to ensure proper context
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          // Reset all data to empty state
+          debtAccounts = [];
+          creditCards = [];
+          primaryCreditCard = null;
+          
+          // Reset dashboard data
+          dashboardData = {
+            "totalMonthlyExpenses": 0.0,
+            "totalDebt": 0.0,
+            "monthlyInterest": 0.0,
+            "upcomingPayments": 0,
+          };
+          
+          // Reset quick stats
+          quickStats = [
+            {
+              "title": "Upcoming Payments",
+              "value": "0",
+              "subtitle": "Due this week",
+              "icon": "schedule",
+              "color": "warning",
+            },
+            {
+              "title": "Total Debt",
+              "value": "\$0",
+              "subtitle": "Across all accounts",
+              "icon": "credit_card",
+              "color": "error",
+            },
+            {
+              "title": "Monthly Interest",
+              "value": "\$0",
+              "subtitle": "This month",
+              "icon": "trending_up",
+              "color": "primary",
+            },
+          ];
+          
+          // Force rebuild of ExpenseSummaryCardWidget
+          _expenseSummaryKey = UniqueKey();
+          
+          // Update the ValueNotifier
+          _totalMonthlyExpensesNotifier.value = 0.0;
+        });
+        
+        print('=== Dashboard reset to empty state ===');
+      }
+    });
   }
 
   void _showQuickActionSheet() {

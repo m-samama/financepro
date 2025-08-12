@@ -156,6 +156,9 @@ class _AccountManagementState extends State<AccountManagement> {
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    
+    // Note: No listeners to remove
+    
     super.dispose();
   }
 
@@ -163,6 +166,8 @@ class _AccountManagementState extends State<AccountManagement> {
   void initState() {
     super.initState();
     _loadAccountsFromStorage();
+    
+    // Note: Account clearing events are handled by navigation refresh
   }
 
   Future<void> _refreshAccounts() async {
@@ -203,6 +208,15 @@ class _AccountManagementState extends State<AccountManagement> {
         _isLoading = false;
       });
     }
+  }
+
+  // Note: Account clearing is now handled by navigation refresh
+
+  // Update sort option and trigger rebuild
+  void _updateSortOption(String newSortOption) {
+    setState(() {
+      _sortOption = newSortOption;
+    });
   }
 
   void _showAddAccountBottomSheet() {
@@ -707,7 +721,7 @@ extension _FilterOptionsModal on _AccountManagementState {
                         value: opt['value']!,
                         groupValue: _sortOption,
                         onChanged: (value) {
-                          setState(() => _sortOption = value ?? 'None');
+                          _updateSortOption(value ?? 'None');
                           Navigator.pop(context);
                         },
                         activeColor: AppTheme.lightTheme.colorScheme.primary,
@@ -717,7 +731,7 @@ extension _FilterOptionsModal on _AccountManagementState {
                         style: AppTheme.lightTheme.textTheme.bodyLarge,
                       ),
                       onTap: () {
-                        setState(() => _sortOption = opt['value']!);
+                        _updateSortOption(opt['value']!);
                         Navigator.pop(context);
                       },
                     )),

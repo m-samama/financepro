@@ -28,12 +28,12 @@ class _SettingsState extends State<Settings> {
   final ThemeService _themeService = ThemeService();
 
   Map<String, dynamic> userData = {
-    "id": 1,
-    "name": "John Anderson",
-    "email": "john.anderson@email.com",
+    "id": null,
+    "name": "Guest User",
+    "email": "Not signed in",
     "avatar": "default", // Start with default avatar
-    "accountStatus": "Premium Member",
-    "lastBackup": "2024-01-15 14:30:00",
+    "accountStatus": "Standard Member",
+    "lastBackup": "Never",
     "appVersion": "2.1.3"
   };
 
@@ -54,6 +54,30 @@ class _SettingsState extends State<Settings> {
     setState(() {
       userData = updatedUserData;
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _checkLoginStatus();
+  }
+
+  // Check login status and update user data accordingly
+  Future<void> _checkLoginStatus() async {
+    try {
+      final isLoggedIn = await AuthService.isLoggedIn();
+      if (isLoggedIn) {
+        final currentUser = await AuthService.getCurrentUser();
+        if (currentUser != null) {
+          setState(() {
+            userData = currentUser;
+          });
+        }
+      }
+      // If not logged in, userData remains as the default logged-out state
+    } catch (e) {
+      print('Error checking login status: $e');
+    }
   }
 
   @override
@@ -918,7 +942,7 @@ class _SettingsState extends State<Settings> {
                       SizedBox(width: 2.w),
                       Expanded(
                         child: Text(
-                          'This will permanently delete all your financial data. This action cannot be undone.',
+                          'This will permanently delete all your credit cards, loans, and bank accounts. Your user account will remain but will be reset to Standard Member. This action cannot be undone.',
                           style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                             color: AppTheme.getErrorColor(),
                             fontWeight: FontWeight.w500,
@@ -983,7 +1007,7 @@ class _SettingsState extends State<Settings> {
                       SizedBox(width: 2.w),
                       Expanded(
                         child: Text(
-                          'This will permanently delete all your financial data and reset the app to its initial state. This action is irreversible.',
+                          'This will remove all credit cards, loans, and bank accounts. Your user profile will be reset to Standard Member status. You will need to re-enter all financial information.',
                           style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                             color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                           ),
@@ -1720,17 +1744,40 @@ class _SettingsState extends State<Settings> {
         return;
       }
 
-      // Clear all data using AccountStorageService
+      // Clear all financial data using AccountStorageService
       await AccountStorageService.clearAllAccounts();
+      
+      // Reset user data to default state (but keep user logged in)
+      setState(() {
+        userData = {
+          "id": userData["id"], // Keep the same user ID
+          "name": userData["name"], // Keep the same name
+          "email": userData["email"], // Keep the same email
+          "avatar": "default", // Reset to default avatar
+          "accountStatus": "Standard Member", // Reset to standard member
+          "lastBackup": "Never", // Reset backup status
+          "appVersion": "2.1.3"
+        };
+      });
+      
+      // Update user data in AuthService
+      await AuthService.updateProfile(userData);
       
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close clear data dialog
 
+      // Navigate back to dashboard to trigger refresh
+      Navigator.pushNamedAndRemoveUntil(
+        context, 
+        '/dashboard', 
+        (route) => false
+      );
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('All data cleared successfully'),
+          content: Text('All financial data cleared successfully. App reset to default state.'),
           backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 3),
+          duration: Duration(seconds: 4),
         ),
       );
     } catch (e) {
@@ -2112,15 +2159,15 @@ class _SettingsState extends State<Settings> {
       Navigator.pop(context); // Close loading dialog
 
       if (success) {
-        // Reset user data to default
+        // Reset user data to logged out state
         setState(() {
           userData = {
-            "id": 1,
-            "name": "John Anderson",
-            "email": "john.anderson@email.com",
+            "id": null,
+            "name": "Guest User",
+            "email": "Not signed in",
             "avatar": "default",
-            "accountStatus": "Premium Member",
-            "lastBackup": "2024-01-15 14:30:00",
+            "accountStatus": "Standard Member",
+            "lastBackup": "Never",
             "appVersion": "2.1.3"
           };
         });

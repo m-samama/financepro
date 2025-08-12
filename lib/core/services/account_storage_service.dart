@@ -4,6 +4,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AccountStorageService {
   static const String _accountsKey = 'user_accounts';
   static const String _lastAccountIdKey = 'last_account_id';
+  
+  // Simple event notification system
+  static final List<Function()> _accountsClearedCallbacks = [];
+  
+  // Add a callback to be notified when accounts are cleared
+  static void addAccountsClearedCallback(Function() callback) {
+    _accountsClearedCallbacks.add(callback);
+  }
+  
+  // Remove a callback
+  static void removeAccountsClearedCallback(Function() callback) {
+    _accountsClearedCallbacks.remove(callback);
+  }
+  
+  // Notify all callbacks that accounts have been cleared
+  static void _notifyAccountsCleared() {
+    for (final callback in _accountsClearedCallbacks) {
+      try {
+        callback();
+      } catch (e) {
+        print('Error in accounts cleared callback: $e');
+      }
+    }
+  }
 
   /// Save a new account to local storage
   static Future<void> saveAccount(Map<String, dynamic> account) async {
@@ -94,6 +118,9 @@ class AccountStorageService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_accountsKey);
     await prefs.remove(_lastAccountIdKey);
+    
+    // Notify all callbacks that accounts have been cleared
+    _notifyAccountsCleared();
   }
 
   /// Get total balance across all accounts
