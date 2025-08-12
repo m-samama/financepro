@@ -49,16 +49,34 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
            name != 'Guest User';
   }
 
+  void _handleEditTap() {
+    if (_isUserLoggedIn) {
+      _showEditProfileDialog(context);
+    } else {
+      _showLoginRequiredDialog(context);
+    }
+  }
+
+  void _showLoginRequiredDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Login Required'),
+        content: Text('You must be signed in to use this feature.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showEditProfileDialog(BuildContext context) {
     // Only allow editing if user is logged in
     if (!_isUserLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please log in to edit your profile'),
-          backgroundColor: AppTheme.getWarningColor(),
-          duration: Duration(seconds: 3),
-        ),
-      );
+      _showLoginRequiredDialog(context);
       return;
     }
 
@@ -134,7 +152,7 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: _isUserLoggedIn ? () => _showEditProfileDialog(context) : null,
+            onTap: _handleEditTap,
             child: Container(
               width: 16.w,
               height: 16.w,
@@ -195,7 +213,7 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
             ),
           ),
           GestureDetector(
-            onTap: _isUserLoggedIn ? () => _showEditProfileDialog(context) : null,
+            onTap: _handleEditTap,
             child: Container(
               padding: EdgeInsets.all(2.w),
               decoration: BoxDecoration(
