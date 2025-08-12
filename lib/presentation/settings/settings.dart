@@ -1238,13 +1238,104 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  void _openHelpCenter() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening Help Center...')),
+  void _openHelpCenter() async {
+    try {
+      final Uri url = Uri.parse('https://beyondconfidentlabs.com/?page_id=1184');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch $url';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open Help Center: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  void _contactSupport() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.support_agent,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Contact Support'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Choose how you would like to contact our support team:',
+              style: AppTheme.lightTheme.textTheme.bodyMedium,
+            ),
+            SizedBox(height: 3.h),
+            ListTile(
+              leading: Container(
+                padding: EdgeInsets.all(2.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.sms,
+                  color: AppTheme.lightTheme.colorScheme.primary,
+                  size: 20,
+                ),
+              ),
+              title: Text('Send SMS'),
+              subtitle: Text('Text us at (619) 722-5051'),
+              onTap: () {
+                Navigator.pop(context);
+                _contactSupportSMS();
+              },
+            ),
+            SizedBox(height: 1.h),
+            ListTile(
+              leading: Container(
+                padding: EdgeInsets.all(2.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.email,
+                  color: AppTheme.lightTheme.colorScheme.primary,
+                  size: 20,
+                ),
+              ),
+              title: Text('Send Email'),
+              subtitle: Text('Email us at support@prosperpro.com'),
+              onTap: () {
+                Navigator.pop(context);
+                _contactSupportEmail();
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+        ],
+      ),
     );
   }
 
-  void _contactSupport() async {
+  void _contactSupportSMS() async {
     try {
       final String phoneNumber = '6197225051'; // Remove formatting for SMS
       final String message = 'Hey I am having some issue with';
@@ -1266,6 +1357,34 @@ class _SettingsState extends State<Settings> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Could not open messaging app: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  void _contactSupportEmail() async {
+    try {
+      final String email = 'support@prosperpro.com';
+      final String subject = 'Support Request - Prosper Pro App';
+      final String body = 'Hey I am having some issue with the Prosper Pro app.\n\nPlease provide details about your issue below:\n\n';
+      
+      final Uri emailUri = Uri.parse(
+        'mailto:$email?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}'
+      );
+      
+      if (await canLaunchUrl(emailUri)) {
+        await launchUrl(emailUri);
+      } else {
+        throw 'Could not launch email app';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open email app: $e'),
             backgroundColor: AppTheme.getErrorColor(),
             duration: Duration(seconds: 3),
           ),
@@ -1316,15 +1435,45 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  void _openPrivacyPolicy() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening Privacy Policy...')),
-    );
+  void _openPrivacyPolicy() async {
+    try {
+      final Uri url = Uri.parse('https://beyondconfidentlabs.com/?page_id=1184');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch $url';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open Privacy Policy: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
-  void _openTermsOfService() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening Terms of Service...')),
-    );
+  void _openTermsOfService() async {
+    try {
+      final Uri url = Uri.parse('https://beyondconfidentlabs.com/?page_id=1184');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch $url';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open Terms of Service: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 }
