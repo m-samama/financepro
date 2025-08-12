@@ -50,6 +50,32 @@ class _SettingsState extends State<Settings> {
     }
   ];
 
+  // Simple login state check
+  bool get _isUserLoggedIn {
+    final userId = userData['id'];
+    final email = userData['email'] as String? ?? '';
+    final name = userData['name'] as String? ?? '';
+    return userId != null && email != 'Not signed in' && name != 'Guest User';
+  }
+
+  void _handlePasswordTap() {
+    if (!_isUserLoggedIn) {
+      _showLoginRequiredDialog();
+      return;
+    }
+    _showChangePasswordDialog();
+  }
+
+  void _showLoginRequiredDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => const AlertDialog(
+        title: Text('Login Required'),
+        content: Text('You must be signed in to use this feature.'),
+      ),
+    );
+  }
+
   void _handleProfileUpdate(Map<String, dynamic> updatedUserData) {
     setState(() {
       userData = updatedUserData;
@@ -167,7 +193,7 @@ class _SettingsState extends State<Settings> {
           icon: 'password',
           title: 'Password',
           subtitle: 'Last changed 45 days ago',
-          onTap: () => _showChangePasswordDialog(),
+          onTap: _handlePasswordTap,
         ),
         SettingsItemWidget(
           icon: 'login',
