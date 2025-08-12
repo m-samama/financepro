@@ -1250,10 +1250,25 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  void _sendFeedback() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening feedback form...')),
-    );
+  void _sendFeedback() async {
+    try {
+      final Uri url = Uri.parse('https://beyondconfidentlabs.com/?page_id=1184');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch $url';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open feedback form: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
   void _rateApp() async {
