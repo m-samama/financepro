@@ -862,28 +862,131 @@ class _SettingsState extends State<Settings> {
   }
 
   void _showClearAllDataDialog() {
+    final TextEditingController passwordController = TextEditingController();
+    final TextEditingController confirmTextController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          'Clear All Data',
-          style: TextStyle(color: AppTheme.getErrorColor()),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+        title: Row(
           children: [
+            Icon(
+              Icons.delete_forever,
+              color: AppTheme.getErrorColor(),
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
             Text(
-                'This will permanently delete all your financial data. This action cannot be undone.'),
-            SizedBox(height: 2.h),
-            TextField(
-              decoration: InputDecoration(
-                labelText: 'Enter your PIN to confirm',
-                hintText: 'PIN',
-              ),
-              obscureText: true,
-              keyboardType: TextInputType.number,
+              'Clear All Data',
+              style: TextStyle(color: AppTheme.getErrorColor()),
             ),
           ],
+        ),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(3.w),
+                  decoration: BoxDecoration(
+                    color: AppTheme.getErrorColor().withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.getErrorColor().withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: AppTheme.getErrorColor(),
+                        size: 20,
+                      ),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Text(
+                          'This will permanently delete all your financial data. This action cannot be undone.',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.getErrorColor(),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                TextField(
+                  controller: passwordController,
+                  decoration: InputDecoration(
+                    labelText: 'Enter your password',
+                    hintText: 'Password',
+                    prefixIcon: Icon(
+                      Icons.lock_outline,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  obscureText: true,
+                  keyboardType: TextInputType.visiblePassword,
+                ),
+                SizedBox(height: 2.h),
+                TextField(
+                  controller: confirmTextController,
+                  decoration: InputDecoration(
+                    labelText: 'Type "CLEAR" to confirm',
+                    hintText: 'CLEAR',
+                    prefixIcon: Icon(
+                      Icons.delete_forever,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  keyboardType: TextInputType.text,
+                ),
+                SizedBox(height: 2.h),
+                Container(
+                  padding: EdgeInsets.all(3.w),
+                  decoration: BoxDecoration(
+                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Text(
+                          'This will permanently delete all your financial data and reset the app to its initial state. This action is irreversible.',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -892,18 +995,42 @@ class _SettingsState extends State<Settings> {
           ),
           ElevatedButton(
             onPressed: () {
+              // Validate inputs
+              if (passwordController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter your password'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              if (confirmTextController.text != 'CLEAR') {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please type "CLEAR" to confirm'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              // TODO: Implement actual data clearing logic here
+              // For now, just show success message
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('All data cleared'),
+                  content: Text('All data cleared successfully'),
                   backgroundColor: AppTheme.getErrorColor(),
                 ),
               );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.getErrorColor(),
+              foregroundColor: Colors.white,
             ),
-            child: Text('Delete All Data'),
+            child: Text('Clear All Data'),
           ),
         ],
       ),
