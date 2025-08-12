@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
 import './widgets/settings_item_widget.dart';
@@ -1255,10 +1256,25 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  void _rateApp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening App Store...')),
-    );
+  void _rateApp() async {
+    try {
+      final Uri url = Uri.parse('https://apps.apple.com/us/app/wlthywise/id6502352605');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch $url';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open App Store: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
   void _openPrivacyPolicy() {
