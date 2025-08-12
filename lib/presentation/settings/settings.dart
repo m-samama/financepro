@@ -1111,7 +1111,7 @@ class _SettingsState extends State<Settings> {
                       SizedBox(width: 2.w),
                       Expanded(
                         child: Text(
-                          'This action cannot be undone. All your data will be permanently deleted.',
+                          'This will permanently delete your account, all financial data, and log you out. You will need to create a new account to use the app again. This action cannot be undone.',
                           style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                             color: AppTheme.getErrorColor(),
                             fontWeight: FontWeight.w500,
@@ -1176,7 +1176,7 @@ class _SettingsState extends State<Settings> {
                       SizedBox(width: 2.w),
                       Expanded(
                         child: Text(
-                          'This will permanently delete your account and all associated data. This action is irreversible.',
+                          'This will remove your user account, all financial data, and sign you out completely. You will need to register again to use the app.',
                           style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                             color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                           ),
@@ -1829,18 +1829,40 @@ class _SettingsState extends State<Settings> {
         return;
       }
 
-      // Clear all data and logout user
+      // Clear all financial data
       await AccountStorageService.clearAllAccounts();
+      
+      // Logout user
       await AuthService.logout();
+      
+      // Reset user data to completely logged out state
+      setState(() {
+        userData = {
+          "id": null,
+          "name": "Guest User",
+          "email": "Not signed in",
+          "avatar": "default",
+          "accountStatus": "Standard Member",
+          "lastBackup": "Never",
+          "appVersion": "2.1.3"
+        };
+      });
       
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close delete account dialog
 
+      // Navigate back to dashboard to trigger refresh
+      Navigator.pushNamedAndRemoveUntil(
+        context, 
+        '/dashboard', 
+        (route) => false
+      );
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Account deleted successfully'),
+          content: Text('Account deleted successfully. You have been logged out.'),
           backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 3),
+          duration: Duration(seconds: 4),
         ),
       );
     } catch (e) {

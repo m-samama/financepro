@@ -37,7 +37,31 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
     "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop&crop=face",
   ];
 
+  // Check if user is logged in
+  bool get _isUserLoggedIn {
+    final userId = widget.userData['id'];
+    final email = widget.userData['email'] as String? ?? '';
+    final name = widget.userData['name'] as String? ?? '';
+    
+    // User is logged in if they have a valid ID and are not in guest state
+    return userId != null && 
+           email != 'Not signed in' && 
+           name != 'Guest User';
+  }
+
   void _showEditProfileDialog(BuildContext context) {
+    // Only allow editing if user is logged in
+    if (!_isUserLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Please log in to edit your profile'),
+          backgroundColor: AppTheme.getWarningColor(),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (context) => _EditProfileDialog(
@@ -110,19 +134,27 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => _showEditProfileDialog(context),
+            onTap: _isUserLoggedIn ? () => _showEditProfileDialog(context) : null,
             child: Container(
               width: 16.w,
               height: 16.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppTheme.lightTheme.colorScheme.primary
-                      .withValues(alpha: 0.2),
+                  color: _isUserLoggedIn 
+                      ? AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2)
+                      : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
                   width: 2,
                 ),
               ),
-              child: ClipOval(child: _buildProfileImage()),
+              child: ClipOval(
+                child: _isUserLoggedIn 
+                    ? _buildProfileImage()
+                    : Opacity(
+                        opacity: 0.6,
+                        child: _buildProfileImage(),
+                      ),
+              ),
             ),
           ),
           SizedBox(width: 4.w),
@@ -163,16 +195,20 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
             ),
           ),
           GestureDetector(
-            onTap: () => _showEditProfileDialog(context),
+            onTap: _isUserLoggedIn ? () => _showEditProfileDialog(context) : null,
             child: Container(
               padding: EdgeInsets.all(2.w),
               decoration: BoxDecoration(
-                color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+                color: _isUserLoggedIn 
+                    ? AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1)
+                    : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: CustomIconWidget(
                 iconName: 'edit',
-                color: AppTheme.lightTheme.colorScheme.primary,
+                color: _isUserLoggedIn 
+                    ? AppTheme.lightTheme.colorScheme.primary
+                    : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.5),
                 size: 20,
               ),
             ),
@@ -457,7 +493,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                       width: 20.w,
                       height: 20.w,
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.35),
+                        color: Colors.black.withValues(alpha: 0.35),
                         shape: BoxShape.circle,
                       ),
                       child: Center(child: CircularProgressIndicator()),
