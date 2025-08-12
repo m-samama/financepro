@@ -1244,10 +1244,34 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  void _contactSupport() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening support contact...')),
-    );
+  void _contactSupport() async {
+    try {
+      final String phoneNumber = '6197225051'; // Remove formatting for SMS
+      final String message = 'Hey I am having some issue with';
+      final Uri smsUri = Uri.parse('sms:$phoneNumber?body=${Uri.encodeComponent(message)}');
+      
+      if (await canLaunchUrl(smsUri)) {
+        await launchUrl(smsUri);
+      } else {
+        // Fallback: try to open phone dialer
+        final Uri phoneUri = Uri.parse('tel:$phoneNumber');
+        if (await canLaunchUrl(phoneUri)) {
+          await launchUrl(phoneUri);
+        } else {
+          throw 'Could not launch SMS or phone dialer';
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open messaging app: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
   void _sendFeedback() async {
