@@ -134,4 +134,20 @@ class AuthService {
       return false;
     }
   }
+
+  // Verify password (for security actions like delete account, clear data)
+  static Future<bool> verifyPassword(String password) async {
+    try {
+      // TODO: Replace with actual API call to verify password
+      // For now, simulate password verification
+      await Future.delayed(Duration(milliseconds: 500)); // Simulate API delay
+      
+      // Mock password verification - in real app, this would check against stored password
+      // For demo purposes, we'll accept any non-empty password
+      return password.isNotEmpty;
+    } catch (e) {
+      print('Password verification error: $e');
+      return false;
+    }
+  }
 }

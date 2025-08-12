@@ -651,10 +651,10 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-              if (newPasswordController.text.length < 8) {
+              if (!_isValidPassword(newPasswordController.text)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('New password must be at least 8 characters long'),
+                    content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
                     backgroundColor: AppTheme.getErrorColor(),
                   ),
                 );
@@ -671,14 +671,10 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-              // TODO: Implement actual password change logic here
-              // For now, just show success message
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Password changed successfully'),
-                  backgroundColor: AppTheme.getSuccessColor(),
-                ),
+              // Implement actual password change logic
+              _changePassword(
+                currentPasswordController.text,
+                newPasswordController.text,
               );
             },
             style: ElevatedButton.styleFrom(
@@ -1016,15 +1012,8 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-              // TODO: Implement actual data clearing logic here
-              // For now, just show success message
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('All data cleared successfully'),
-                  backgroundColor: AppTheme.getErrorColor(),
-                ),
-              );
+              // Verify password and clear data
+              _clearAllData(passwordController.text);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.getErrorColor(),
@@ -1192,15 +1181,8 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-              // TODO: Implement actual account deletion logic here
-              // For now, just show success message
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Account deletion initiated'),
-                  backgroundColor: AppTheme.getErrorColor(),
-                ),
-              );
+              // Verify password and delete account
+              _deleteAccount(passwordController.text);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.getErrorColor(),
@@ -1601,6 +1583,218 @@ class _SettingsState extends State<Settings> {
           ),
         );
       }
+    }
+  }
+
+  // Password validation helper method
+  bool _isValidPassword(String password) {
+    // Password must be at least 8 characters long
+    if (password.length < 8) return false;
+    
+    // Must contain at least one letter
+    if (!RegExp(r'[a-zA-Z]').hasMatch(password)) return false;
+    
+    // Must contain at least one number
+    if (!RegExp(r'[0-9]').hasMatch(password)) return false;
+    
+    // Must contain at least one special character
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(password)) return false;
+    
+    return true;
+  }
+
+  // Change password method
+  Future<void> _changePassword(String currentPassword, String newPassword) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+              SizedBox(width: 3.w),
+              Text('Changing password...'),
+            ],
+          ),
+        ),
+      );
+
+      // Validate new password
+      if (!_isValidPassword(newPassword)) {
+        Navigator.pop(context); // Close loading dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+
+      // Call AuthService to change password
+      final success = await AuthService.changePassword(currentPassword, newPassword);
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close password change dialog
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Password changed successfully'),
+            backgroundColor: AppTheme.getSuccessColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to change password. Please check your current password and try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close password change dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred while changing password: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Clear all data method
+  Future<void> _clearAllData(String password) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.getErrorColor(),
+              ),
+              SizedBox(width: 3.w),
+              Text('Clearing all data...'),
+            ],
+          ),
+        ),
+      );
+
+      // Verify password
+      final passwordValid = await AuthService.verifyPassword(password);
+      
+      if (!passwordValid) {
+        Navigator.pop(context); // Close loading dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Invalid password. Please try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      // Clear all data using AccountStorageService
+      await AccountStorageService.clearAllAccounts();
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close clear data dialog
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('All data cleared successfully'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close clear data dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred while clearing data: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Delete account method
+  Future<void> _deleteAccount(String password) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.getErrorColor(),
+              ),
+              SizedBox(width: 3.w),
+              Text('Deleting account...'),
+            ],
+          ),
+        ),
+      );
+
+      // Verify password
+      final passwordValid = await AuthService.verifyPassword(password);
+      
+      if (!passwordValid) {
+        Navigator.pop(context); // Close loading dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Invalid password. Please try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      // Clear all data and logout user
+      await AccountStorageService.clearAllAccounts();
+      await AuthService.logout();
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close delete account dialog
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Account deleted successfully'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close delete account dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred while deleting account: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
     }
   }
 }
