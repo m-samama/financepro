@@ -145,6 +145,18 @@ class _SettingsState extends State<Settings> {
           subtitle: 'Last changed 45 days ago',
           onTap: () => _showChangePasswordDialog(),
         ),
+        SettingsItemWidget(
+          icon: 'login',
+          title: 'Log In',
+          subtitle: 'Sign in to your account',
+          onTap: () => _showLoginDialog(),
+        ),
+        SettingsItemWidget(
+          icon: 'logout',
+          title: 'Log Out',
+          subtitle: 'Sign out of your account',
+          onTap: () => _showLogoutDialog(),
+        ),
         // SettingsItemWidget(
         //   icon: 'lock',
         //   title: 'Change PIN',
@@ -1791,6 +1803,350 @@ class _SettingsState extends State<Settings> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('An error occurred while deleting account: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Show login dialog
+  void _showLoginDialog() {
+    final TextEditingController emailController = TextEditingController();
+    final TextEditingController passwordController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+        title: Row(
+          children: [
+            Icon(
+              Icons.login,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Log In'),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: emailController,
+                  decoration: InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'Enter your email',
+                    prefixIcon: Icon(
+                      Icons.email_outlined,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                SizedBox(height: 2.h),
+                TextField(
+                  controller: passwordController,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    hintText: 'Enter your password',
+                    prefixIcon: Icon(
+                      Icons.lock_outline,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  obscureText: true,
+                  keyboardType: TextInputType.visiblePassword,
+                ),
+                SizedBox(height: 2.h),
+                Container(
+                  padding: EdgeInsets.all(3.w),
+                  decoration: BoxDecoration(
+                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Text(
+                          'Enter your credentials to sign in to your account.',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Validate inputs
+              if (emailController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter your email'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              if (passwordController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter your password'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              // Perform login
+              _loginUser(emailController.text, passwordController.text);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Log In'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Show logout dialog
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.logout,
+              color: AppTheme.getWarningColor(),
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text(
+              'Log Out',
+              style: TextStyle(color: AppTheme.getWarningColor()),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: EdgeInsets.all(3.w),
+              decoration: BoxDecoration(
+                color: AppTheme.getWarningColor().withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppTheme.getWarningColor().withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppTheme.getWarningColor(),
+                    size: 20,
+                  ),
+                  SizedBox(width: 2.w),
+                  Expanded(
+                    child: Text(
+                      'Are you sure you want to log out? You will need to sign in again to access your account.',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.getWarningColor(),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _logoutUser();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.getWarningColor(),
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Login user method
+  Future<void> _loginUser(String email, String password) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+              SizedBox(width: 3.w),
+              Text('Signing in...'),
+            ],
+          ),
+        ),
+      );
+
+      // Call AuthService to login
+      final success = await AuthService.login(email, password);
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close login dialog
+
+      if (success) {
+        // Update user data from AuthService
+        final currentUser = await AuthService.getCurrentUser();
+        if (currentUser != null) {
+          setState(() {
+            userData = currentUser;
+          });
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully signed in'),
+            backgroundColor: AppTheme.getSuccessColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Login failed. Please check your credentials and try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close login dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred during login: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Logout user method
+  Future<void> _logoutUser() async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.getWarningColor(),
+              ),
+              SizedBox(width: 3.w),
+              Text('Signing out...'),
+            ],
+          ),
+        ),
+      );
+
+      // Call AuthService to logout
+      final success = await AuthService.logout();
+      
+      Navigator.pop(context); // Close loading dialog
+
+      if (success) {
+        // Reset user data to default
+        setState(() {
+          userData = {
+            "id": 1,
+            "name": "John Anderson",
+            "email": "john.anderson@email.com",
+            "avatar": "default",
+            "accountStatus": "Premium Member",
+            "lastBackup": "2024-01-15 14:30:00",
+            "appVersion": "2.1.3"
+          };
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully signed out'),
+            backgroundColor: AppTheme.getWarningColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Logout failed. Please try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred during logout: $e'),
           backgroundColor: AppTheme.getErrorColor(),
           duration: Duration(seconds: 4),
         ),
