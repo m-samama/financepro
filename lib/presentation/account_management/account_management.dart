@@ -425,159 +425,167 @@ class _AccountManagementState extends State<AccountManagement> {
       body: Listener(
         onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         child: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _refreshAccounts,
-          color: AppTheme.lightTheme.primaryColor,
-          child: Column(
-            children: [
-              // Search Bar
-              Container(
-                padding: EdgeInsets.all(4.w),
-                child: Row(
+          child: RefreshIndicator(
+            onRefresh: _refreshAccounts,
+            color: AppTheme.lightTheme.primaryColor,
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const BouncingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.of(context).size.height - 
+                             MediaQuery.of(context).padding.top - 
+                             kToolbarHeight - 
+                             MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Column(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        decoration: InputDecoration(
-                          hintText: 'Search accounts...',
-                          prefixIcon: Padding(
-                            padding: EdgeInsets.all(3.w),
-                            child: CustomIconWidget(
-                              iconName: 'search',
-                              color: AppTheme
-                                  .lightTheme.colorScheme.onSurfaceVariant,
-                              size: 20,
-                            ),
-                          ),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {});
-                                  },
-                                  icon: CustomIconWidget(
-                                    iconName: 'clear',
-                                    color: AppTheme.lightTheme.colorScheme
-                                        .onSurfaceVariant,
+                    // Search Bar
+                    Container(
+                      padding: EdgeInsets.all(4.w),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              decoration: InputDecoration(
+                                hintText: 'Search accounts...',
+                                prefixIcon: Padding(
+                                  padding: EdgeInsets.all(3.w),
+                                  child: CustomIconWidget(
+                                    iconName: 'search',
+                                    color: AppTheme
+                                        .lightTheme.colorScheme.onSurfaceVariant,
                                     size: 20,
                                   ),
-                                )
-                              : null,
-                        ),
-                        onChanged: (value) => setState(() {}),
+                                ),
+                                suffixIcon: _searchController.text.isNotEmpty
+                                    ? IconButton(
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          setState(() {});
+                                        },
+                                        icon: CustomIconWidget(
+                                          iconName: 'clear',
+                                          color: AppTheme.lightTheme.colorScheme
+                                              .onSurfaceVariant,
+                                          size: 20,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              onChanged: (value) => setState(() {}),
+                            ),
+                          ),
+                          SizedBox(width: 3.w),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppTheme.lightTheme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppTheme.lightTheme.colorScheme.outline,
+                              ),
+                            ),
+                            child: IconButton(
+                              onPressed: _showFilterOptionsModal,
+                              icon: CustomIconWidget(
+                                iconName: 'filter_list',
+                                color: AppTheme.lightTheme.colorScheme.primary,
+                                size: 24,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    SizedBox(width: 3.w),
+
+                    // Filter Chips
                     Container(
-                      decoration: BoxDecoration(
-                        color: AppTheme.lightTheme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppTheme.lightTheme.colorScheme.outline,
-                        ),
-                      ),
-                      child: IconButton(
-                        onPressed: _showFilterOptionsModal,
-                        icon: CustomIconWidget(
-                          iconName: 'filter_list',
-                          color: AppTheme.lightTheme.colorScheme.primary,
-                          size: 24,
-                        ),
+                      height: 6.h,
+                      padding: EdgeInsets.symmetric(horizontal: 4.w),
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _filterOptions.length,
+                        itemBuilder: (context, index) {
+                          final option = _filterOptions[index];
+                          return Padding(
+                            padding: EdgeInsets.only(right: 2.w),
+                            child: FilterChipWidget(
+                              label: option,
+                              isSelected: _selectedFilter == option,
+                              onSelected: (selected) {
+                                setState(() {
+                                  _selectedFilter = selected ? option : 'All';
+                                  if (_selectedFilter == 'All') {
+                                    _sortOption = 'None';
+                                  }
+                                });
+                              },
+                            ),
+                          );
+                        },
                       ),
                     ),
+
+                    // Account List
+                    _isLoading
+                        ? Container(
+                            height: 40.h,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: AppTheme.lightTheme.primaryColor,
+                              ),
+                            ),
+                          )
+                        : _filteredAccounts.isEmpty
+                            ? _buildEmptyState()
+                            : Container(
+                                padding: EdgeInsets.all(4.w),
+                                child: Column(
+                                  children: _getOrderedGroupKeys(_groupedAccounts)
+                                      .map((type) {
+                                    final accounts = _groupedAccounts[type]!;
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                              left: 2.w, bottom: 2.h, top: 2.h),
+                                          child: Text(
+                                            type,
+                                            style: AppTheme
+                                                .lightTheme.textTheme.titleMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        ...accounts
+                                            .map((account) => Padding(
+                                                  padding: EdgeInsets.only(
+                                                      bottom: 2.h),
+                                                  child: AccountCardWidget(
+                                                    account: account,
+                                                    onTap: () =>
+                                                        _handleAccountTap(account),
+                                                    onAction: (action) =>
+                                                        _handleAccountAction(
+                                                            account, action),
+                                                  ),
+                                                ))
+                                            .toList(),
+                                      ],
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
                   ],
                 ),
               ),
-
-              // Filter Chips
-              Container(
-                height: 6.h,
-                padding: EdgeInsets.symmetric(horizontal: 4.w),
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _filterOptions.length,
-                  itemBuilder: (context, index) {
-                    final option = _filterOptions[index];
-                    return Padding(
-                      padding: EdgeInsets.only(right: 2.w),
-                      child: FilterChipWidget(
-                        label: option,
-                        isSelected: _selectedFilter == option,
-                        onSelected: (selected) {
-                          setState(() {
-                            _selectedFilter = selected ? option : 'All';
-                            if (_selectedFilter == 'All') {
-                              _sortOption = 'None';
-                            }
-                          });
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Account List
-              Expanded(
-                child: _isLoading
-                    ? Center(
-                        child: CircularProgressIndicator(
-                          color: AppTheme.lightTheme.primaryColor,
-                        ),
-                      )
-                    : _filteredAccounts.isEmpty
-                        ? _buildEmptyState()
-                          : ListView.builder(
-                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            controller: _scrollController,
-                            padding: EdgeInsets.all(4.w),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _getOrderedGroupKeys(_groupedAccounts).length,
-                            itemBuilder: (context, index) {
-                              final keys = _getOrderedGroupKeys(_groupedAccounts);
-                              final type = keys[index];
-                              final accounts = _groupedAccounts[type]!;
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (index > 0) SizedBox(height: 3.h),
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                        left: 2.w, bottom: 2.h),
-                                    child: Text(
-                                      type,
-                                      style: AppTheme
-                                          .lightTheme.textTheme.titleMedium
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  ...accounts
-                                      .map((account) => Padding(
-                                            padding: EdgeInsets.only(
-                                                bottom: 2.h),
-                                            child: AccountCardWidget(
-                                              account: account,
-                                              onTap: () =>
-                                                  _handleAccountTap(account),
-                                              onAction: (action) =>
-                                                  _handleAccountAction(
-                                                      account, action),
-                                            ),
-                                          ))
-                                      .toList(),
-                                ],
-                              );
-                            },
-                          ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddAccountBottomSheet,
         backgroundColor:
