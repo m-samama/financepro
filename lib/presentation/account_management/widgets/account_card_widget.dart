@@ -27,7 +27,7 @@ class AccountCardWidget extends StatelessWidget {
     }
   }
 
-  String _formatCurrency(double amount) {
+  String _formatCurrency(num amount) {
     return '\$${amount.toStringAsFixed(2).replaceAllMapped(
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (Match m) => '${m[1]},',
@@ -252,15 +252,19 @@ class AccountCardWidget extends StatelessWidget {
                             ),
                           ),
                           SizedBox(height: 0.5.h),
-                          Text(
-                            _formatCurrency(
-                                account["availableCredit"] as double),
-                            style: AppTheme.lightTheme.textTheme.titleMedium
-                                ?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.getSuccessColor(),
-                            ),
-                          ),
+                          Builder(builder: (context) {
+                            final num avail = (account["availableCredit"] is num)
+                                ? account["availableCredit"] as num
+                                : (double.tryParse('${account["availableCredit"]}') ?? 0.0);
+                            final bool isNegative = avail < 0;
+                            return Text(
+                              _formatCurrency(avail),
+                              style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: isNegative ? AppTheme.getErrorColor() : AppTheme.getSuccessColor(),
+                              ),
+                            );
+                          }),
                         ],
                       ),
                     ],

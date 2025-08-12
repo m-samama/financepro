@@ -449,7 +449,8 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
       minimumPayment = minimumPayment < 25.0 ? 25.0 : minimumPayment;
 
       accountData.addAll({
-        "availableCredit": (creditLimit - balance).clamp(0, creditLimit),
+        // Allow over-limit by permitting negative available credit
+        "availableCredit": (creditLimit - balance),
         "creditLimit": creditLimit,
         "nextPaymentDate": dueDate.toIso8601String(),
         "nextPaymentDateEpoch": dueDate.millisecondsSinceEpoch,
