@@ -4,6 +4,7 @@ import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
 import '../presentation/rewards/rewards.dart';
+import '../presentation/firebase_test/firebase_test_screen.dart';
 //import '../presentation/add_transaction/add_transaction.dart';
 
 class AppRoutes {
@@ -14,6 +15,7 @@ class AppRoutes {
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
   static const String rewards = '/rewards';
+  static const String firebaseTest = '/firebase-test';
   //static const String addTransaction = '/add-transaction';
 
   static Map<String, WidgetBuilder> routes = {
@@ -23,6 +25,7 @@ class AppRoutes {
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
     rewards: (context) => Rewards(),
+    firebaseTest: (context) => FirebaseTestScreen(),
     //addTransaction: (context) => AddTransaction(),
     // TODO: Add your other routes here
   };

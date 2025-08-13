@@ -160,6 +160,8 @@ class _SettingsState extends State<Settings> {
               _buildPreferencesSection(),
               SizedBox(height: 2.h),
               _buildSupportSection(),
+              SizedBox(height: 2.h),
+              _buildFirebaseTestSection(),
               SizedBox(height: 3.h),
               _buildFooter(),
               SizedBox(height: 4.h),
@@ -397,6 +399,20 @@ class _SettingsState extends State<Settings> {
           title: 'Rate App',
           subtitle: 'Rate us on the App Store',
           onTap: () => _rateApp(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFirebaseTestSection() {
+    return SettingsSectionWidget(
+      title: 'Developer Tools',
+      children: [
+        SettingsItemWidget(
+          icon: 'science',
+          title: 'Firebase Test Suite',
+          subtitle: 'Test Firebase data flow & connectivity',
+          onTap: () => Navigator.pushNamed(context, AppRoutes.firebaseTest),
         ),
       ],
     );

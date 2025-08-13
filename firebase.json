@@ -1,1 +1,67 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"finance-tracker-pro1","appId":"1:304206993164:android:15695a0a824a973cc75b29","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"finance-tracker-pro1","appId":"1:304206993164:ios:f07e2386192726afc75b29","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"finance-tracker-pro1","configurations":{"android":"1:304206993164:android:15695a0a824a973cc75b29","ios":"1:304206993164:ios:f07e2386192726afc75b29"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "finance-tracker-pro1",
+          "appId": "1:304206993164:android:15695a0a824a973cc75b29",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "finance-tracker-pro1",
+          "appId": "1:304206993164:ios:f07e2386192726afc75b29",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "finance-tracker-pro1",
+          "configurations": {
+            "android": "1:304206993164:android:15695a0a824a973cc75b29",
+            "ios": "1:304206993164:ios:f07e2386192726afc75b29"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "dataconnect": {
+      "dataDir": "dataconnect/.dataconnect/pgliteData"
+    }
+  },
+  "dataconnect": {
+    "source": "dataconnect"
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "nam5",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run lint",
+        "npm --prefix \"$RESOURCE_DIR\" run build"
+      ]
+    }
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}
