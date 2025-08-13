@@ -199,8 +199,8 @@ class _SettingsState extends State<Settings> {
         ),
         SettingsItemWidget(
           icon: 'login',
-          title: 'Log In',
-          subtitle: 'Sign in to your account',
+          title: 'Log In / Sign Up',
+          subtitle: 'Sign in to your account or create a new one',
           onTap: () => _showLoginDialog(),
         ),
         SettingsItemWidget(
@@ -1921,139 +1921,391 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  // Show login dialog
+  // Show login/signup dialog
   void _showLoginDialog() {
+    final TextEditingController nameController = TextEditingController();
     final TextEditingController emailController = TextEditingController();
     final TextEditingController passwordController = TextEditingController();
+    final TextEditingController confirmPasswordController = TextEditingController();
+    
+    bool isSignUp = false;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-        title: Row(
-          children: [
-            Icon(
-              Icons.login,
-              color: AppTheme.lightTheme.colorScheme.primary,
-              size: 24,
-            ),
-            SizedBox(width: 2.w),
-            Text('Log In'),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+          title: Row(
+            children: [
+              Icon(
+                isSignUp ? Icons.person_add : Icons.login,
+                color: AppTheme.lightTheme.colorScheme.primary,
+                size: 24,
+              ),
+              SizedBox(width: 2.w),
+              Text(isSignUp ? 'Sign Up' : 'Log In'),
+            ],
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: emailController,
-                  decoration: InputDecoration(
-                    labelText: 'Email',
-                    hintText: 'Enter your email',
-                    prefixIcon: Icon(
-                      Icons.email_outlined,
-                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    border: OutlineInputBorder(
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.7,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Toggle between Sign In and Sign Up
+                  Container(
+                    margin: EdgeInsets.only(bottom: 2.h),
+                    decoration: BoxDecoration(
+                      color: AppTheme.lightTheme.colorScheme.surfaceVariant.withValues(alpha: 0.3),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                SizedBox(height: 2.h),
-                TextField(
-                  controller: passwordController,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    hintText: 'Enter your password',
-                    prefixIcon: Icon(
-                      Icons.lock_outline,
-                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                      size: 20,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              setDialogState(() {
+                                isSignUp = false;
+                              });
+                            },
+                            child: Container(
+                              padding: EdgeInsets.symmetric(vertical: 2.h, horizontal: 3.w),
+                              decoration: BoxDecoration(
+                                color: !isSignUp 
+                                  ? AppTheme.lightTheme.colorScheme.primary 
+                                  : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Sign In',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: !isSignUp 
+                                    ? Colors.white 
+                                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              setDialogState(() {
+                                isSignUp = true;
+                              });
+                            },
+                            child: Container(
+                              padding: EdgeInsets.symmetric(vertical: 2.h, horizontal: 3.w),
+                              decoration: BoxDecoration(
+                                color: isSignUp 
+                                  ? AppTheme.lightTheme.colorScheme.primary 
+                                  : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Sign Up',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: isSignUp 
+                                    ? Colors.white 
+                                    : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
                   ),
-                  obscureText: true,
-                  keyboardType: TextInputType.visiblePassword,
-                ),
-                SizedBox(height: 2.h),
-                Container(
-                  padding: EdgeInsets.all(3.w),
-                  decoration: BoxDecoration(
-                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                  
+                  // Name field (only for Sign Up)
+                  if (isSignUp) ...[
+                    TextField(
+                      controller: nameController,
+                      decoration: InputDecoration(
+                        labelText: 'Full Name',
+                        hintText: 'Enter your full name',
+                        prefixIcon: Icon(
+                          Icons.person_outline,
+                          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          size: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      keyboardType: TextInputType.name,
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        color: AppTheme.lightTheme.colorScheme.primary,
+                    SizedBox(height: 2.h),
+                  ],
+                  
+                  // Email field
+                  TextField(
+                    controller: emailController,
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      hintText: 'Enter your email',
+                      prefixIcon: Icon(
+                        Icons.email_outlined,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                         size: 20,
                       ),
-                      SizedBox(width: 2.w),
-                      Expanded(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  SizedBox(height: 2.h),
+                  
+                  // Password field
+                  TextField(
+                    controller: passwordController,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      hintText: isSignUp ? 'Create a password' : 'Enter your password',
+                      prefixIcon: Icon(
+                        Icons.lock_outline,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    obscureText: true,
+                    keyboardType: TextInputType.visiblePassword,
+                  ),
+                  SizedBox(height: 2.h),
+                  
+                  // Forgot Password link (only for Sign In)
+                  if (!isSignUp) ...[
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showForgotPasswordDialog();
+                        },
                         child: Text(
-                          'Enter your credentials to sign in to your account.',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          'Forgot Password?',
+                          style: TextStyle(
+                            color: AppTheme.lightTheme.colorScheme.primary,
+                            fontSize: 12,
                           ),
                         ),
                       ),
-                    ],
+                    ),
+                    SizedBox(height: 1.h),
+                  ],
+                  
+                  // Confirm Password field (only for Sign Up)
+                  if (isSignUp) ...[
+                    TextField(
+                      controller: confirmPasswordController,
+                      decoration: InputDecoration(
+                        labelText: 'Confirm Password',
+                        hintText: 'Confirm your password',
+                        prefixIcon: Icon(
+                          Icons.lock_reset,
+                          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          size: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      obscureText: true,
+                      keyboardType: TextInputType.visiblePassword,
+                    ),
+                    SizedBox(height: 2.h),
+                  ],
+                  
+                  // Info container
+                  Container(
+                    padding: EdgeInsets.all(3.w),
+                    decoration: BoxDecoration(
+                      color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: AppTheme.lightTheme.colorScheme.primary,
+                          size: 20,
+                        ),
+                        SizedBox(width: 2.w),
+                        Expanded(
+                          child: Text(
+                            isSignUp 
+                              ? 'Create a new account with your name, email, and password.'
+                              : 'Enter your credentials to sign in to your account.',
+                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  
+                  // Password requirements (only for Sign Up)
+                  if (isSignUp) ...[
+                    SizedBox(height: 2.h),
+                    Container(
+                      padding: EdgeInsets.all(3.w),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lightTheme.colorScheme.secondaryContainer.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppTheme.lightTheme.colorScheme.secondary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.security,
+                                color: AppTheme.lightTheme.colorScheme.secondary,
+                                size: 16,
+                              ),
+                              SizedBox(width: 2.w),
+                              Text(
+                                'Password Requirements:',
+                                style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                  color: AppTheme.lightTheme.colorScheme.secondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 1.h),
+                          Text(
+                            '• At least 8 characters long\n• Contains letters and numbers\n• Contains special characters',
+                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                // Validate inputs
+                if (isSignUp) {
+                  // Sign Up validation
+                  if (nameController.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Please enter your full name'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  if (emailController.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Please enter your email'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  if (passwordController.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Please create a password'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  if (!_isValidPassword(passwordController.text)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  if (passwordController.text != confirmPasswordController.text) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Passwords do not match'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  // Perform sign up
+                  _registerUser(
+                    nameController.text.trim(),
+                    emailController.text,
+                    passwordController.text,
+                  );
+                } else {
+                  // Sign In validation
+                  if (emailController.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Please enter your email'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  if (passwordController.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Please enter your password'),
+                        backgroundColor: AppTheme.getErrorColor(),
+                      ),
+                    );
+                    return;
+                  }
+                  
+                  // Perform login
+                  _loginUser(emailController.text, passwordController.text);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isSignUp ? 'Sign Up' : 'Log In'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Validate inputs
-              if (emailController.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Please enter your email'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
-                return;
-              }
-              
-              if (passwordController.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Please enter your password'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
-                return;
-              }
-              
-              // Perform login
-              _loginUser(emailController.text, passwordController.text);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: Text('Log In'),
-          ),
-        ],
       ),
     );
   }
@@ -2190,6 +2442,234 @@ class _SettingsState extends State<Settings> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('An error occurred during login: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Register user method
+  Future<void> _registerUser(String name, String email, String password) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+              SizedBox(width: 3.w),
+              Text('Creating account...'),
+            ],
+          ),
+        ),
+      );
+
+      // Call AuthService to register
+      final success = await AuthService.register(name, email, password);
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close signup dialog
+
+      if (success) {
+        // Update user data from AuthService
+        final currentUser = await AuthService.getCurrentUser();
+        if (currentUser != null) {
+          setState(() {
+            userData = currentUser;
+          });
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Account created successfully! Welcome, $name!'),
+            backgroundColor: AppTheme.getSuccessColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Registration failed. The email might already be in use. Please try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close signup dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred during registration: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
+  // Show forgot password dialog
+  void _showForgotPasswordDialog() {
+    final TextEditingController emailController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+        title: Row(
+          children: [
+            Icon(
+              Icons.lock_reset,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Reset Password'),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(3.w),
+                  decoration: BoxDecoration(
+                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Text(
+                          'Enter your email address and we\'ll send you a link to reset your password.',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                TextField(
+                  controller: emailController,
+                  decoration: InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'Enter your email address',
+                    prefixIcon: Icon(
+                      Icons.email_outlined,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (emailController.text.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter your email address'),
+                    backgroundColor: AppTheme.getErrorColor(),
+                  ),
+                );
+                return;
+              }
+              
+              _resetPassword(emailController.text);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Send Reset Link'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Reset password method
+  Future<void> _resetPassword(String email) async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+              SizedBox(width: 3.w),
+              Text('Sending reset link...'),
+            ],
+          ),
+        ),
+      );
+
+      // Call AuthService to reset password
+      final success = await AuthService.resetPassword(email);
+      
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close forgot password dialog
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Password reset link sent to $email. Please check your email.'),
+            backgroundColor: AppTheme.getSuccessColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to send reset link. Please check your email address and try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context); // Close forgot password dialog
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('An error occurred while sending reset link: $e'),
           backgroundColor: AppTheme.getErrorColor(),
           duration: Duration(seconds: 4),
         ),
