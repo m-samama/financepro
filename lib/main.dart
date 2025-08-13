@@ -6,11 +6,14 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 
 import 'core/app_export.dart';
 import 'widgets/custom_error_widget.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     // Enable App Check (debug provider on dev; provider auto on prod if configured)
     await FirebaseAppCheck.instance.activate();
   } catch (e) {
