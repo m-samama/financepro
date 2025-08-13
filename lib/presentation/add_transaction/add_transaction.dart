@@ -2,6 +2,7 @@
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../../core/services/transaction_service.dart';
 import '../../theme/app_theme.dart';
 import './widgets/account_picker_widget.dart';
 import './widgets/amount_input_widget.dart';
@@ -136,25 +137,66 @@ class _AddTransactionState extends State<AddTransaction> {
       _isLoading = true;
     });
 
-    // Simulate API call
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      // Create transaction data object
+      final transactionData = {
+        'amount': double.tryParse(_amountController.text) ?? 0.0,
+        'category': _selectedCategory,
+        'account': _selectedAccount,
+        'date': _selectedDate.toIso8601String(),
+        'description': _descriptionController.text.trim(),
+        'merchant': _merchantController.text.trim(),
+        'type': _selectedType, // expense, income, transfer
+        'tags': _selectedTags,
+        'recurring': _isRecurring,
+        'receiptImagePath': _receiptImagePath,
+      };
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
+      // Save transaction using Firebase service
+      final success = await TransactionService.saveTransaction(transactionData);
 
-      // Show success message
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Transaction saved successfully!'),
-          backgroundColor: AppTheme.getSuccessColor(),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
 
-      // Navigate back to dashboard
-      Navigator.pushReplacementNamed(context, '/dashboard');
+        if (success) {
+          // Show success message
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Transaction saved successfully!'),
+              backgroundColor: AppTheme.getSuccessColor(),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+
+          // Navigate back to dashboard
+          Navigator.pushReplacementNamed(context, '/dashboard');
+        } else {
+          // Show error message
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to save transaction. Please try again.'),
+              backgroundColor: AppTheme.getErrorColor(),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving transaction: ${e.toString()}'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 

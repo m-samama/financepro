@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 
 import 'core/app_export.dart';
 import 'widgets/custom_error_widget.dart';
@@ -14,8 +13,6 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    // Enable App Check (debug provider on dev; provider auto on prod if configured)
-    await FirebaseAppCheck.instance.activate();
   } catch (e) {
     // Proceed without Firebase if not configured yet
     debugPrint('Firebase init skipped or failed: $e');
