@@ -1937,6 +1937,7 @@ class _SettingsState extends State<Settings> {
     
     bool isSignUp = false;
     bool hasPasswordError = false;
+    bool hasEmailError = false;
     
     // Pre-fill email with priority: current user email > saved email
     String? emailToFill;
@@ -2077,9 +2078,40 @@ class _SettingsState extends State<Settings> {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasEmailError
+                              ? AppTheme.getErrorColor()
+                              : AppTheme.lightTheme.colorScheme.outline,
+                          width: hasEmailError ? 2.0 : 1.0,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasEmailError
+                              ? AppTheme.getErrorColor()
+                              : AppTheme.lightTheme.colorScheme.outline,
+                          width: hasEmailError ? 2.0 : 1.0,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasEmailError
+                              ? AppTheme.getErrorColor()
+                              : AppTheme.lightTheme.colorScheme.primary,
+                          width: 2.0,
+                        ),
                     ),
                   ),
                   keyboardType: TextInputType.emailAddress,
+                    onChanged: (value) {
+                      if (hasEmailError) {
+                        setDialogState(() {
+                          hasEmailError = false;
+                        });
+                      }
+                    },
                 ),
                 SizedBox(height: 2.h),
                   
@@ -2230,6 +2262,15 @@ class _SettingsState extends State<Settings> {
                   
               if (emailController.text.isEmpty) {
                     _showTopError('Please enter your email');
+                    setDialogState(() { hasEmailError = true; });
+                    return;
+                  }
+                  
+                  // Basic email format check
+                  final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                  if (!emailRegex.hasMatch(emailController.text.trim())) {
+                    _showTopError('Please enter a valid email address');
+                    setDialogState(() { hasEmailError = true; });
                 return;
               }
               
@@ -2262,8 +2303,17 @@ class _SettingsState extends State<Settings> {
                   // Sign In validation
                   if (emailController.text.isEmpty) {
                     _showTopError('Please enter your email');
+                    setDialogState(() { hasEmailError = true; });
                 return;
               }
+              
+                  // Basic email format check for sign in
+                  final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                  if (!emailRegex.hasMatch(emailController.text.trim())) {
+                    _showTopError('Please enter a valid email address');
+                    setDialogState(() { hasEmailError = true; });
+                    return;
+                  }
               
                   if (passwordController.text.isEmpty) {
                     _showTopError('Please enter your password');
