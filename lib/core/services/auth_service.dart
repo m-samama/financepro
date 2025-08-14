@@ -242,18 +242,117 @@ class AuthService {
     }
   }
 
-  // Reset password
-  static Future<bool> resetPassword(String email) async {
+  // Enhanced reset password with detailed error information
+  static Future<Map<String, dynamic>> resetPassword(String email) async {
     try {
+      // Email validation
+      if (!_isValidEmail(email)) {
+        return {
+          'success': false,
+          'error': 'Invalid email format',
+          'errorCode': 'INVALID_EMAIL',
+          'message': 'Please enter a valid email address'
+        };
+      }
+
       try {
         await fb_auth.FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-        return true;
+        return {
+          'success': true,
+          'message': 'Password reset email sent successfully',
+          'email': email
+        };
       } catch (e) {
-        return false;
+        return _handleFirebaseAuthError(e, 'password reset');
       }
     } catch (e) {
       print('Password reset error: $e');
-      return false;
+      return {
+        'success': false,
+        'error': 'Unknown error',
+        'errorCode': 'UNKNOWN_ERROR',
+        'message': 'An unexpected error occurred. Please try again.'
+      };
+    }
+  }
+
+  // Simple reset password method (original boolean return type)
+  static Future<bool> resetPasswordSimple(String email) async {
+    final result = await resetPassword(email);
+    return result['success'] as bool;
+  }
+
+  // Email validation helper
+  static bool _isValidEmail(String email) {
+    final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+    return emailRegex.hasMatch(email.trim());
+  }
+
+  // Firebase Auth error handler
+  static Map<String, dynamic> _handleFirebaseAuthError(dynamic error, String operation) {
+    String errorCode = 'UNKNOWN_ERROR';
+    String message = 'An error occurred during $operation. Please try again.';
+
+    if (error is fb_auth.FirebaseAuthException) {
+      errorCode = error.code;
+      
+      switch (error.code) {
+        case 'user-not-found':
+          message = 'No account found with this email address. Please check your email or create a new account.';
+          break;
+        case 'invalid-email':
+          message = 'The email address is not valid. Please enter a correct email address.';
+          break;
+        case 'too-many-requests':
+          message = 'Too many password reset attempts. Please wait a few minutes before trying again.';
+          break;
+        case 'network-request-failed':
+          message = 'Network error. Please check your internet connection and try again.';
+          break;
+        case 'operation-not-allowed':
+          message = 'Password reset is not enabled for this app. Please contact support.';
+          break;
+        case 'user-disabled':
+          message = 'This account has been disabled. Please contact support for assistance.';
+          break;
+        default:
+          message = 'An error occurred during $operation: ${error.message}';
+      }
+    }
+
+    return {
+      'success': false,
+      'error': error.toString(),
+      'errorCode': errorCode,
+      'message': message
+    };
+  }
+
+  // Debug Firebase configuration
+  static Future<Map<String, dynamic>> debugFirebaseConfig() async {
+    try {
+      final auth = fb_auth.FirebaseAuth.instance;
+      final currentUser = auth.currentUser;
+      
+      return {
+        'success': true,
+        'firebaseInitialized': true,
+        'currentUser': currentUser?.email ?? 'No user logged in',
+        'authProviders': auth.currentUser?.providerData.map((p) => p.providerId).toList() ?? [],
+        'timestamp': DateTime.now().toIso8601String(),
+        'config': {
+          'appName': 'Prosper Pro',
+          'projectId': 'finance-tracker-pro1',
+          'authEnabled': true
+        }
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'error': e.toString(),
+        'firebaseInitialized': false,
+        'message': 'Firebase configuration error: $e'
+      };
     }
   }
 

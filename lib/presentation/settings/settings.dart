@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:sizer/sizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -2514,113 +2515,148 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  // Show forgot password dialog
+  // Enhanced forgot password dialog
   void _showForgotPasswordDialog() {
     final TextEditingController emailController = TextEditingController();
+    bool isEmailValid = false;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-        title: Row(
-          children: [
-            Icon(
-              Icons.lock_reset,
-              color: AppTheme.lightTheme.colorScheme.primary,
-              size: 24,
-            ),
-            SizedBox(width: 2.w),
-            Text('Reset Password'),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+          title: Row(
+            children: [
+              Icon(
+                Icons.lock_reset,
+                color: AppTheme.lightTheme.colorScheme.primary,
+                size: 24,
+              ),
+              SizedBox(width: 2.w),
+              Text('Reset Password'),
+            ],
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: EdgeInsets.all(3.w),
-                  decoration: BoxDecoration(
-                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        color: AppTheme.lightTheme.colorScheme.primary,
-                        size: 20,
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.7,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(3.w),
+                    decoration: BoxDecoration(
+                      color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
                       ),
-                      SizedBox(width: 2.w),
-                      Expanded(
-                        child: Text(
-                          'Enter your email address and we\'ll send you a link to reset your password.',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: AppTheme.lightTheme.colorScheme.primary,
+                          size: 20,
+                        ),
+                        SizedBox(width: 2.w),
+                        Expanded(
+                          child: Text(
+                            'Enter your email address and we\'ll send you a link to reset your password.',
+                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 3.h),
+                  TextField(
+                    controller: emailController,
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      hintText: 'Enter your email address',
+                      prefixIcon: Icon(
+                        Icons.email_outlined,
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                        size: 20,
                       ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 3.h),
-                TextField(
-                  controller: emailController,
-                  decoration: InputDecoration(
-                    labelText: 'Email',
-                    hintText: 'Enter your email address',
-                    prefixIcon: Icon(
-                      Icons.email_outlined,
-                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                      size: 20,
+                      suffixIcon: emailController.text.isNotEmpty
+                          ? Icon(
+                              isEmailValid ? Icons.check_circle : Icons.error,
+                              color: isEmailValid 
+                                  ? AppTheme.getSuccessColor() 
+                                  : AppTheme.getErrorColor(),
+                              size: 20,
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      errorText: emailController.text.isNotEmpty && !isEmailValid
+                          ? 'Please enter a valid email address'
+                          : null,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    onChanged: (value) {
+                      final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+                      setDialogState(() {
+                        isEmailValid = emailRegex.hasMatch(value.trim());
+                      });
+                    },
                   ),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-              ],
+                  SizedBox(height: 2.h),
+                  // Debug option (only show in debug mode)
+                  if (kDebugMode) ...[
+                    Divider(),
+                    ListTile(
+                      leading: Icon(
+                        Icons.bug_report,
+                        color: AppTheme.lightTheme.colorScheme.secondary,
+                        size: 20,
+                      ),
+                      title: Text(
+                        'Debug Firebase Config',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.lightTheme.colorScheme.secondary,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _debugFirebaseConfig();
+                      },
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: emailController.text.isNotEmpty && isEmailValid
+                  ? () {
+                      _resetPassword(emailController.text.trim());
+                    }
+                  : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: Text('Send Reset Link'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (emailController.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Please enter your email address'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
-                return;
-              }
-              
-              _resetPassword(emailController.text);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: Text('Send Reset Link'),
-          ),
-        ],
       ),
     );
   }
 
-  // Reset password method
+  // Enhanced reset password method
   Future<void> _resetPassword(String email) async {
     try {
       // Show loading indicator
@@ -2640,28 +2676,38 @@ class _SettingsState extends State<Settings> {
         ),
       );
 
-      // Call AuthService to reset password
-      final success = await AuthService.resetPassword(email);
+      // Call enhanced AuthService to reset password
+      final result = await AuthService.resetPassword(email);
       
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close forgot password dialog
 
-      if (success) {
+      if (result['success'] as bool) {
+        // Success case
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Password reset link sent to $email. Please check your email.'),
+            content: Text(result['message'] as String),
             backgroundColor: AppTheme.getSuccessColor(),
             duration: Duration(seconds: 4),
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to send reset link. Please check your email address and try again.'),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        // Error case with detailed message
+        final errorMessage = result['message'] as String;
+        final errorCode = result['errorCode'] as String;
+        
+        // Show detailed error dialog for certain error types
+        if (errorCode == 'user-not-found' || errorCode == 'too-many-requests') {
+          _showDetailedErrorDialog(errorMessage, errorCode);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMessage),
+              backgroundColor: AppTheme.getErrorColor(),
+              duration: Duration(seconds: 5),
+            ),
+          );
+        }
       }
     } catch (e) {
       Navigator.pop(context); // Close loading dialog
@@ -2669,12 +2715,345 @@ class _SettingsState extends State<Settings> {
       
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('An error occurred while sending reset link: $e'),
+          content: Text('An unexpected error occurred: $e'),
           backgroundColor: AppTheme.getErrorColor(),
           duration: Duration(seconds: 4),
         ),
       );
     }
+  }
+
+  // Show detailed error dialog for specific error types
+  void _showDetailedErrorDialog(String message, String errorCode) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: AppTheme.getErrorColor(),
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Password Reset Error'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              message,
+              style: AppTheme.lightTheme.textTheme.bodyMedium,
+            ),
+            SizedBox(height: 2.h),
+            if (errorCode == 'user-not-found') ...[
+              Container(
+                padding: EdgeInsets.all(3.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '💡 Suggestions:',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                      ),
+                    ),
+                    SizedBox(height: 1.h),
+                    Text(
+                      '• Check if the email address is correct\n• Try creating a new account if you don\'t have one\n• Contact support if you need assistance',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (errorCode == 'too-many-requests') ...[
+              Container(
+                padding: EdgeInsets.all(3.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.getWarningColor().withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.getWarningColor().withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '⏰ Rate Limited:',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.getWarningColor(),
+                      ),
+                    ),
+                    SizedBox(height: 1.h),
+                    Text(
+                      '• Please wait 5-10 minutes before trying again\n• This is a security measure to prevent abuse\n• You can try again later',
+                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
+          ),
+          if (errorCode == 'user-not-found')
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _showLoginDialog(); // Open sign-up dialog
+              },
+              child: Text('Create Account'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Debug Firebase configuration
+  Future<void> _debugFirebaseConfig() async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+              SizedBox(width: 3.w),
+              Text('Checking Firebase config...'),
+            ],
+          ),
+        ),
+      );
+
+      final result = await AuthService.debugFirebaseConfig();
+      
+      Navigator.pop(context); // Close loading dialog
+
+      // Show debug results
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Row(
+            children: [
+              Icon(
+                result['success'] as bool ? Icons.check_circle : Icons.error,
+                color: result['success'] as bool 
+                    ? AppTheme.getSuccessColor() 
+                    : AppTheme.getErrorColor(),
+                size: 24,
+              ),
+              SizedBox(width: 2.w),
+              Text('Firebase Debug Info'),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildDebugItem('Status', result['success'] as bool ? '✅ Connected' : '❌ Error'),
+                _buildDebugItem('Firebase Initialized', result['firebaseInitialized'] as bool ? 'Yes' : 'No'),
+                _buildDebugItem('Current User', result['currentUser'] as String),
+                if (result['success'] as bool) ...[
+                  _buildDebugItem('Project ID', result['config']['projectId'] as String),
+                  _buildDebugItem('App Name', result['config']['appName'] as String),
+                  _buildDebugItem('Auth Enabled', result['config']['authEnabled'] as bool ? 'Yes' : 'No'),
+                  _buildDebugItem('Timestamp', result['timestamp'] as String),
+                ] else ...[
+                  _buildDebugItem('Error', result['message'] as String),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Close'),
+            ),
+            if (!(result['success'] as bool))
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showFirebaseSetupGuide();
+                },
+                child: Text('Setup Guide'),
+              ),
+          ],
+        ),
+      );
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Debug error: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+        ),
+      );
+    }
+  }
+
+  Widget _buildDebugItem(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 0.5.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 30.w,
+            child: Text(
+              '$label:',
+              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.lightTheme.colorScheme.primary,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFirebaseSetupGuide() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.help_outline,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('Firebase Setup Guide'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'To fix Firebase configuration issues:',
+                style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 2.h),
+              _buildSetupStep('1', 'Check Firebase Console', 'Ensure your project is properly configured'),
+              _buildSetupStep('2', 'Verify google-services.json', 'Make sure the file is in android/app/'),
+              _buildSetupStep('3', 'Check GoogleService-Info.plist', 'Ensure it\'s in ios/Runner/'),
+              _buildSetupStep('4', 'Enable Authentication', 'Enable Email/Password in Firebase Console'),
+              _buildSetupStep('5', 'Configure Password Reset', 'Set action URL to prosperpro://reset-password'),
+              SizedBox(height: 2.h),
+              Container(
+                padding: EdgeInsets.all(3.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Text(
+                  '💡 Need help? Contact support with the debug information above.',
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSetupStep(String number, String title, String description) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 1.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 6.w,
+            height: 6.w,
+            decoration: BoxDecoration(
+              color: AppTheme.lightTheme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: 3.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  description,
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // Logout user method
