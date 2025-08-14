@@ -2869,6 +2869,16 @@ class _SettingsState extends State<Settings> {
     }
   }
 
+  // Clear last entered email (for logout)
+  Future<void> _clearLastEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('last_entered_email');
+    } catch (e) {
+      print('Error clearing last email: $e');
+    }
+  }
+
   // Show success message in front of all UI (keeps dialog and keyboard open)
   void _showTopSuccess(String message) {
     _showForegroundBanner(
@@ -3201,6 +3211,9 @@ class _SettingsState extends State<Settings> {
       Navigator.pop(context); // Close loading dialog
 
       if (success) {
+        // Clear saved email to reset login form
+        await _clearLastEmail();
+        
         // Reset user data to logged out state
         setState(() {
           userData = {
