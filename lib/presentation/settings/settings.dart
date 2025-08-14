@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sizer/sizer.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_export.dart';
 import './widgets/settings_item_widget.dart';
@@ -1923,13 +1924,26 @@ class _SettingsState extends State<Settings> {
   }
 
   // Show login/signup dialog
-  void _showLoginDialog() {
+  void _showLoginDialog() async {
     final TextEditingController nameController = TextEditingController();
     final TextEditingController emailController = TextEditingController();
     final TextEditingController passwordController = TextEditingController();
     final TextEditingController confirmPasswordController = TextEditingController();
     
     bool isSignUp = false;
+    bool hasPasswordError = false;
+    
+    // Pre-fill email with priority: current user email > saved email
+    String? emailToFill;
+    if (userData['email'] != null && userData['email'] != 'Not signed in') {
+      emailToFill = userData['email'] as String;
+    } else {
+      emailToFill = await _getLastEmail();
+    }
+    
+    if (emailToFill != null) {
+      emailController.text = emailToFill;
+    }
 
     showDialog(
       context: context,
@@ -2077,10 +2091,42 @@ class _SettingsState extends State<Settings> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasPasswordError 
+                              ? AppTheme.getErrorColor() 
+                              : AppTheme.lightTheme.colorScheme.outline,
+                          width: hasPasswordError ? 2.0 : 1.0,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasPasswordError 
+                              ? AppTheme.getErrorColor() 
+                              : AppTheme.lightTheme.colorScheme.outline,
+                          width: hasPasswordError ? 2.0 : 1.0,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: hasPasswordError 
+                              ? AppTheme.getErrorColor() 
+                              : AppTheme.lightTheme.colorScheme.primary,
+                          width: 2.0,
+                        ),
                       ),
                     ),
                     obscureText: true,
                     keyboardType: TextInputType.visiblePassword,
+                    onChanged: (value) {
+                      // Reset error state when user starts typing
+                      if (hasPasswordError) {
+                        setDialogState(() {
+                          hasPasswordError = false;
+                        });
+                      }
+                    },
                   ),
                   SizedBox(height: 2.h),
                   
@@ -2158,51 +2204,6 @@ class _SettingsState extends State<Settings> {
                       ],
                     ),
                   ),
-                  
-                  // Password requirements (only for Sign Up)
-                  if (isSignUp) ...[
-                    SizedBox(height: 2.h),
-                    Container(
-                      padding: EdgeInsets.all(3.w),
-                      decoration: BoxDecoration(
-                        color: AppTheme.lightTheme.colorScheme.secondaryContainer.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppTheme.lightTheme.colorScheme.secondary.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.security,
-                                color: AppTheme.lightTheme.colorScheme.secondary,
-                                size: 16,
-                              ),
-                              SizedBox(width: 2.w),
-                              Text(
-                                'Password Requirements:',
-                                style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                                  color: AppTheme.lightTheme.colorScheme.secondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 1.h),
-                          Text(
-                            '• At least 8 characters long\n• Contains letters and numbers\n• Contains special characters',
-                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -2234,6 +2235,10 @@ class _SettingsState extends State<Settings> {
                   
                   if (!_isValidPassword(passwordController.text)) {
                     _showTopError('Password must be at least 8 characters long and contain letters, numbers, and special characters.');
+                    // Highlight password field in red
+                    setDialogState(() {
+                      hasPasswordError = true;
+                    });
                     return;
                   }
                   
@@ -2242,8 +2247,8 @@ class _SettingsState extends State<Settings> {
                     return;
                   }
                   
-                  // Perform sign up
-                  _registerUser(
+                  // Handle sign up with async operations
+                  _handleSignUp(
                     nameController.text.trim(),
                     emailController.text,
                     passwordController.text,
@@ -2260,8 +2265,11 @@ class _SettingsState extends State<Settings> {
                     return;
                   }
                   
-                  // Perform login
-                  _loginUser(emailController.text, passwordController.text);
+                  // Handle sign in with async operations
+                  _handleSignIn(
+                    emailController.text,
+                    passwordController.text,
+                  );
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -2274,6 +2282,26 @@ class _SettingsState extends State<Settings> {
         ),
       ),
     );
+  }
+
+  // Handle sign up with async operations
+  Future<void> _handleSignUp(String name, String email, String password) async {
+    // Save email for persistence
+    await _saveLastEmail(email);
+    
+    // Close dialog and perform sign up
+    Navigator.pop(context);
+    _registerUser(name, email, password);
+  }
+
+  // Handle sign in with async operations
+  Future<void> _handleSignIn(String email, String password) async {
+    // Save email for persistence
+    await _saveLastEmail(email);
+    
+    // Close dialog and perform login
+    Navigator.pop(context);
+    _loginUser(email, password);
   }
 
   // Show logout dialog
@@ -2445,9 +2473,24 @@ class _SettingsState extends State<Settings> {
   }
 
   // Enhanced forgot password dialog
-  void _showForgotPasswordDialog() {
+  void _showForgotPasswordDialog() async {
     final TextEditingController emailController = TextEditingController();
     bool isEmailValid = false;
+    
+    // Pre-fill email with priority: current user email > saved email
+    String? emailToFill;
+    if (userData['email'] != null && userData['email'] != 'Not signed in') {
+      emailToFill = userData['email'] as String;
+    } else {
+      emailToFill = await _getLastEmail();
+    }
+    
+    if (emailToFill != null) {
+      emailController.text = emailToFill;
+      // Trigger email validation for pre-filled email
+      final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+      isEmailValid = emailRegex.hasMatch(emailToFill);
+    }
 
     showDialog(
       context: context,
@@ -2609,13 +2652,14 @@ class _SettingsState extends State<Settings> {
       final result = await AuthService.resetPassword(email);
       
       Navigator.pop(context); // Close loading dialog
-      Navigator.pop(context); // Close forgot password dialog
 
       if (result['success'] as bool) {
-        // Success case
+        // Success case - save email and close dialog
+        await _saveLastEmail(email);
+        Navigator.pop(context); // Close forgot password dialog
         _showTopSuccess(result['message'] as String);
       } else {
-        // Error case with detailed message
+        // Error case with detailed message - keep dialog open
         final errorMessage = result['message'] as String;
         final errorCode = result['errorCode'] as String;
         
@@ -2628,7 +2672,7 @@ class _SettingsState extends State<Settings> {
       }
     } catch (e) {
       Navigator.pop(context); // Close loading dialog
-      Navigator.pop(context); // Close forgot password dialog
+      // Don't close forgot password dialog on unexpected errors
       
       _showTopError('An unexpected error occurred: $e');
     }
@@ -2742,8 +2786,8 @@ class _SettingsState extends State<Settings> {
 
   // Show error message at the top of the screen (above dialogs)
   void _showTopError(String message) {
-    // Close the current dialog first
-    Navigator.pop(context);
+    // Dismiss keyboard first
+    FocusScope.of(context).unfocus();
     
     // Show error at the top of the screen
     ScaffoldMessenger.of(context).showSnackBar(
@@ -2779,10 +2823,31 @@ class _SettingsState extends State<Settings> {
     );
   }
 
+  // Save last entered email for persistence
+  Future<void> _saveLastEmail(String email) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('last_entered_email', email);
+    } catch (e) {
+      print('Error saving last email: $e');
+    }
+  }
+
+  // Get last entered email for persistence
+  Future<String?> _getLastEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('last_entered_email');
+    } catch (e) {
+      print('Error getting last email: $e');
+      return null;
+    }
+  }
+
   // Show success message at the top of the screen (above dialogs)
   void _showTopSuccess(String message) {
-    // Close the current dialog first
-    Navigator.pop(context);
+    // Dismiss keyboard first
+    FocusScope.of(context).unfocus();
     
     // Show success at the top of the screen
     ScaffoldMessenger.of(context).showSnackBar(
