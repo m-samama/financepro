@@ -724,42 +724,22 @@ class _SettingsState extends State<Settings> {
             onPressed: () {
               // Validate inputs
               if (currentPasswordController.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Please enter your current password'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
+                _showTopError('Please enter your current password');
                 return;
               }
               
               if (newPasswordController.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Please enter a new password'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
+                _showTopError('Please enter a new password');
                 return;
               }
               
               if (!PasswordFunctions.isValidPassword(newPasswordController.text)) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(PasswordFunctions.getPasswordRequirementsText()),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
+                _showTopError(PasswordFunctions.getPasswordRequirementsText());
                 return;
               }
               
               if (newPasswordController.text != confirmPasswordController.text) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('New passwords do not match'),
-                    backgroundColor: AppTheme.getErrorColor(),
-                  ),
-                );
+                _showTopError('New passwords do not match');
                 return;
               }
               
@@ -1703,13 +1683,7 @@ class _SettingsState extends State<Settings> {
       // Validate new password
       if (!PasswordFunctions.isValidPassword(newPassword)) {
         Navigator.pop(context); // Close loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(PasswordFunctions.getPasswordRequirementsText()),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        _showTopError(PasswordFunctions.getPasswordRequirementsText());
         return;
       }
 
@@ -1720,33 +1694,15 @@ class _SettingsState extends State<Settings> {
       Navigator.pop(context); // Close password change dialog
 
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Password changed successfully'),
-            backgroundColor: AppTheme.getSuccessColor(),
-            duration: Duration(seconds: 3),
-          ),
-        );
+        _showTopSuccess('Password changed successfully');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to change password. Please check your current password and try again.'),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        _showTopError('Failed to change password. Please check your current password and try again.');
       }
     } catch (e) {
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close password change dialog
       
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('An error occurred while changing password: $e'),
-          backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 4),
-        ),
-      );
+      _showTopError('An error occurred while changing password: $e');
     }
   }
 
