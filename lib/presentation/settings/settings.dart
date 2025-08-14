@@ -2436,23 +2436,32 @@ class _SettingsState extends State<Settings> {
       );
 
       // Call AuthService to login
-      final success = await AuthService.login(email, password);
+      final result = await AuthService.login(email, password);
       
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close login dialog
 
-      if (success) {
-        // Update user data from AuthService
-        final currentUser = await AuthService.getCurrentUser();
-        if (currentUser != null) {
+      if (result['success'] as bool) {
+        // Update user data from result
+        final userDataFromResult = result['userData'] as Map<String, dynamic>?;
+        if (userDataFromResult != null) {
           setState(() {
-            userData = currentUser;
+            userData = userDataFromResult;
           });
+        } else {
+          // Fallback to get current user
+          final currentUser = await AuthService.getCurrentUser();
+          if (currentUser != null) {
+            setState(() {
+              userData = currentUser;
+            });
+          }
         }
         
-        _showTopSuccess('Successfully signed in');
+        _showTopSuccess(result['message'] as String? ?? 'Successfully signed in');
       } else {
-        _showTopError('Login failed. Please check your credentials and try again.');
+        final errorMessage = result['message'] as String? ?? 'Login failed. Please check your credentials and try again.';
+        _showTopError(errorMessage);
       }
           } catch (e) {
         Navigator.pop(context); // Close loading dialog
@@ -2482,25 +2491,34 @@ class _SettingsState extends State<Settings> {
         ),
       );
 
-      // Call AuthService to register
-      final success = await AuthService.register(name, email, password);
+            // Call AuthService to register
+      final result = await AuthService.register(name, email, password);
       
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close signup dialog
 
-              if (success) {
-          // Update user data from AuthService
+      if (result['success'] as bool) {
+        // Update user data from result
+        final userDataFromResult = result['userData'] as Map<String, dynamic>?;
+        if (userDataFromResult != null) {
+          setState(() {
+            userData = userDataFromResult;
+          });
+        } else {
+          // Fallback to get current user
           final currentUser = await AuthService.getCurrentUser();
           if (currentUser != null) {
             setState(() {
               userData = currentUser;
             });
           }
-          
-          _showTopSuccess('Account created successfully! Welcome, $name!');
-      } else {
-          _showTopError('Registration failed. The email might already be in use. Please try again.');
         }
+        
+        _showTopSuccess(result['message'] as String? ?? 'Account created successfully! Welcome, $name!');
+      } else {
+        final errorMessage = result['message'] as String? ?? 'Registration failed. The email might already be in use. Please try again.';
+        _showTopError(errorMessage);
+      }
           } catch (e) {
         Navigator.pop(context); // Close loading dialog
         Navigator.pop(context); // Close signup dialog

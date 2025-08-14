@@ -24,14 +24,28 @@ class AuthService {
     return null;
   }
 
-  // Login user
-  static Future<bool> login(String email, String password) async {
+  // Login user with enhanced backend validation
+  static Future<Map<String, dynamic>> login(String email, String password) async {
     try {
       // Attempt Firebase login
       try {
         final cred = await fb_auth.FirebaseAuth.instance
             .signInWithEmailAndPassword(email: email, password: password);
         final uid = cred.user!.uid;
+        
+        // Validate user against Firestore backend
+        final validationResult = await _validateUserInBackend(uid, email);
+        if (!validationResult['valid']) {
+          // Sign out if validation fails
+          await fb_auth.FirebaseAuth.instance.signOut();
+          return {
+            'success': false,
+            'error': 'User validation failed',
+            'errorCode': 'USER_INVALID',
+            'message': validationResult['message'] ?? 'User account is not valid. Please contact support.'
+          };
+        }
+        
         // Ensure user profile exists in Firestore
         final userDoc = FirebaseFirestore.instance.collection('users').doc(uid);
         final snap = await userDoc.get();
@@ -44,9 +58,15 @@ class AuthService {
             'accountStatus': 'Standard Member',
             'createdAt': FieldValue.serverTimestamp(),
             'updatedAt': FieldValue.serverTimestamp(),
+            'lastLoginAt': FieldValue.serverTimestamp(),
+            'isActive': true,
           });
         } else {
-          await userDoc.update({'updatedAt': FieldValue.serverTimestamp()});
+          await userDoc.update({
+            'updatedAt': FieldValue.serverTimestamp(),
+            'lastLoginAt': FieldValue.serverTimestamp(),
+            'isActive': true,
+          });
         }
 
         final data = (await userDoc.get()).data() ?? {};
@@ -66,10 +86,20 @@ class AuthService {
         if (token != null) {
           await prefs.setString(_authTokenKey, token);
         }
-        return true;
+        return {
+          'success': true,
+          'message': 'Login successful',
+          'userData': userData
+        };
       } catch (e) {
+        // Handle Firebase Auth errors
+        if (e is fb_auth.FirebaseAuthException) {
+          return _handleFirebaseAuthError(e, 'login');
+        }
+        
         // If Firebase not configured or fails, fallback to local mock (development only)
         // Remove this block after full Firebase rollout
+        print('Firebase login failed, using fallback: $e');
         String userName = _extractNameFromEmail(email);
         final userData = {
           "id": DateTime.now().millisecondsSinceEpoch,
@@ -84,11 +114,20 @@ class AuthService {
         await prefs.setString(_userKey, json.encode(userData));
         await prefs.setBool(_isLoggedInKey, true);
         await prefs.setString(_authTokenKey, 'dev_fallback_${DateTime.now().millisecondsSinceEpoch}');
-        return true;
+        return {
+          'success': true,
+          'message': 'Login successful (development mode)',
+          'userData': userData
+        };
       }
     } catch (e) {
       print('Login error: $e');
-      return false;
+      return {
+        'success': false,
+        'error': 'Unknown error',
+        'errorCode': 'UNKNOWN_ERROR',
+        'message': 'An unexpected error occurred during login. Please try again.'
+      };
     }
   }
 
@@ -169,13 +208,26 @@ class AuthService {
     return prefs.getString(_authTokenKey);
   }
 
-  // Register new user
-  static Future<bool> register(String name, String email, String password) async {
+  // Register new user with enhanced backend validation
+  static Future<Map<String, dynamic>> register(String name, String email, String password) async {
     try {
+      // Check if user already exists in backend
+      final userExists = await _userExistsInBackend(email);
+      if (userExists) {
+        return {
+          'success': false,
+          'error': 'User already exists',
+          'errorCode': 'USER_EXISTS',
+          'message': 'An account with this email already exists. Please try logging in instead.'
+        };
+      }
+      
       try {
         final cred = await fb_auth.FirebaseAuth.instance
             .createUserWithEmailAndPassword(email: email, password: password);
         final uid = cred.user!.uid;
+        
+        // Create user profile in Firestore with enhanced validation fields
         await FirebaseFirestore.instance.collection('users').doc(uid).set({
           'name': name,
           'email': email,
@@ -183,7 +235,15 @@ class AuthService {
           'accountStatus': 'Standard Member',
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
+          'lastLoginAt': FieldValue.serverTimestamp(),
+          'isActive': true,
+          'isSuspended': false,
+          'isBanned': false,
+          'emailVerified': false, // Will be set to true when user verifies email
+          'loginAttempts': 0,
+          'lastLoginAttempt': null,
         });
+        
         final userData = {
           'id': uid,
           'name': name,
@@ -200,9 +260,19 @@ class AuthService {
         if (token != null) {
           await prefs.setString(_authTokenKey, token);
         }
-        return true;
+        return {
+          'success': true,
+          'message': 'Account created successfully',
+          'userData': userData
+        };
       } catch (e) {
+        // Handle Firebase Auth errors
+        if (e is fb_auth.FirebaseAuthException) {
+          return _handleFirebaseAuthError(e, 'registration');
+        }
+        
         // Fallback dev-only
+        print('Firebase registration failed, using fallback: $e');
         final userData = {
           "id": DateTime.now().millisecondsSinceEpoch,
           "name": name,
@@ -216,11 +286,20 @@ class AuthService {
         await prefs.setString(_userKey, json.encode(userData));
         await prefs.setBool(_isLoggedInKey, true);
         await prefs.setString(_authTokenKey, 'dev_fallback_${DateTime.now().millisecondsSinceEpoch}');
-        return true;
+        return {
+          'success': true,
+          'message': 'Account created successfully (development mode)',
+          'userData': userData
+        };
       }
     } catch (e) {
       print('Registration error: $e');
-      return false;
+      return {
+        'success': false,
+        'error': 'Unknown error',
+        'errorCode': 'UNKNOWN_ERROR',
+        'message': 'An unexpected error occurred during registration. Please try again.'
+      };
     }
   }
 
@@ -418,6 +497,102 @@ class AuthService {
     
     // For now, return true to simulate success
     return true;
+  }
+
+  // Check if user already exists in backend (for registration)
+  static Future<bool> _userExistsInBackend(String email) async {
+    try {
+      // Check if user exists in Firestore by email
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+      
+      return querySnapshot.docs.isNotEmpty;
+    } catch (e) {
+      print('Error checking if user exists: $e');
+      return false; // Assume user doesn't exist if check fails
+    }
+  }
+
+  // Validate user against backend (Firestore)
+  static Future<Map<String, dynamic>> _validateUserInBackend(String uid, String email) async {
+    try {
+      final userDoc = FirebaseFirestore.instance.collection('users').doc(uid);
+      final snap = await userDoc.get();
+      
+      if (!snap.exists) {
+        return {
+          'valid': true, // New user, allow creation
+          'message': null
+        };
+      }
+      
+      final userData = snap.data();
+      if (userData == null) {
+        return {
+          'valid': false,
+          'message': 'User data is corrupted. Please contact support.'
+        };
+      }
+      
+      // Check if user account is active
+      final isActive = userData['isActive'] ?? true;
+      if (!isActive) {
+        return {
+          'valid': false,
+          'message': 'Your account has been deactivated. Please contact support.'
+        };
+      }
+      
+      // Check if user account is suspended
+      final isSuspended = userData['isSuspended'] ?? false;
+      if (isSuspended) {
+        return {
+          'valid': false,
+          'message': 'Your account has been suspended. Please contact support.'
+        };
+      }
+      
+      // Check if user account is banned
+      final isBanned = userData['isBanned'] ?? false;
+      if (isBanned) {
+        return {
+          'valid': false,
+          'message': 'Your account has been banned. Please contact support.'
+        };
+      }
+      
+      // Check email verification if required
+      final emailVerified = userData['emailVerified'] ?? true;
+      if (!emailVerified) {
+        return {
+          'valid': false,
+          'message': 'Please verify your email address before logging in.'
+        };
+      }
+      
+      // Check account status
+      final accountStatus = userData['accountStatus'] ?? 'Standard Member';
+      if (accountStatus == 'Terminated') {
+        return {
+          'valid': false,
+          'message': 'Your account has been terminated. Please contact support.'
+        };
+      }
+      
+      return {
+        'valid': true,
+        'message': null
+      };
+    } catch (e) {
+      print('User validation error: $e');
+      return {
+        'valid': false,
+        'message': 'Unable to validate user account. Please try again.'
+      };
+    }
   }
 
   // Verify password (for security actions like delete account, clear data)

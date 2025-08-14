@@ -70,9 +70,9 @@ class FirebaseTestService {
       final testName = 'Test User ${DateTime.now().millisecondsSinceEpoch}';
 
       // Register test user
-      final success = await AuthService.register(testName, testEmail, testPassword);
+      final result = await AuthService.register(testName, testEmail, testPassword);
       
-      if (success) {
+      if (result['success'] as bool) {
         print('✅ Test user created: $testEmail');
         return {
           'status': 'SUCCESS',
@@ -383,9 +383,9 @@ class FirebaseTestService {
       final testPassword = userResult['password'];
 
       // Test login
-      final loginSuccess = await AuthService.login(testEmail, testPassword);
+      final loginResult = await AuthService.login(testEmail, testPassword);
       
-      if (loginSuccess) {
+      if (loginResult['success'] as bool) {
         print('✅ Login successful');
         
         // Get user data
