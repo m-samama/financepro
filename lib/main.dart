@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:firebase_core/firebase_core.dart';
+// import 'package:app_links/app_links.dart';
+import 'dart:async';
 
 import 'core/app_export.dart';
 import 'widgets/custom_error_widget.dart';
@@ -40,11 +42,20 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final ThemeService _themeService = ThemeService();
   bool _isInitialized = false;
+  // StreamSubscription? _linkSubscription;
+  // final _appLinks = AppLinks();
 
   @override
   void initState() {
     super.initState();
     _initializeTheme();
+    // _initDeepLinks();
+  }
+
+  @override
+  void dispose() {
+    // _linkSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _initializeTheme() async {
@@ -55,6 +66,42 @@ class _MyAppState extends State<MyApp> {
       });
     }
   }
+
+  // void _initDeepLinks() {
+  //   // Handle app launch from deep link
+  //   _appLinks.getInitialAppLink().then((Uri? uri) {
+  //     if (uri != null) {
+  //       _handleDeepLink(uri.toString());
+  //     }
+  //   });
+
+  //   // Handle deep links when app is already running
+  //   _linkSubscription = _appLinks.uriLinkStream.listen((Uri? uri) {
+  //     if (uri != null) {
+  //       _handleDeepLink(uri.toString());
+  //     }
+  //   }, onError: (err) {
+  //     print('Deep link error: $err');
+  //   });
+  // }
+
+  // void _handleDeepLink(String link) {
+  //   print('Received deep link: $link');
+    
+  //   if (link.contains('reset-password')) {
+  //     // Navigate to password reset screen or show dialog
+  //     // For now, we'll just show a snackbar
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         SnackBar(
+  //           content: Text('Password reset link received. Please check your email for the reset link.'),
+  //           backgroundColor: AppTheme.getSuccessColor(),
+  //           duration: Duration(seconds: 4),
+  //         );
+  //       }
+  //     }
+  //   }
+  // }
 
   @override
   Widget build(BuildContext context) {

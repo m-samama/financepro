@@ -18,6 +18,7 @@ dependencies:
   image_picker: ^1.0.7
   permission_handler: ^11.3.1
   url_launcher: ^6.2.5
+  # app_links: ^3.5.0
   web: any
   # Firebase
   firebase_core: ^2.31.1
