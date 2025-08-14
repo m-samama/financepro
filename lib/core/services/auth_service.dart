@@ -564,14 +564,14 @@ class AuthService {
         };
       }
       
-      // Check email verification if required
-      final emailVerified = userData['emailVerified'] ?? true;
-      if (!emailVerified) {
-        return {
-          'valid': false,
-          'message': 'Please verify your email address before logging in.'
-        };
-      }
+      // Check email verification if required (temporarily disabled)
+      // final emailVerified = userData['emailVerified'] ?? true;
+      // if (!emailVerified) {
+      //   return {
+      //     'valid': false,
+      //     'message': 'Please verify your email address before logging in.'
+      //   };
+      // }
       
       // Check account status
       final accountStatus = userData['accountStatus'] ?? 'Standard Member';
