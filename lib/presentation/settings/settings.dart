@@ -604,10 +604,14 @@ class _SettingsState extends State<Settings> {
     final TextEditingController currentPasswordController = TextEditingController();
     final TextEditingController newPasswordController = TextEditingController();
     final TextEditingController confirmPasswordController = TextEditingController();
+    
+    bool hasNewPasswordError = false;
+    bool hasConfirmPasswordError = false;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
         insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
         title: Row(
           children: [
@@ -658,10 +662,41 @@ class _SettingsState extends State<Settings> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasNewPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.outline,
+                      width: hasNewPasswordError ? 2.0 : 1.0,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasNewPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.outline,
+                      width: hasNewPasswordError ? 2.0 : 1.0,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasNewPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.primary,
+                      width: 2.0,
+                    ),
                   ),
                 ),
                 obscureText: true,
                 keyboardType: TextInputType.visiblePassword,
+                onChanged: (value) {
+                  if (hasNewPasswordError) {
+                    setDialogState(() {
+                      hasNewPasswordError = false;
+                    });
+                  }
+                },
               ),
               SizedBox(height: 2.h),
               TextField(
@@ -676,10 +711,41 @@ class _SettingsState extends State<Settings> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasConfirmPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.outline,
+                      width: hasConfirmPasswordError ? 2.0 : 1.0,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasConfirmPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.outline,
+                      width: hasConfirmPasswordError ? 2.0 : 1.0,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: hasConfirmPasswordError 
+                          ? AppTheme.getErrorColor() 
+                          : AppTheme.lightTheme.colorScheme.primary,
+                      width: 2.0,
+                    ),
                   ),
                 ),
                 obscureText: true,
                 keyboardType: TextInputType.visiblePassword,
+                onChanged: (value) {
+                  if (hasConfirmPasswordError) {
+                    setDialogState(() {
+                      hasConfirmPasswordError = false;
+                    });
+                  }
+                },
               ),
               SizedBox(height: 2.h),
               Container(
@@ -730,16 +796,22 @@ class _SettingsState extends State<Settings> {
               
               if (newPasswordController.text.isEmpty) {
                 _showTopError('Please enter a new password');
+                setDialogState(() { hasNewPasswordError = true; });
                 return;
               }
               
               if (!PasswordFunctions.isValidPassword(newPasswordController.text)) {
                 _showTopError(PasswordFunctions.getPasswordRequirementsText());
+                setDialogState(() { hasNewPasswordError = true; });
                 return;
               }
               
               if (newPasswordController.text != confirmPasswordController.text) {
                 _showTopError('New passwords do not match');
+                setDialogState(() { 
+                  hasNewPasswordError = true;
+                  hasConfirmPasswordError = true;
+                });
                 return;
               }
               
@@ -756,6 +828,7 @@ class _SettingsState extends State<Settings> {
             child: Text('Change Password'),
           ),
         ],
+      ),
       ),
     );
   }
