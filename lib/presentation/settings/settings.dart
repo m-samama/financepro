@@ -736,10 +736,10 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-              if (!_isValidPassword(newPasswordController.text)) {
+              if (!PasswordFunctions.isValidPassword(newPasswordController.text)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
+                    content: Text(PasswordFunctions.getPasswordRequirementsText()),
                     backgroundColor: AppTheme.getErrorColor(),
                   ),
                 );
@@ -1671,22 +1671,7 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  // Password validation helper method
-  bool _isValidPassword(String password) {
-    // Password must be at least 8 characters long
-    if (password.length < 8) return false;
-    
-    // Must contain at least one letter
-    if (!RegExp(r'[a-zA-Z]').hasMatch(password)) return false;
-    
-    // Must contain at least one number
-    if (!RegExp(r'[0-9]').hasMatch(password)) return false;
-    
-    // Must contain at least one special character
-    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(password)) return false;
-    
-    return true;
-  }
+
 
   // Change password method
   Future<void> _changePassword(String currentPassword, String newPassword) async {
@@ -1709,11 +1694,11 @@ class _SettingsState extends State<Settings> {
       );
 
       // Validate new password
-      if (!_isValidPassword(newPassword)) {
+      if (!PasswordFunctions.isValidPassword(newPassword)) {
         Navigator.pop(context); // Close loading dialog
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
+            content: Text(PasswordFunctions.getPasswordRequirementsText()),
             backgroundColor: AppTheme.getErrorColor(),
             duration: Duration(seconds: 4),
           ),
@@ -2255,41 +2240,37 @@ class _SettingsState extends State<Settings> {
               // Validate inputs
                 if (isSignUp) {
                   // Sign Up validation
-                  if (nameController.text.trim().isEmpty) {
-                    _showTopError('Please enter your full name');
+                  final nameError = PasswordFunctions.validateName(nameController.text);
+                  if (nameError != null) {
+                    _showTopError(nameError);
                     return;
                   }
                   
-              if (emailController.text.isEmpty) {
-                    _showTopError('Please enter your email');
+                  final emailError = PasswordFunctions.validateEmail(emailController.text);
+                  if (emailError != null) {
+                    _showTopError(emailError);
                     setDialogState(() { hasEmailError = true; });
                     return;
                   }
-                  
-                  // Basic email format check
-                  final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-                  if (!emailRegex.hasMatch(emailController.text.trim())) {
-                    _showTopError('Please enter a valid email address');
-                    setDialogState(() { hasEmailError = true; });
-                return;
-              }
               
-              if (passwordController.text.isEmpty) {
-                    _showTopError('Please create a password');
+                  final passwordError = PasswordFunctions.validatePassword(passwordController.text);
+                  if (passwordError != null) {
+                    _showTopError(passwordError);
                     return;
                   }
                   
-                  if (!_isValidPassword(passwordController.text)) {
-                    _showTopError('Password must be at least 8 characters long and contain letters, numbers, and special characters.');
-                    // Highlight password field in red
-                    setDialogState(() {
-                      hasPasswordError = true;
-                    });
+                  if (!PasswordFunctions.isValidPassword(passwordController.text)) {
+                    _showTopError(PasswordFunctions.getPasswordRequirementsText());
+                    setDialogState(() { hasPasswordError = true; });
                     return;
                   }
                   
-                  if (passwordController.text != confirmPasswordController.text) {
-                    _showTopError('Passwords do not match');
+                  final confirmError = PasswordFunctions.validatePasswordConfirmation(
+                    passwordController.text, 
+                    confirmPasswordController.text
+                  );
+                  if (confirmError != null) {
+                    _showTopError(confirmError);
                     return;
                   }
                   
@@ -2301,22 +2282,16 @@ class _SettingsState extends State<Settings> {
                   );
                 } else {
                   // Sign In validation
-                  if (emailController.text.isEmpty) {
-                    _showTopError('Please enter your email');
-                    setDialogState(() { hasEmailError = true; });
-                return;
-              }
-              
-                  // Basic email format check for sign in
-                  final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-                  if (!emailRegex.hasMatch(emailController.text.trim())) {
-                    _showTopError('Please enter a valid email address');
+                  final emailError = PasswordFunctions.validateEmail(emailController.text);
+                  if (emailError != null) {
+                    _showTopError(emailError);
                     setDialogState(() { hasEmailError = true; });
                     return;
                   }
               
-                  if (passwordController.text.isEmpty) {
-                    _showTopError('Please enter your password');
+                  final passwordError = PasswordFunctions.validatePassword(passwordController.text);
+                  if (passwordError != null) {
+                    _showTopError(passwordError);
                     return;
                   }
                   

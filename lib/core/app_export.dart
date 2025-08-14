@@ -8,3 +8,4 @@ export 'services/auth_service.dart';
 export 'services/account_storage_service.dart';
 export 'services/transaction_service.dart';
 export 'services/firebase_test_service.dart';
+export 'services/password_functions.dart';
