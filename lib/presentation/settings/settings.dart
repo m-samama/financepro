@@ -2218,52 +2218,27 @@ class _SettingsState extends State<Settings> {
                 if (isSignUp) {
                   // Sign Up validation
                   if (nameController.text.trim().isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Please enter your full name'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Please enter your full name');
                     return;
                   }
                   
                   if (emailController.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Please enter your email'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Please enter your email');
                     return;
                   }
                   
                   if (passwordController.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Please create a password'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Please create a password');
                     return;
                   }
                   
                   if (!_isValidPassword(passwordController.text)) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Password must be at least 8 characters long and contain letters, numbers, and special characters.'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Password must be at least 8 characters long and contain letters, numbers, and special characters.');
                     return;
                   }
                   
                   if (passwordController.text != confirmPasswordController.text) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Passwords do not match'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Passwords do not match');
                     return;
                   }
                   
@@ -2276,22 +2251,12 @@ class _SettingsState extends State<Settings> {
                 } else {
                   // Sign In validation
                   if (emailController.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Please enter your email'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Please enter your email');
                     return;
                   }
                   
                   if (passwordController.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Please enter your password'),
-                        backgroundColor: AppTheme.getErrorColor(),
-                      ),
-                    );
+                    _showTopError('Please enter your password');
                     return;
                   }
                   
@@ -2420,34 +2385,16 @@ class _SettingsState extends State<Settings> {
           });
         }
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully signed in'),
-            backgroundColor: AppTheme.getSuccessColor(),
-            duration: Duration(seconds: 3),
-          ),
-        );
+        _showTopSuccess('Successfully signed in');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Login failed. Please check your credentials and try again.'),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        _showTopError('Login failed. Please check your credentials and try again.');
       }
-    } catch (e) {
-      Navigator.pop(context); // Close loading dialog
-      Navigator.pop(context); // Close login dialog
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('An error occurred during login: $e'),
-          backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 4),
-        ),
-      );
-    }
+          } catch (e) {
+        Navigator.pop(context); // Close loading dialog
+        Navigator.pop(context); // Close login dialog
+        
+        _showTopError('An error occurred during login: $e');
+      }
   }
 
   // Register user method
@@ -2476,43 +2423,25 @@ class _SettingsState extends State<Settings> {
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close signup dialog
 
-      if (success) {
-        // Update user data from AuthService
-        final currentUser = await AuthService.getCurrentUser();
-        if (currentUser != null) {
-          setState(() {
-            userData = currentUser;
-          });
+              if (success) {
+          // Update user data from AuthService
+          final currentUser = await AuthService.getCurrentUser();
+          if (currentUser != null) {
+            setState(() {
+              userData = currentUser;
+            });
+          }
+          
+          _showTopSuccess('Account created successfully! Welcome, $name!');
+        } else {
+          _showTopError('Registration failed. The email might already be in use. Please try again.');
         }
+          } catch (e) {
+        Navigator.pop(context); // Close loading dialog
+        Navigator.pop(context); // Close signup dialog
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Account created successfully! Welcome, $name!'),
-            backgroundColor: AppTheme.getSuccessColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Registration failed. The email might already be in use. Please try again.'),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        _showTopError('An error occurred during registration: $e');
       }
-    } catch (e) {
-      Navigator.pop(context); // Close loading dialog
-      Navigator.pop(context); // Close signup dialog
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('An error occurred during registration: $e'),
-          backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 4),
-        ),
-      );
-    }
   }
 
   // Enhanced forgot password dialog
@@ -2684,13 +2613,7 @@ class _SettingsState extends State<Settings> {
 
       if (result['success'] as bool) {
         // Success case
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] as String),
-            backgroundColor: AppTheme.getSuccessColor(),
-            duration: Duration(seconds: 4),
-          ),
-        );
+        _showTopSuccess(result['message'] as String);
       } else {
         // Error case with detailed message
         final errorMessage = result['message'] as String;
@@ -2700,26 +2623,14 @@ class _SettingsState extends State<Settings> {
         if (errorCode == 'user-not-found' || errorCode == 'too-many-requests') {
           _showDetailedErrorDialog(errorMessage, errorCode);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: AppTheme.getErrorColor(),
-              duration: Duration(seconds: 5),
-            ),
-          );
+          _showTopError(errorMessage);
         }
       }
     } catch (e) {
       Navigator.pop(context); // Close loading dialog
       Navigator.pop(context); // Close forgot password dialog
       
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('An unexpected error occurred: $e'),
-          backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 4),
-        ),
-      );
+      _showTopError('An unexpected error occurred: $e');
     }
   }
 
@@ -2825,6 +2736,84 @@ class _SettingsState extends State<Settings> {
               child: Text('Create Account'),
             ),
         ],
+      ),
+    );
+  }
+
+  // Show error message at the top of the screen (above dialogs)
+  void _showTopError(String message) {
+    // Close the current dialog first
+    Navigator.pop(context);
+    
+    // Show error at the top of the screen
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: Colors.white,
+              size: 20,
+            ),
+            SizedBox(width: 2.w),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: AppTheme.getErrorColor(),
+        duration: Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.all(2.w),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        elevation: 8,
+      ),
+    );
+  }
+
+  // Show success message at the top of the screen (above dialogs)
+  void _showTopSuccess(String message) {
+    // Close the current dialog first
+    Navigator.pop(context);
+    
+    // Show success at the top of the screen
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              Icons.check_circle_outline,
+              color: Colors.white,
+              size: 20,
+            ),
+            SizedBox(width: 2.w),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: AppTheme.getSuccessColor(),
+        duration: Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.all(2.w),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        elevation: 8,
       ),
     );
   }
@@ -3095,32 +3084,14 @@ class _SettingsState extends State<Settings> {
           };
         });
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully signed out'),
-            backgroundColor: AppTheme.getWarningColor(),
-            duration: Duration(seconds: 3),
-          ),
-        );
+        _showTopSuccess('Successfully signed out');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Logout failed. Please try again.'),
-            backgroundColor: AppTheme.getErrorColor(),
-            duration: Duration(seconds: 3),
-          ),
-        );
+        _showTopError('Logout failed. Please try again.');
       }
-    } catch (e) {
-      Navigator.pop(context); // Close loading dialog
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('An error occurred during logout: $e'),
-          backgroundColor: AppTheme.getErrorColor(),
-          duration: Duration(seconds: 4),
-        ),
-      );
-    }
+          } catch (e) {
+        Navigator.pop(context); // Close loading dialog
+        
+        _showTopError('An error occurred during logout: $e');
+      }
   }
 }
