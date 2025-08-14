@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:sizer/sizer.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,6 +26,10 @@ class _SettingsState extends State<Settings> {
   String selectedCurrency = 'USD (\$)';
   String selectedDateFormat = 'MM/DD/YYYY';
   String autoLockTimer = '5 minutes';
+  
+  // Overlay banner for foreground messages
+  OverlayEntry? _bannerEntry;
+  Timer? _bannerTimer;
   
   // Theme service instance
   final ThemeService _themeService = ThemeService();
@@ -1949,26 +1954,26 @@ class _SettingsState extends State<Settings> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-          title: Row(
-            children: [
-              Icon(
+        insetPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+        title: Row(
+          children: [
+            Icon(
                 isSignUp ? Icons.person_add : Icons.login,
-                color: AppTheme.lightTheme.colorScheme.primary,
-                size: 24,
-              ),
-              SizedBox(width: 2.w),
-              Text(isSignUp ? 'Sign Up' : 'Log In'),
-            ],
-          ),
-          content: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.7,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            SizedBox(width: 2.w),
+              Text(isSignUp ? 'Sign Up' : 'Log In'),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                   // Toggle between Sign In and Sign Up
                   Container(
                     margin: EdgeInsets.only(bottom: 2.h),
@@ -2060,37 +2065,37 @@ class _SettingsState extends State<Settings> {
                   ],
                   
                   // Email field
-                  TextField(
-                    controller: emailController,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'Enter your email',
-                      prefixIcon: Icon(
-                        Icons.email_outlined,
-                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                        size: 20,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                TextField(
+                  controller: emailController,
+                  decoration: InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'Enter your email',
+                    prefixIcon: Icon(
+                      Icons.email_outlined,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
                     ),
-                    keyboardType: TextInputType.emailAddress,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  SizedBox(height: 2.h),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                SizedBox(height: 2.h),
                   
                   // Password field
-                  TextField(
-                    controller: passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
+                TextField(
+                  controller: passwordController,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
                       hintText: isSignUp ? 'Create a password' : 'Enter your password',
-                      prefixIcon: Icon(
-                        Icons.lock_outline,
-                        color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                        size: 20,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                    prefixIcon: Icon(
+                      Icons.lock_outline,
+                      color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
                           color: hasPasswordError 
                               ? AppTheme.getErrorColor() 
@@ -2115,10 +2120,10 @@ class _SettingsState extends State<Settings> {
                               : AppTheme.lightTheme.colorScheme.primary,
                           width: 2.0,
                         ),
-                      ),
                     ),
-                    obscureText: true,
-                    keyboardType: TextInputType.visiblePassword,
+                  ),
+                  obscureText: true,
+                  keyboardType: TextInputType.visiblePassword,
                     onChanged: (value) {
                       // Reset error state when user starts typing
                       if (hasPasswordError) {
@@ -2127,8 +2132,8 @@ class _SettingsState extends State<Settings> {
                         });
                       }
                     },
-                  ),
-                  SizedBox(height: 2.h),
+                ),
+                SizedBox(height: 2.h),
                   
                   // Forgot Password link (only for Sign In)
                   if (!isSignUp) ...[
@@ -2174,48 +2179,48 @@ class _SettingsState extends State<Settings> {
                   ],
                   
                   // Info container
-                  Container(
-                    padding: EdgeInsets.all(3.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
-                      ),
+                Container(
+                  padding: EdgeInsets.all(3.w),
+                  decoration: BoxDecoration(
+                    color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: AppTheme.lightTheme.colorScheme.primary,
-                          size: 20,
-                        ),
-                        SizedBox(width: 2.w),
-                        Expanded(
-                          child: Text(
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: AppTheme.lightTheme.colorScheme.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Text(
                             isSignUp 
                               ? 'Create a new account with your name, email, and password.'
                               : 'Enter your credentials to sign in to your account.',
-                            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                            ),
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                // Validate inputs
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Validate inputs
                 if (isSignUp) {
                   // Sign Up validation
                   if (nameController.text.trim().isEmpty) {
@@ -2223,12 +2228,12 @@ class _SettingsState extends State<Settings> {
                     return;
                   }
                   
-                  if (emailController.text.isEmpty) {
+              if (emailController.text.isEmpty) {
                     _showTopError('Please enter your email');
-                    return;
-                  }
-                  
-                  if (passwordController.text.isEmpty) {
+                return;
+              }
+              
+              if (passwordController.text.isEmpty) {
                     _showTopError('Please create a password');
                     return;
                   }
@@ -2257,9 +2262,9 @@ class _SettingsState extends State<Settings> {
                   // Sign In validation
                   if (emailController.text.isEmpty) {
                     _showTopError('Please enter your email');
-                    return;
-                  }
-                  
+                return;
+              }
+              
                   if (passwordController.text.isEmpty) {
                     _showTopError('Please enter your password');
                     return;
@@ -2271,14 +2276,14 @@ class _SettingsState extends State<Settings> {
                     passwordController.text,
                   );
                 }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.lightTheme.colorScheme.primary,
-                foregroundColor: Colors.white,
-              ),
-              child: Text(isSignUp ? 'Sign Up' : 'Log In'),
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+              foregroundColor: Colors.white,
             ),
-          ],
+              child: Text(isSignUp ? 'Sign Up' : 'Log In'),
+          ),
+        ],
         ),
       ),
     );
@@ -2461,7 +2466,7 @@ class _SettingsState extends State<Settings> {
           }
           
           _showTopSuccess('Account created successfully! Welcome, $name!');
-        } else {
+      } else {
           _showTopError('Registration failed. The email might already be in use. Please try again.');
         }
           } catch (e) {
@@ -2784,42 +2789,12 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  // Show error message at the top of the screen (above dialogs)
+  // Show error message in front of all UI (keeps dialog and keyboard open)
   void _showTopError(String message) {
-    // Dismiss keyboard first
-    FocusScope.of(context).unfocus();
-    
-    // Show error at the top of the screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: Colors.white,
-              size: 20,
-            ),
-            SizedBox(width: 2.w),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppTheme.getErrorColor(),
-        duration: Duration(seconds: 4),
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.all(2.w),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        elevation: 8,
-      ),
+    _showForegroundBanner(
+      message: message,
+      backgroundColor: AppTheme.getErrorColor(),
+      icon: Icons.error_outline,
     );
   }
 
@@ -2844,43 +2819,83 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  // Show success message at the top of the screen (above dialogs)
+  // Show success message in front of all UI (keeps dialog and keyboard open)
   void _showTopSuccess(String message) {
-    // Dismiss keyboard first
-    FocusScope.of(context).unfocus();
-    
-    // Show success at the top of the screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              color: Colors.white,
-              size: 20,
-            ),
-            SizedBox(width: 2.w),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
+    _showForegroundBanner(
+      message: message,
+      backgroundColor: AppTheme.getSuccessColor(),
+      icon: Icons.check_circle_outline,
+    );
+  }
+
+  // Helper: display a temporary overlay banner above everything
+  void _showForegroundBanner({
+    required String message,
+    required Color backgroundColor,
+    required IconData icon,
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    // Remove any existing banner and timer
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _bannerEntry?.remove();
+    _bannerEntry = null;
+
+    final overlay = Overlay.of(context, rootOverlay: true)!;
+
+    _bannerEntry = OverlayEntry(
+      builder: (context) {
+        return IgnorePointer(
+          ignoring: true,
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  margin: EdgeInsets.only(top: 2.w, left: 2.w, right: 2.w),
+                  padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.5.h),
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, color: Colors.white, size: 20),
+                      SizedBox(width: 2.w),
+                      Flexible(
+                        child: Text(
+                          message,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.left,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
-        backgroundColor: AppTheme.getSuccessColor(),
-        duration: Duration(seconds: 4),
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.all(2.w),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        elevation: 8,
-      ),
+          ),
+        );
+      },
     );
+
+    overlay.insert(_bannerEntry!);
+    _bannerTimer = Timer(duration, () {
+      _bannerEntry?.remove();
+      _bannerEntry = null;
+    });
   }
 
   // Debug Firebase configuration
@@ -3153,10 +3168,10 @@ class _SettingsState extends State<Settings> {
       } else {
         _showTopError('Logout failed. Please try again.');
       }
-          } catch (e) {
-        Navigator.pop(context); // Close loading dialog
-        
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      
         _showTopError('An error occurred during logout: $e');
-      }
+    }
   }
 }
