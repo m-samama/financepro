@@ -161,7 +161,7 @@ class _SettingsState extends State<Settings> {
               SizedBox(height: 2.h),
               _buildSupportSection(),
               SizedBox(height: 2.h),
-              _buildFirebaseTestSection(),
+              // _buildFirebaseTestSection(),
               SizedBox(height: 3.h),
               _buildFooter(),
               SizedBox(height: 4.h),
@@ -404,19 +404,19 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  Widget _buildFirebaseTestSection() {
-    return SettingsSectionWidget(
-      title: 'Developer Tools',
-      children: [
-        SettingsItemWidget(
-          icon: 'science',
-          title: 'Firebase Test Suite',
-          subtitle: 'Test Firebase data flow & connectivity',
-          onTap: () => Navigator.pushNamed(context, AppRoutes.firebaseTest),
-        ),
-      ],
-    );
-  }
+  // Widget _buildFirebaseTestSection() {
+  //   return SettingsSectionWidget(
+  //     title: 'Developer Tools',
+  //     children: [
+  //       SettingsItemWidget(
+  //         icon: 'science',
+  //         title: 'Firebase Test Suite',
+  //         subtitle: 'Test Firebase data flow & connectivity',
+  //         onTap: () => Navigator.pushNamed(context, AppRoutes.firebaseTest),
+  //       ),
+  //     ],
+  //   );
+  // }
 
   Widget _buildFooter() {
     return Container(
