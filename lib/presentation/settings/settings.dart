@@ -201,21 +201,26 @@ class _SettingsState extends State<Settings> {
         SettingsItemWidget(
           icon: 'password',
           title: 'Password',
-          subtitle: 'Last changed 45 days ago',
+          subtitle: _isUserLoggedIn ? 'Last changed 45 days ago' : 'Sign in to change password',
           onTap: _handlePasswordTap,
+          isDisabled: !_isUserLoggedIn,
         ),
         SettingsItemWidget(
           icon: 'login',
-          title: 'Log In / Sign Up',
-          subtitle: 'Sign in to your account or create a new one',
-          onTap: () => _showLoginDialog(),
+          title: _isUserLoggedIn ? 'Already Signed In' : 'Log In / Sign Up',
+          subtitle: _isUserLoggedIn 
+            ? 'You are currently signed in as ${userData['name']}'
+            : 'Sign in to your account or create a new one',
+          onTap: _isUserLoggedIn ? null : () => _showLoginDialog(),
+          isDisabled: _isUserLoggedIn,
         ),
-        SettingsItemWidget(
-          icon: 'logout',
-          title: 'Log Out',
-          subtitle: 'Sign out of your account',
-          onTap: () => _showLogoutDialog(),
-        ),
+        if (_isUserLoggedIn)
+          SettingsItemWidget(
+            icon: 'logout',
+            title: 'Log Out',
+            subtitle: 'Sign out of your account',
+            onTap: () => _showLogoutDialog(),
+          ),
         // SettingsItemWidget(
         //   icon: 'lock',
         //   title: 'Change PIN',
@@ -327,16 +332,18 @@ class _SettingsState extends State<Settings> {
         SettingsItemWidget(
           icon: 'delete_forever',
           title: 'Clear All Data',
-          subtitle: 'Permanently delete all data',
-          onTap: () => _showClearAllDataDialog(),
+          subtitle: _isUserLoggedIn ? 'Permanently delete all data' : 'Sign in to clear data',
+          onTap: _isUserLoggedIn ? () => _showClearAllDataDialog() : null,
           isDestructive: true,
+          isDisabled: !_isUserLoggedIn,
         ),
         SettingsItemWidget(
           icon: 'person_remove',
           title: 'Delete Account',
-          subtitle: 'Permanently delete your account',
-          onTap: () => _showDeleteAccountDialog(),
+          subtitle: _isUserLoggedIn ? 'Permanently delete your account' : 'Sign in to delete account',
+          onTap: _isUserLoggedIn ? () => _showDeleteAccountDialog() : null,
           isDestructive: true,
+          isDisabled: !_isUserLoggedIn,
         ),
       ],
     );
