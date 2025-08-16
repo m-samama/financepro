@@ -2558,6 +2558,17 @@ class _SettingsState extends State<Settings> {
         ),
       );
 
+      // If user was using the app as Guest, clear any guest data before logging in
+      try {
+        await AccountStorageService.clearAllAccounts();
+      } catch (_) {}
+      try {
+        await TransactionService.clearAllTransactions();
+      } catch (_) {}
+      try {
+        await AccountStorageService.clearFormData();
+      } catch (_) {}
+
       // Call AuthService to login
       final result = await AuthService.login(email, password);
       
