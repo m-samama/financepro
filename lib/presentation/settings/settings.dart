@@ -83,10 +83,20 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  void _handleProfileUpdate(Map<String, dynamic> updatedUserData) {
+  Future<void> _handleProfileUpdate(Map<String, dynamic> updatedUserData) async {
     setState(() {
       userData = updatedUserData;
     });
+    try {
+      final saved = await AuthService.updateProfile(updatedUserData);
+      if (saved) {
+        _showTopSuccess('Profile updated');
+      } else {
+        _showTopError('Failed to save profile changes.');
+      }
+    } catch (e) {
+      _showTopError('Error saving profile: $e');
+    }
   }
 
   @override
@@ -2347,10 +2357,10 @@ class _SettingsState extends State<Settings> {
                     _showTopError(nameError);
                     PasswordFunctions.flashErrorFlag(
                       setFlag: (v) => setDialogState(() { hasNameError = v; }),
-                    );
-                    return;
-                  }
-                  
+                );
+                return;
+              }
+              
                   final emailError = PasswordFunctions.validateEmail(emailController.text);
                   if (emailError != null) {
                     _showTopError(emailError);

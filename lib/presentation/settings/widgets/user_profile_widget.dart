@@ -582,12 +582,6 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   widget.onProfileUpdated?.call(updatedUserData);
 
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Profile updated successfully'),
-                      backgroundColor: AppTheme.getSuccessColor(),
-                    ),
-                  );
                 },
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.lightTheme.colorScheme.primary,
