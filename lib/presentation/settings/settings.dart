@@ -215,12 +215,12 @@ class _SettingsState extends State<Settings> {
           isDisabled: _isUserLoggedIn,
         ),
         if (_isUserLoggedIn)
-          SettingsItemWidget(
-            icon: 'logout',
-            title: 'Log Out',
-            subtitle: 'Sign out of your account',
-            onTap: () => _showLogoutDialog(),
-          ),
+        SettingsItemWidget(
+          icon: 'logout',
+          title: 'Log Out',
+          subtitle: 'Sign out of your account',
+          onTap: () => _showLogoutDialog(),
+        ),
         // SettingsItemWidget(
         //   icon: 'lock',
         //   title: 'Change PIN',
@@ -1965,6 +1965,8 @@ class _SettingsState extends State<Settings> {
     bool isSignUp = false;
     bool hasPasswordError = false;
     bool hasEmailError = false;
+    bool hasNameError = false;
+    bool hasConfirmPasswordError = false;
     
     // Pre-fill email with priority: current user email > saved email
     String? emailToFill;
@@ -2085,9 +2087,38 @@ class _SettingsState extends State<Settings> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasNameError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.outline,
+                            width: hasNameError ? 2.0 : 1.0,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasNameError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.outline,
+                            width: hasNameError ? 2.0 : 1.0,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasNameError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.primary,
+                            width: 2.0,
+                          ),
                         ),
                       ),
                       keyboardType: TextInputType.name,
+                      onChanged: (value) {
+                        if (hasNameError) {
+                          setDialogState(() { hasNameError = false; });
+                        }
+                      },
                     ),
                     SizedBox(height: 2.h),
                   ],
@@ -2229,10 +2260,39 @@ class _SettingsState extends State<Settings> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasConfirmPasswordError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.outline,
+                            width: hasConfirmPasswordError ? 2.0 : 1.0,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasConfirmPasswordError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.outline,
+                            width: hasConfirmPasswordError ? 2.0 : 1.0,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: hasConfirmPasswordError
+                                ? AppTheme.getErrorColor()
+                                : AppTheme.lightTheme.colorScheme.primary,
+                            width: 2.0,
+                          ),
                         ),
                       ),
                       obscureText: true,
                       keyboardType: TextInputType.visiblePassword,
+                      onChanged: (value) {
+                        if (hasConfirmPasswordError) {
+                          setDialogState(() { hasConfirmPasswordError = false; });
+                        }
+                      },
                     ),
                     SizedBox(height: 2.h),
                   ],
@@ -2285,6 +2345,9 @@ class _SettingsState extends State<Settings> {
                   final nameError = PasswordFunctions.validateName(nameController.text);
                   if (nameError != null) {
                     _showTopError(nameError);
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasNameError = v; }),
+                    );
                     return;
                   }
                   
@@ -2293,19 +2356,19 @@ class _SettingsState extends State<Settings> {
                     _showTopError(emailError);
                     PasswordFunctions.flashErrorFlag(
                       setFlag: (v) => setDialogState(() { hasEmailError = v; }),
-                    );
-                    return;
-                  }
+                );
+                return;
+              }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {
                     _showTopError(passwordError);
                     PasswordFunctions.flashErrorFlag(
                       setFlag: (v) => setDialogState(() { hasPasswordError = v; }),
-                    );
-                    return;
-                  }
-                  
+                );
+                return;
+              }
+              
                   if (!PasswordFunctions.isValidPassword(passwordController.text)) {
                     _showTopError(PasswordFunctions.getPasswordRequirementsText());
                     PasswordFunctions.flashErrorFlag(
@@ -2320,6 +2383,9 @@ class _SettingsState extends State<Settings> {
                   );
                   if (confirmError != null) {
                     _showTopError(confirmError);
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasConfirmPasswordError = v; }),
+                    );
                     return;
                   }
                   
@@ -2497,11 +2563,11 @@ class _SettingsState extends State<Settings> {
           });
         } else {
           // Fallback to get current user
-          final currentUser = await AuthService.getCurrentUser();
-          if (currentUser != null) {
-            setState(() {
-              userData = currentUser;
-            });
+        final currentUser = await AuthService.getCurrentUser();
+        if (currentUser != null) {
+          setState(() {
+            userData = currentUser;
+          });
           }
         }
         
@@ -2551,7 +2617,7 @@ class _SettingsState extends State<Settings> {
           setState(() {
             userData = userDataFromResult;
           });
-        } else {
+      } else {
           // Fallback to get current user
           final currentUser = await AuthService.getCurrentUser();
           if (currentUser != null) {
