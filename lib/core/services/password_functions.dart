@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 class PasswordFunctions {
   // Password validation helper method
@@ -175,6 +176,26 @@ class PasswordFunctions {
     List<String> passwordList = password.split('');
     passwordList.shuffle();
     return passwordList.join();
+  }
+
+  // Flash an error flag for a limited duration (e.g., to highlight a field border in red)
+  // Pass a setter that updates the UI state (e.g., via setState / setDialogState)
+  static void flashErrorFlag({
+    required void Function(bool) setFlag,
+    Duration duration = const Duration(seconds: 5),
+  }) {
+    try {
+      setFlag(true);
+      Timer(duration, () {
+        try {
+          setFlag(false);
+        } catch (_) {
+          // Dialog may have been closed; ignore set after dispose errors
+        }
+      });
+    } catch (_) {
+      // Ignore if UI context is no longer valid
+    }
   }
 }
 

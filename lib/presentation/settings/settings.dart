@@ -796,22 +796,28 @@ class _SettingsState extends State<Settings> {
               
               if (newPasswordController.text.isEmpty) {
                 _showTopError('Please enter a new password');
-                setDialogState(() { hasNewPasswordError = true; });
+                PasswordFunctions.flashErrorFlag(
+                  setFlag: (v) => setDialogState(() { hasNewPasswordError = v; }),
+                );
                 return;
               }
               
               if (!PasswordFunctions.isValidPassword(newPasswordController.text)) {
                 _showTopError(PasswordFunctions.getPasswordRequirementsText());
-                setDialogState(() { hasNewPasswordError = true; });
+                PasswordFunctions.flashErrorFlag(
+                  setFlag: (v) => setDialogState(() { hasNewPasswordError = v; }),
+                );
                 return;
               }
               
               if (newPasswordController.text != confirmPasswordController.text) {
                 _showTopError('New passwords do not match');
-                setDialogState(() { 
-                  hasNewPasswordError = true;
-                  hasConfirmPasswordError = true;
-                });
+                PasswordFunctions.flashErrorFlag(
+                  setFlag: (v) => setDialogState(() { hasNewPasswordError = v; }),
+                );
+                PasswordFunctions.flashErrorFlag(
+                  setFlag: (v) => setDialogState(() { hasConfirmPasswordError = v; }),
+                );
                 return;
               }
               
