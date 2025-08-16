@@ -2581,6 +2581,12 @@ class _SettingsState extends State<Settings> {
           }
         }
         
+        // Sync any local accounts to this user, then prefetch/cache from backend
+        try {
+          await AccountStorageService.syncToFirebase();
+          await AccountStorageService.getAccounts();
+        } catch (_) {}
+
         _showTopSuccess(result['message'] as String? ?? 'Successfully signed in');
       } else {
         final errorMessage = result['message'] as String? ?? 'Login failed. Please check your credentials and try again.';
@@ -2637,6 +2643,12 @@ class _SettingsState extends State<Settings> {
           }
         }
         
+        // Sync any local accounts to this user, then prefetch/cache from backend
+        try {
+          await AccountStorageService.syncToFirebase();
+          await AccountStorageService.getAccounts();
+        } catch (_) {}
+
         _showTopSuccess(result['message'] as String? ?? 'Account created successfully! Welcome, $name!');
       } else {
         final errorMessage = result['message'] as String? ?? 'Registration failed. The email might already be in use. Please try again.';
@@ -2758,27 +2770,27 @@ class _SettingsState extends State<Settings> {
                     },
                   ),
                   SizedBox(height: 2.h),
-                  // Debug option (only show in debug mode)
-                  if (kDebugMode) ...[
-                    Divider(),
-                    ListTile(
-                      leading: Icon(
-                        Icons.bug_report,
-                        color: AppTheme.lightTheme.colorScheme.secondary,
-                        size: 20,
-                      ),
-                      title: Text(
-                        'Debug Firebase Config',
-                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                          color: AppTheme.lightTheme.colorScheme.secondary,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _debugFirebaseConfig();
-                      },
-                    ),
-                  ],
+                  // Debug option (developer only) - commented out to hide from users
+                  // if (kDebugMode) ...[
+                  //   Divider(),
+                  //   ListTile(
+                  //     leading: Icon(
+                  //       Icons.bug_report,
+                  //       color: AppTheme.lightTheme.colorScheme.secondary,
+                  //       size: 20,
+                  //     ),
+                  //     title: Text(
+                  //       'Debug Firebase Config',
+                  //       style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                  //         color: AppTheme.lightTheme.colorScheme.secondary,
+                  //       ),
+                  //     ),
+                  //     onTap: () {
+                  //       Navigator.pop(context);
+                  //       _debugFirebaseConfig();
+                  //     },
+                  //   ),
+                  // ],
                 ],
               ),
             ),
@@ -3336,6 +3348,10 @@ class _SettingsState extends State<Settings> {
       if (success) {
         // Clear saved email to reset login form
         await _clearLastEmail();
+        // Clear any locally cached accounts so they don't leak across users
+        try {
+          await AccountStorageService.clearAllAccounts();
+        } catch (_) {}
         
         // Reset user data to logged out state
         setState(() {
