@@ -2597,8 +2597,24 @@ class _SettingsState extends State<Settings> {
           await AccountStorageService.syncToFirebase();
           await AccountStorageService.getAccounts();
         } catch (_) {}
+        // Sync any local accounts/transactions to this user, then prefetch/cache from backend
+        try {
+          await AccountStorageService.syncToFirebase();
+          await AccountStorageService.getAccounts();
+          await TransactionService.syncToFirebase();
+          await TransactionService.getTransactions();
+        } catch (_) {}
 
         _showTopSuccess(result['message'] as String? ?? 'Successfully signed in');
+
+        // Navigate to dashboard to auto-refresh UI with the user's data
+        if (mounted) {
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            AppRoutes.dashboard,
+            (route) => false,
+          );
+        }
       } else {
         final errorMessage = result['message'] as String? ?? 'Login failed. Please check your credentials and try again.';
         _showTopError(errorMessage);
@@ -2659,8 +2675,24 @@ class _SettingsState extends State<Settings> {
           await AccountStorageService.syncToFirebase();
           await AccountStorageService.getAccounts();
         } catch (_) {}
+        // Sync any local accounts/transactions to this user, then prefetch/cache from backend
+        try {
+          await AccountStorageService.syncToFirebase();
+          await AccountStorageService.getAccounts();
+          await TransactionService.syncToFirebase();
+          await TransactionService.getTransactions();
+        } catch (_) {}
 
         _showTopSuccess(result['message'] as String? ?? 'Account created successfully! Welcome, $name!');
+
+        // Navigate to dashboard to auto-refresh UI with the user's data
+        if (mounted) {
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            AppRoutes.dashboard,
+            (route) => false,
+          );
+        }
       } else {
         final errorMessage = result['message'] as String? ?? 'Registration failed. The email might already be in use. Please try again.';
         _showTopError(errorMessage);
