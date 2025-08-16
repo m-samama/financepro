@@ -2291,19 +2291,26 @@ class _SettingsState extends State<Settings> {
                   final emailError = PasswordFunctions.validateEmail(emailController.text);
                   if (emailError != null) {
                     _showTopError(emailError);
-                    setDialogState(() { hasEmailError = true; });
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasEmailError = v; }),
+                    );
                     return;
                   }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {
                     _showTopError(passwordError);
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasPasswordError = v; }),
+                    );
                     return;
                   }
                   
                   if (!PasswordFunctions.isValidPassword(passwordController.text)) {
                     _showTopError(PasswordFunctions.getPasswordRequirementsText());
-                    setDialogState(() { hasPasswordError = true; });
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasPasswordError = v; }),
+                    );
                     return;
                   }
                   
@@ -2327,13 +2334,18 @@ class _SettingsState extends State<Settings> {
                   final emailError = PasswordFunctions.validateEmail(emailController.text);
                   if (emailError != null) {
                     _showTopError(emailError);
-                    setDialogState(() { hasEmailError = true; });
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasEmailError = v; }),
+                    );
                     return;
                   }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {
                     _showTopError(passwordError);
+                    PasswordFunctions.flashErrorFlag(
+                      setFlag: (v) => setDialogState(() { hasPasswordError = v; }),
+                    );
                     return;
                   }
                   
