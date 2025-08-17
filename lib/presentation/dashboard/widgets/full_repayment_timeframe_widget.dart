@@ -536,7 +536,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Full Repayment Timeframe',
+                      'Credit Card Payment Timeline',
                       style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
