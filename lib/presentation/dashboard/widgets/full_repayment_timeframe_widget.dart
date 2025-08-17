@@ -81,6 +81,10 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
   ];
 
   late List<String> _lineOrder;
+  
+  // X-axis viewport controls
+  double _xWindowMonths = 60; // visible window size in months
+  double _xStartMonth = 0;    // start month of the visible window
 
   @override
   void initState() {
@@ -425,6 +429,21 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     );
   }
 
+  /// Get the dynamic maximum X (month) from current strategy data
+  double _getMaxMonthFromData() {
+    if (_paymentStrategies.isEmpty) return 60;
+    double maxMonth = 0;
+    for (final spots in _paymentStrategies.values) {
+      for (final spot in spots) {
+        if (spot.x > maxMonth) {
+          maxMonth = spot.x;
+        }
+      }
+    }
+    // Fallback to 60 if nothing meaningful
+    return maxMonth > 0 ? maxMonth : 60;
+  }
+
   /// Format currency values for Y-axis labels
   String _formatCurrencyForAxis(double value) {
     // Use floor to avoid rounding two nearby ticks to the same label (e.g., 14.9k -> 14k)
@@ -507,6 +526,14 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
   Widget build(BuildContext context) {
     // Update line order when strategy changes
     _updateLineOrder();
+    // Determine current x-range based on slider window
+    final double maxMonths = _getMaxMonthFromData();
+    final double maxStart = (maxMonths - _xWindowMonths).clamp(0.0, double.infinity);
+    // Snap to 6-month ticks and clamp
+    final double snappedStart = (_xStartMonth / 6).round() * 6.0;
+    final double xStart = snappedStart.clamp(0.0, maxStart);
+    final double xMin = xStart;
+    final double xMax = (xStart + _xWindowMonths).clamp(0.0, maxMonths);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(4.w),
@@ -845,8 +872,8 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                     color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
                   ),
                 ),
-                minX: 0,
-                maxX: 60,
+                minX: xMin,
+                maxX: xMax,
                 minY: _calculateYAxisRange()['min'],
                 maxY: _calculateYAxisRange()['max'],
                 lineBarsData: _buildLineBarsData(),
@@ -874,6 +901,45 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
           ),
           
           SizedBox(height: 2.h),
+          
+          // X-axis viewport slider (only show when data spans beyond window)
+          if (maxMonths > _xWindowMonths) ...[
+            SizedBox(height: 1.h),
+            Row(
+              children: [
+                // Left label
+                Text(
+                  '0m',
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(width: 2.w),
+                Expanded(
+                  child: Slider(
+                    min: 0,
+                    max: (maxMonths - _xWindowMonths).clamp(0.0, double.infinity),
+                    divisions: ((maxMonths - _xWindowMonths) / 6).floor().clamp(0, 1000),
+                    value: xStart,
+                    onChanged: (value) {
+                      final double snapped = (value / 6).round() * 6.0;
+                      setState(() {
+                        _xStartMonth = snapped;
+                      });
+                    },
+                  ),
+                ),
+                SizedBox(width: 2.w),
+                // Right label reflects last computed month
+                Text(
+                  '${maxMonths.round()}m',
+                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
           
           // Legend
           _buildLegend(),
