@@ -775,12 +775,15 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 30,
-                      interval: 12,
+                      interval: 6,
                       getTitlesWidget: (value, meta) {
+                        // Map ticks at 0,6,12,18,... to 0m,1m,2m,3m,... for display
+                        final int bucket = (value / 6).round();
+                        final String label = bucket == 0 ? '0m' : '${bucket}m';
                         return SideTitleWidget(
                           axisSide: meta.axisSide,
                           child: Text(
-                            '${value.toInt()}m',
+                            label,
                             style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                               color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                               fontSize: 9.sp,
