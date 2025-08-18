@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../presentation/dashboard/dashboard.dart';
+import '../presentation/onboarding/onboarding_screen.dart';
 import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
@@ -11,6 +12,7 @@ class AppRoutes {
   // TODO: Add your routes here
   static const String initial = '/';
   static const String dashboard = '/dashboard';
+  static const String onboarding = '/onboarding';
   static const String settings = '/settings';
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
@@ -19,8 +21,9 @@ class AppRoutes {
   //static const String addTransaction = '/add-transaction';
 
   static Map<String, WidgetBuilder> routes = {
-    initial: (context) => Dashboard(),
+    initial: (context) => OnboardingScreen(),
     dashboard: (context) => Dashboard(),
+    onboarding: (context) => OnboardingScreen(),
     settings: (context) => Settings(),
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
