@@ -106,24 +106,25 @@ class DebtRepaymentCalculator {
     List<RepaymentPoint> points = [];
     double remainingBalance = balance;
     int month = 0;
+    const int maxMonths = 1200; // 100 years max to prevent infinite loops
     
     points.add(RepaymentPoint(month, remainingBalance));
     
-    while (remainingBalance > 0 && month < 120) { // Max 10 years
+    while (remainingBalance > 0 && month < maxMonths) {
       double interest = remainingBalance * monthlyInterestRate;
       double principalPayment = minimumPayment - interest;
       
       if (principalPayment <= 0) {
-        // Payment only covers interest, balance won't decrease
+        // Payment only covers interest, add one more point and break
+        points.add(RepaymentPoint(month + 1, remainingBalance));
         break;
       }
       
       remainingBalance = max(0, remainingBalance - principalPayment);
-      month += 6; // Add points every 6 months
+      month += 6; // Add points every 6 months for performance
       
-      if (month <= 120) {
-        points.add(RepaymentPoint(month, remainingBalance));
-      }
+      // Add point for this month
+      points.add(RepaymentPoint(month, remainingBalance));
     }
     
     return points;
@@ -138,23 +139,25 @@ class DebtRepaymentCalculator {
     List<RepaymentPoint> points = [];
     double remainingBalance = balance;
     int month = 0;
+    const int maxMonths = 1200; // 100 years max to prevent infinite loops
     
     points.add(RepaymentPoint(month, remainingBalance));
     
-    while (remainingBalance > 0 && month < 120) {
+    while (remainingBalance > 0 && month < maxMonths) {
       double interest = remainingBalance * monthlyInterestRate;
       double principalPayment = fixedPayment - interest;
       
       if (principalPayment <= 0) {
+        // Payment only covers interest, add one more point and break
+        points.add(RepaymentPoint(month + 1, remainingBalance));
         break;
       }
       
       remainingBalance = max(0, remainingBalance - principalPayment);
-      month += 6;
+      month += 6; // Add points every 6 months for performance
       
-      if (month <= 120) {
-        points.add(RepaymentPoint(month, remainingBalance));
-      }
+      // Add point for this month
+      points.add(RepaymentPoint(month, remainingBalance));
     }
     
     return points;
@@ -169,6 +172,7 @@ class DebtRepaymentCalculator {
     List<RepaymentPoint> points = [];
     double remainingBalance = balance;
     int month = 0;
+    const int maxMonths = 1200; // 100 years max to prevent infinite loops
     
     // Avalanche method: pay minimum + extra toward highest interest debt
     double extraPayment = minimumPayment * 0.5; // Assume 50% extra payment
@@ -176,20 +180,21 @@ class DebtRepaymentCalculator {
     
     points.add(RepaymentPoint(month, remainingBalance));
     
-    while (remainingBalance > 0 && month < 120) {
+    while (remainingBalance > 0 && month < maxMonths) {
       double interest = remainingBalance * monthlyInterestRate;
       double principalPayment = totalPayment - interest;
       
       if (principalPayment <= 0) {
+        // Payment only covers interest, add one more point and break
+        points.add(RepaymentPoint(month + 1, remainingBalance));
         break;
       }
       
       remainingBalance = max(0, remainingBalance - principalPayment);
-      month += 6;
+      month += 6; // Add points every 6 months for performance
       
-      if (month <= 120) {
-        points.add(RepaymentPoint(month, remainingBalance));
-      }
+      // Add point for this month
+      points.add(RepaymentPoint(month, remainingBalance));
     }
     
     return points;
@@ -204,6 +209,7 @@ class DebtRepaymentCalculator {
     List<RepaymentPoint> points = [];
     double remainingBalance = balance;
     int month = 0;
+    const int maxMonths = 12000; // 1000 years max to prevent infinite loops
     
     // Snowball method: pay minimum + extra toward smallest debt
     // For single debt, similar to avalanche but with psychological benefits
@@ -212,26 +218,25 @@ class DebtRepaymentCalculator {
     
     points.add(RepaymentPoint(month, remainingBalance));
     
-    while (remainingBalance > 0 && month < 120) {
+    while (remainingBalance > 0 && month < maxMonths) {
       double interest = remainingBalance * monthlyInterestRate;
       double principalPayment = totalPayment - interest;
       
       if (principalPayment <= 0) {
+        // Payment only covers interest, add one more point and break
+        points.add(RepaymentPoint(month + 1, remainingBalance));
         break;
       }
       
       remainingBalance = max(0, remainingBalance - principalPayment);
-      month += 6;
+      month += 6; // Add points every 6 months for performance
       
-      if (month <= 120) {
-        points.add(RepaymentPoint(month, remainingBalance));
-      }
+      // Add point for this month
+      points.add(RepaymentPoint(month, remainingBalance));
     }
     
     return points;
   }
-
-  /// Calculate total interest paid for a strategy
   static double calculateTotalInterest({
     required double currentBalance,
     required double annualInterestRate,
