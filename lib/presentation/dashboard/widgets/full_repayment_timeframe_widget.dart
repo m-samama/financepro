@@ -429,6 +429,27 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     );
   }
 
+  /// Get payoff months (last computed month) for the selected strategy
+  int _getPayoffMonths() {
+    try {
+      final data = _paymentStrategies[_selectedStrategy];
+      if (data != null && data.isNotEmpty) {
+        return data.last.x.round();
+      }
+      return _getMaxMonthFromData().round();
+    } catch (_) {
+      return _getMaxMonthFromData().round();
+    }
+  }
+
+  /// Display value for payoff where ticks are 6-month steps.
+  /// If payoff is under 6 months, show the real months; otherwise show months/6.
+  int _getDisplayPayoffValue() {
+    final int months = _getPayoffMonths();
+    if (months < 6) return months;
+    return (months / 6).round();
+  }
+
   /// Get the dynamic maximum X (month) from current strategy data
   double _getMaxMonthFromData() {
     if (_paymentStrategies.isEmpty) return 60;
@@ -642,7 +663,16 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
             ],
           ),
           
-          SizedBox(height: 1.h),
+          SizedBox(height: 0.5.h),
+          // Payoff summary under the title and selection row
+          Text(
+            '${_getDisplayPayoffValue()} months left',
+            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: 1.5.h),
           
           Text(
             'Compare different payment strategies',
