@@ -446,8 +446,18 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
   /// If payoff is under 6 months, show the real months; otherwise show months/6.
   int _getDisplayPayoffValue() {
     final int months = _getPayoffMonths();
+    return _formatMonthsForDisplay(months);
+  }
+
+  /// Shared month formatting used by payoff text and slider-end label
+  int _formatMonthsForDisplay(int months) {
     if (months < 6) return months;
     return (months / 6).round();
+  }
+
+  int _toDisplayMonthsFromDouble(double months) {
+    final int m = months.round();
+    return m < 6 ? m : (m / 6).round();
   }
 
   /// Get the dynamic maximum X (month) from current strategy data
@@ -960,9 +970,9 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   ),
                 ),
                 SizedBox(width: 2.w),
-                // Right label reflects last computed month
+                // Right label reflects last computed month (formatted like payoff)
                 Text(
-                  '${maxMonths.round()}m',
+                  '${_formatMonthsForDisplay(maxMonths.round())}m',
                   style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                   ),
