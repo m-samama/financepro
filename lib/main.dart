@@ -52,7 +52,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initializeTheme();
-    _checkOnboarding();
+    // _checkOnboarding(); // Temporarily disabled while designing onboarding
     // _initDeepLinks();
   }
 
@@ -157,7 +157,9 @@ class _MyAppState extends State<MyApp> {
             // 🚨 END CRITICAL SECTION
             debugShowCheckedModeBanner: false,
             routes: AppRoutes.routes,
-            initialRoute: _showOnboarding ? AppRoutes.onboarding : AppRoutes.dashboard,
+            // initialRoute: _showOnboarding ? AppRoutes.onboarding : AppRoutes.dashboard,
+            // Force onboarding to show on every launch during design phase
+            initialRoute: AppRoutes.onboarding,
           );
         },
       );

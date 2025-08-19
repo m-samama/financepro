@@ -13,13 +13,29 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerProviderStateMixin {
   final PageController _controller = PageController();
   int _pageIndex = 0;
+  // Mechanical dial tweening
+  late AnimationController _dialController;
+  Animation<double>? _dialAnimation;
+  double _dialAngle = 0.0; // radians
 
   void _onPageChanged(int index) {
     setState(() => _pageIndex = index);
     HapticFeedback.lightImpact();
+    // Tween the dial to the next detent (0°, 120°, 240°)
+    final double target = (index.clamp(0, 2)) * (120.0 * 3.1415926535 / 180.0);
+    _dialAnimation = Tween<double>(begin: _dialAngle, end: target)
+        .animate(CurvedAnimation(parent: _dialController, curve: Curves.easeOutBack));
+    _dialController
+      ..reset()
+      ..addListener(() {
+        setState(() {
+          _dialAngle = _dialAnimation!.value;
+        });
+      })
+      ..forward();
   }
 
   void _finish() {
@@ -35,6 +51,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Ensure controller exists
+    _dialController = _dialController
+        ?? AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     return Scaffold(
       backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
       body: SafeArea(
@@ -44,16 +63,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: PageView(
                 controller: _controller,
                 onPageChanged: _onPageChanged,
-                children: const [
+                children: [
                   _OnboardingPage(
+                    angle: _dialAngle,
                     title: 'Welcome to ProsperPro',
                     subtitle: 'We\'re glad you\'re here. Your journey to financial confidence starts now.',
                   ),
                   _OnboardingPage(
+                    angle: _dialAngle,
                     title: 'Easy Steps',
                     subtitle: 'Finance isn\'t luck—it\'s built. Let\'s build your blueprint together.',
                   ),
                   _OnboardingPage(
+                    angle: _dialAngle,
                     title: 'Your First Win',
                     subtitle: 'You\'ve unlocked a reward just for joining. Let\'s get started!',
                   ),
@@ -98,7 +120,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 class _OnboardingPage extends StatelessWidget {
   final String title;
   final String subtitle;
-  const _OnboardingPage({required this.title, required this.subtitle});
+  final double angle;
+  const _OnboardingPage({required this.title, required this.subtitle, required this.angle});
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +131,7 @@ class _OnboardingPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _LockDial(),
+          _LockDial(angle: angle),
           SizedBox(height: 4.h),
           Text(
             title,
@@ -157,58 +180,38 @@ class _DotsIndicator extends StatelessWidget {
   }
 }
 
-class _LockDial extends StatefulWidget {
-  @override
-  State<_LockDial> createState() => _LockDialState();
-}
-
-class _LockDialState extends State<_LockDial> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Try to listen to nearest PageView via PageController if available
-    // Fallback: animate a gentle idle rotation
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+class _LockDial extends StatelessWidget {
+  final PageController? controller;
+  const _LockDial({this.controller});
 
   @override
   Widget build(BuildContext context) {
-    final Color color = AppTheme.lightTheme.colorScheme.primary;
-    return SizedBox(
-      width: 50.w,
-      height: 50.w,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 0),
-        duration: const Duration(milliseconds: 300),
-        builder: (context, value, child) {
-          // Static for now; we will hook into PageView later for rotation
-          return Container(
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Transform.rotate(
-                angle: 0,
-                child: Icon(Icons.lock, size: 32.sp, color: color),
+    return AnimatedBuilder(
+      animation: controller ?? kAlwaysDismissedAnimation,
+      builder: (context, child) {
+        final double page = (controller?.page ?? 0.0).clamp(0.0, 2.0);
+        final double angle = page * (120.0 * 3.1415926535 / 180.0);
+        return SizedBox(
+          width: 70.w,
+          height: 40.h,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              Positioned(
+                bottom: -24,
+                child: Transform.rotate(
+                  angle: angle,
+                  child: Image.asset(
+                    'assets/images/lock_dial.png',
+                    width: 60.w,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
