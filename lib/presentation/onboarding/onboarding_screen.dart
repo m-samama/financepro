@@ -66,63 +66,117 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: PageView(
-                controller: _controller,
-                onPageChanged: _onPageChanged,
-                children: [
-                  _OnboardingPage(
-                    angle: _dialAngle,
-                    title: 'Welcome to ProsperPro',
-                    subtitle: 'We\'re glad you\'re here. Your journey to financial confidence starts now.',
-                  ),
-                  _OnboardingPage(
-                    angle: _dialAngle,
-                    title: 'Easy Steps',
-                    subtitle: 'Finance isn\'t luck—it\'s built. Let\'s build your blueprint together.',
-                  ),
-                  _OnboardingPage(
-                    angle: _dialAngle,
-                    title: 'Your First Win',
-                    subtitle: 'You\'ve unlocked a reward just for joining. Let\'s get started!',
-                  ),
-                ],
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          // Base glossy gradient background
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.0, 0.4, 1.0],
+                  colors: [Color(0xFFBBD5E3), Color(0xFF70A1C0), Color(0xFF4F7FA2)],
+                ),
               ),
             ),
-            SizedBox(height: 2.h),
-            _DotsIndicator(current: _pageIndex, count: 3),
-            SizedBox(height: 2.h),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6.w),
-              child: Row(
-                children: [
-                  if (_pageIndex < 2)
-                    TextButton(
-                      onPressed: _finish,
-                      child: const Text('Skip'),
-                    ),
-                  const Spacer(),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_pageIndex < 2) {
-                        _controller.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
-                      } else {
-                        HapticFeedback.mediumImpact();
-                        _finish();
-                      }
-                    },
-                    child: Text(_pageIndex < 2 ? 'Next' : 'Get Started'),
+          ),
+          // Top glossy radial highlight
+          Positioned(
+            top: -80,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Container(
+                height: 220,
+                decoration: const BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.topCenter,
+                    radius: 0.9,
+                    colors: [Color(0x38FFFFFF), Colors.transparent],
                   ),
-                ],
+                ),
               ),
             ),
-            SizedBox(height: 3.h),
-          ],
-        ),
+          ),
+          // Bottom glow behind dial
+          Positioned(
+            bottom: 40,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Container(
+                height: 200,
+                decoration: const BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.bottomCenter,
+                    radius: 0.8,
+                    colors: [Color(0x1FFFFFFF), Colors.transparent],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Foreground content
+          SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: PageView(
+                    controller: _controller,
+                    onPageChanged: _onPageChanged,
+                    children: [
+                      _OnboardingPage(
+                        angle: _dialAngle,
+                        title: 'Welcome to ProsperPro',
+                        subtitle: 'We\'re glad you\'re here. Your journey to financial confidence starts now.',
+                      ),
+                      _OnboardingPage(
+                        angle: _dialAngle,
+                        title: 'Easy Steps',
+                        subtitle: 'Finance isn\'t luck—it\'s built. Let\'s build your blueprint together.',
+                      ),
+                      _OnboardingPage(
+                        angle: _dialAngle,
+                        title: 'Your First Win',
+                        subtitle: 'You\'ve unlocked a reward just for joining. Let\'s get started!',
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                _DotsIndicator(current: _pageIndex, count: 3),
+                SizedBox(height: 2.h),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w),
+                  child: Row(
+                    children: [
+                      if (_pageIndex < 2)
+                        TextButton(
+                          onPressed: _finish,
+                          child: const Text('Skip'),
+                        ),
+                      const Spacer(),
+                      ElevatedButton(
+                        onPressed: () {
+                          if (_pageIndex < 2) {
+                            _controller.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+                          } else {
+                            HapticFeedback.mediumImpact();
+                            _finish();
+                          }
+                        },
+                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock'),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 3.h),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -147,14 +201,19 @@ class _OnboardingPage extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
           SizedBox(height: 1.5.h),
           Text(
             subtitle,
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
-              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+              color: Colors.white,
+              fontSize: 11.sp,
+              height: 1.35,
             ),
           ),
         ],
