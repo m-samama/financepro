@@ -8,6 +8,8 @@ import 'dart:async';
 import 'core/app_export.dart';
 import 'widgets/custom_error_widget.dart';
 import 'firebase_options.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'routes/app_routes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +44,7 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final ThemeService _themeService = ThemeService();
   bool _isInitialized = false;
+  bool _showOnboarding = true;
   // StreamSubscription? _linkSubscription;
   // final _appLinks = AppLinks();
 
@@ -49,6 +52,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initializeTheme();
+    _checkOnboarding();
     // _initDeepLinks();
   }
 
@@ -64,6 +68,21 @@ class _MyAppState extends State<MyApp> {
       setState(() {
         _isInitialized = true;
       });
+    }
+  }
+
+  Future<void> _checkOnboarding() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool('seen_onboarding') ?? false;
+      if (mounted) {
+        setState(() {
+          _showOnboarding = !seen;
+        });
+      }
+    } catch (_) {
+      // Default to showing onboarding if prefs fail
+      if (mounted) setState(() => _showOnboarding = true);
     }
   }
 
@@ -138,7 +157,7 @@ class _MyAppState extends State<MyApp> {
             // 🚨 END CRITICAL SECTION
             debugShowCheckedModeBanner: false,
             routes: AppRoutes.routes,
-            initialRoute: AppRoutes.initial,
+            initialRoute: _showOnboarding ? AppRoutes.onboarding : AppRoutes.dashboard,
           );
         },
       );

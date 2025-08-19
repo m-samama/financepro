@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
@@ -660,6 +661,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             Tab(text: 'Coming Soon\nLearning Center'),
           ],
           onTap: (index) async {
+            HapticFeedback.lightImpact();
             switch (index) {
               case 1:
                 final result = await Navigator.push(

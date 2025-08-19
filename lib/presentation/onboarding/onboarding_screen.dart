@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_export.dart';
 import '../../routes/app_routes.dart';
@@ -22,8 +23,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _finish() {
-    // TODO: Persist seen flag in SharedPreferences
-    Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+    () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('seen_onboarding', true);
+      } catch (_) {}
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+    }();
   }
 
   @override
@@ -101,18 +108,7 @@ class _OnboardingPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Placeholder for the lock dial animation to be added next
-          Container(
-            width: 50.w,
-            height: 50.w,
-            decoration: BoxDecoration(
-              color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Icon(Icons.lock, size: 32.sp, color: AppTheme.lightTheme.colorScheme.primary),
-            ),
-          ),
+          _LockDial(),
           SizedBox(height: 4.h),
           Text(
             title,
@@ -157,6 +153,62 @@ class _DotsIndicator extends StatelessWidget {
           ),
         );
       }),
+    );
+  }
+}
+
+class _LockDial extends StatefulWidget {
+  @override
+  State<_LockDial> createState() => _LockDialState();
+}
+
+class _LockDialState extends State<_LockDial> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Try to listen to nearest PageView via PageController if available
+    // Fallback: animate a gentle idle rotation
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = AppTheme.lightTheme.colorScheme.primary;
+    return SizedBox(
+      width: 50.w,
+      height: 50.w,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 0),
+        duration: const Duration(milliseconds: 300),
+        builder: (context, value, child) {
+          // Static for now; we will hook into PageView later for rotation
+          return Container(
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Transform.rotate(
+                angle: 0,
+                child: Icon(Icons.lock, size: 32.sp, color: color),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
