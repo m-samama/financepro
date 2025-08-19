@@ -14,7 +14,7 @@ class Rewards extends StatefulWidget {
 class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = false;
-  bool _isPremiumMember = false; // TODO: Connect to user subscription status
+  bool _isPremiumMember = false; // Driven by EntitlementsService
 
   // Mock financial achievements and rewards data
   final Map<String, dynamic> _rewardsData = {
@@ -154,13 +154,22 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this, initialIndex: 0);
-    _isPremiumMember = _rewardsData["premiumStatus"];
+    _isPremiumMember = EntitlementsService.instance.isPremium.value;
+    EntitlementsService.instance.isPremium.addListener(_onEntitlementChanged);
   }
 
   @override
   void dispose() {
+    EntitlementsService.instance.isPremium.removeListener(_onEntitlementChanged);
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _onEntitlementChanged() {
+    if (!mounted) return;
+    setState(() {
+      _isPremiumMember = EntitlementsService.instance.isPremium.value;
+    });
   }
 
   Future<void> _refreshData() async {
@@ -176,62 +185,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   }
 
   void _showPremiumUpgradeDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              Icons.star,
-              color: Colors.amber,
-              size: 28,
-            ),
-            SizedBox(width: 2.w),
-            Text('Premium Required'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Upgrade to Premium to unlock:',
-              style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 2.h),
-            _buildPremiumFeature('QR Code Rewards', 'Get instant rewards at partner locations'),
-            _buildPremiumFeature('Plaid Integration', 'Connect all your accounts automatically'),
-            _buildPremiumFeature('Advanced Analytics', 'Get detailed insights into your finances'),
-            _buildPremiumFeature('Priority Support', '24/7 customer support'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Maybe Later'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              // TODO: Navigate to premium upgrade screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Redirecting to Premium upgrade...'),
-                  backgroundColor: AppTheme.lightTheme.primaryColor,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Upgrade Now'),
-          ),
-        ],
-      ),
-    );
+    Navigator.pushNamed(context, AppRoutes.paywall);
   }
 
   Widget _buildPremiumFeature(String title, String description) {
@@ -309,10 +263,12 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
             fontWeight: FontWeight.w600,
           ),
           unselectedLabelStyle: AppTheme.lightTheme.textTheme.labelMedium,
-          tabs: const [
-            Tab(text: 'Achievements'),
-            Tab(text: 'Rewards'),
-            Tab(text: 'Activity'),
+          tabs: [
+            const Tab(text: 'Achievements'),
+            Row(children: [
+              const Tab(text: 'Rewards'),
+            ]),
+            const Tab(text: 'Activity'),
           ],
         ),
       ),
@@ -329,13 +285,54 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
               : TabBarView(
                   controller: _tabController,
                   children: [
-                    _buildAchievementsTab(),
-                    _buildRewardsTab(),
+                    _buildGatedWrapper(child: _buildAchievementsTab()),
+                    _buildGatedWrapper(child: _buildRewardsTab()),
                     _buildActivityTab(),
                   ],
                 ),
         ),
       ),
+    );
+  }
+
+  Widget _buildGatedWrapper({required Widget child}) {
+    if (_isPremiumMember) return child;
+    return Stack(
+      children: [
+        IgnorePointer(child: child, ignoring: true),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.35),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock, color: Colors.white, size: 36),
+                  SizedBox(height: 8),
+                  Text(
+                    'Premium Required',
+                    style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  ElevatedButton(
+                    onPressed: _showPremiumUpgradeDialog,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Unlock Premium'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

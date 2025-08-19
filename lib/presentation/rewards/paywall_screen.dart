@@ -1,0 +1,145 @@
+import 'package:flutter/material.dart';
+import '../../core/app_export.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+
+class PaywallScreen extends StatefulWidget {
+  const PaywallScreen({super.key});
+
+  @override
+  State<PaywallScreen> createState() => _PaywallScreenState();
+}
+
+class _PaywallScreenState extends State<PaywallScreen> {
+  @override
+  void initState() {
+    super.initState();
+    PurchaseService.instance.loadProducts();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AppTheme.lightTheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Unlock Premium'),
+        backgroundColor: const Color(0xFF70A1C0),
+      ),
+      body: ValueListenableBuilder<bool>(
+        valueListenable: PurchaseService.instance.storeAvailable,
+        builder: (context, storeAvailable, _) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ProsperPro Premium', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text('Unlock Achievements & Rewards, and ProsperPal (AI) early access.', style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 24),
+                _buildBenefits(theme),
+                const Spacer(),
+                if (!storeAvailable) _buildStoreUnavailable(theme) else _buildPriceCta(theme),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBenefits(ThemeData theme) {
+    final items = [
+      ['emoji_events', 'Achievements & Rewards', 'Full access to premium rewards and achievement perks'],
+      ['smart_toy', 'ProsperPal (AI)', 'Personalized insights (coming soon)'],
+      ['trending_up', 'Advanced analytics', 'Deeper reports and insights'],
+    ];
+    return Column(
+      children: items.map((e) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            CustomIconWidget(iconName: e[0], color: theme.colorScheme.primary, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e[1], style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(e[2], style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      )).toList(),
+    );
+  }
+
+  Widget _buildStoreUnavailable(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.orange.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text('Store unavailable. Try again on a physical device.', style: theme.textTheme.bodyMedium),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context),
+          style: ElevatedButton.styleFrom(backgroundColor: theme.colorScheme.primary, foregroundColor: theme.colorScheme.onPrimary),
+          child: const Text('Back'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPriceCta(ThemeData theme) {
+    return ValueListenableBuilder(
+      valueListenable: PurchaseService.instance.premiumProduct,
+      builder: (context, product, _) {
+        final pd = product as ProductDetails?;
+        final price = pd?.price ?? '—';
+        final notFound = PurchaseService.instance.notFoundIds.value;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pd == null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  notFound.isNotEmpty
+                      ? 'Product not found: ${notFound.join(', ')}'
+                      : 'Loading product…',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: pd == null ? null : () {},
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: theme.colorScheme.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text('Unlock Premium • $price'),
+            ),
+            TextButton(
+              onPressed: () {},
+              child: const Text('Restore Purchases'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+

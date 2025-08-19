@@ -52,6 +52,9 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initializeTheme();
+    try {
+      EntitlementsService.instance.initialize();
+    } catch (_) {}
     // _checkOnboarding(); // Temporarily disabled while designing onboarding
     // _initDeepLinks();
   }

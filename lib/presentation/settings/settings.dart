@@ -231,6 +231,18 @@ class _SettingsState extends State<Settings> {
           subtitle: 'Sign out of your account',
           onTap: () => _showLogoutDialog(),
         ),
+        if (!bool.fromEnvironment('dart.vm.product'))
+        SettingsItemWidget(
+          icon: 'star',
+          title: 'Dev: Toggle Premium',
+          subtitle: EntitlementsService.instance.isPremium.value ? 'Premium ON' : 'Premium OFF',
+          onTap: () {
+            final current = EntitlementsService.instance.isPremium.value;
+            EntitlementsService.instance.setDebugPremium(!current);
+            _showTopSuccess(!current ? 'Premium enabled (debug)' : 'Premium disabled (debug)');
+            setState(() {});
+          },
+        ),
         // SettingsItemWidget(
         //   icon: 'lock',
         //   title: 'Change PIN',

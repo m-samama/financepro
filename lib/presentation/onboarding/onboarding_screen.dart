@@ -216,7 +216,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                       _OnboardingPage(
                         angle: _dialAngle,
                         title: 'Your First Win',
-                        subtitle: 'You\'ve unlocked a reward just for joining. Let\'s get started!',
+                        subtitle: 'Join HUNDREDS of others and You\'ve already unlocked a gift located in Rewards on the Activities Page. Let\'s get started!',
                       ),
                     ],
                   ),

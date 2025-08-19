@@ -5,6 +5,8 @@ import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
 import '../presentation/rewards/rewards.dart';
+import '../presentation/rewards/prosper_pal_placeholder.dart';
+import '../presentation/rewards/paywall_screen.dart';
 import '../presentation/firebase_test/firebase_test_screen.dart';
 //import '../presentation/add_transaction/add_transaction.dart';
 
@@ -17,6 +19,8 @@ class AppRoutes {
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
   static const String rewards = '/rewards';
+  static const String prosperPal = '/prosper-pal';
+  static const String paywall = '/paywall';
   static const String firebaseTest = '/firebase-test';
   //static const String addTransaction = '/add-transaction';
 
@@ -28,6 +32,8 @@ class AppRoutes {
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
     rewards: (context) => Rewards(),
+    prosperPal: (context) => ProsperPalPlaceholder(),
+    paywall: (context) => PaywallScreen(),
     firebaseTest: (context) => FirebaseTestScreen(),
     //addTransaction: (context) => AddTransaction(),
     // TODO: Add your other routes here
