@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'entitlements_service.dart';
 
 /// Minimal purchase scaffolding for product discovery (no purchase flow yet).
 class PurchaseService {
@@ -12,6 +15,7 @@ class PurchaseService {
   final ValueNotifier<bool> storeAvailable = ValueNotifier<bool>(false);
   final ValueNotifier<ProductDetails?> premiumProduct = ValueNotifier<ProductDetails?>(null);
   final ValueNotifier<List<String>> notFoundIds = ValueNotifier<List<String>>(<String>[]);
+  StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
 
   Future<void> loadProducts() async {
     premiumProduct.value = null;
@@ -43,6 +47,57 @@ class PurchaseService {
     }
     selected ??= response.productDetails.first;
     premiumProduct.value = selected;
+  }
+
+  void startListeningPurchases() {
+    _purchaseSubscription?.cancel();
+    _purchaseSubscription = InAppPurchase.instance.purchaseStream.listen((purchases) {
+      for (final p in purchases) {
+        switch (p.status) {
+          case PurchaseStatus.pending:
+            break;
+          case PurchaseStatus.purchased:
+          case PurchaseStatus.restored:
+            _handleVerifiedPurchase(p);
+            break;
+          case PurchaseStatus.error:
+            InAppPurchase.instance.completePurchase(p);
+            break;
+          case PurchaseStatus.canceled:
+            break;
+          // no-op for other statuses
+        }
+      }
+    });
+  }
+
+  Future<void> buyPremium() async {
+    final product = premiumProduct.value;
+    if (product == null) return;
+    final purchaseParam = PurchaseParam(productDetails: product);
+    await InAppPurchase.instance.buyNonConsumable(purchaseParam: purchaseParam);
+  }
+
+  Future<void> restorePurchases() async {
+    await InAppPurchase.instance.restorePurchases();
+  }
+
+  Future<void> _handleVerifiedPurchase(PurchaseDetails p) async {
+    try {
+      // DEV STUB: call cloud function to grant premium without real validation
+      final callable = FirebaseFunctions.instance.httpsCallable('iapVerify');
+      await callable.call({
+        'receipt': p.verificationData.serverVerificationData,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+        'productId': p.productID,
+      });
+      EntitlementsService.instance.setDebugPremium(true);
+    } catch (_) {}
+    InAppPurchase.instance.completePurchase(p);
+  }
+
+  void dispose() {
+    _purchaseSubscription?.cancel();
   }
 }
 

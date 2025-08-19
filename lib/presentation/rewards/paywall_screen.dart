@@ -14,6 +14,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void initState() {
     super.initState();
     PurchaseService.instance.loadProducts();
+    PurchaseService.instance.startListeningPurchases();
   }
 
   @override
@@ -123,7 +124,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               ),
             const SizedBox(height: 12),
             ElevatedButton(
-              onPressed: pd == null ? null : () {},
+              onPressed: pd == null ? null : () => PurchaseService.instance.buyPremium(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.primary,
                 foregroundColor: theme.colorScheme.onPrimary,
@@ -132,7 +133,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               child: Text('Unlock Premium • $price'),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: () => PurchaseService.instance.restorePurchases(),
               child: const Text('Restore Purchases'),
             ),
           ],
