@@ -203,7 +203,14 @@ class _OnboardingPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: Color(0xFFF5F3EE),
+              shadows: [
+                Shadow(
+                  color: Colors.black.withOpacity(0.25),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
             ),
           ),
           SizedBox(height: 1.5.h),
@@ -211,7 +218,7 @@ class _OnboardingPage extends StatelessWidget {
             subtitle,
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
-              color: Colors.white,
+              color: Color(0xFFE9EEF3),
               fontSize: 11.sp,
               height: 1.35,
             ),
