@@ -20,6 +20,7 @@ dependencies:
   url_launcher: ^6.2.5
   # app_links: ^3.5.0
   web: any
+  confetti: ^0.7.0
   # Firebase
   firebase_core: ^2.31.1
   firebase_auth: ^4.19.5

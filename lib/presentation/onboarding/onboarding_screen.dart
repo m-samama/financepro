@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:confetti/confetti.dart';
 
 import '../../core/app_export.dart';
 import '../../routes/app_routes.dart';
@@ -13,7 +14,7 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerProviderStateMixin {
+class _OnboardingScreenState extends State<OnboardingScreen> with TickerProviderStateMixin {
   final PageController _controller = PageController();
   int _pageIndex = 0;
   // Mechanical dial tweening
@@ -22,6 +23,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   double _startAngle = 0.0; // animation start
   double _targetAngle = 0.0; // animation end
   static const _animDuration = Duration(milliseconds: 500);
+
+  // Celebration
+  final ConfettiController _confettiTop = ConfettiController(duration: const Duration(milliseconds: 1600));
+  final ConfettiController _confettiBottom = ConfettiController(duration: const Duration(milliseconds: 1600));
+  late AnimationController _flashController; // 0..1 fade-out
 
   void _onPageChanged(int index) {
     setState(() => _pageIndex = index);
@@ -34,15 +40,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
       ..forward();
   }
 
-  void _finish() {
-    () async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('seen_onboarding', true);
-      } catch (_) {}
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
-    }();
+  Future<void> _finish({bool celebrate = false}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('seen_onboarding', true);
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.dashboard,
+      arguments: celebrate ? {'celebrate': true} : null,
+    );
+  }
+
+  void _celebrateAndFinish() {
+    HapticFeedback.heavyImpact();
+    _confettiTop.play();
+    _confettiBottom.play();
+    _flashController.forward(from: 0);
+    // Snap dial to 360° quickly
+    _startAngle = _dialAngle;
+    _targetAngle = (360.0 * 3.1415926535 / 180.0);
+    _dialController
+      ..duration = const Duration(milliseconds: 400)
+      ..reset()
+      ..forward();
+    Future.delayed(const Duration(milliseconds: 850), () => _finish(celebrate: true));
   }
 
   @override
@@ -51,15 +74,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     _dialController = AnimationController(vsync: this, duration: _animDuration)
       ..addListener(() {
         setState(() {
-          // lerp current angle
           _dialAngle = _startAngle + (_targetAngle - _startAngle) * Curves.easeOutBack.transform(_dialController.value);
         });
       });
+    _flashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
   }
 
   @override
   void dispose() {
     _dialController.dispose();
+    _flashController.dispose();
+    _confettiTop.dispose();
+    _confettiBottom.dispose();
     super.dispose();
   }
 
@@ -118,6 +144,56 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
               ),
             ),
           ),
+          // Celebration confetti
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConfettiWidget(
+              confettiController: _confettiTop,
+              blastDirectionality: BlastDirectionality.explosive,
+              numberOfParticles: 18,
+              colors: const [Colors.white, Color(0xFF70A1C0), Color(0xFFAADDD3)],
+              maxBlastForce: 8,
+              minBlastForce: 3,
+              emissionFrequency: 0.01,
+              gravity: 0.5,
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: ConfettiWidget(
+              confettiController: _confettiBottom,
+              blastDirectionality: BlastDirectionality.explosive,
+              numberOfParticles: 18,
+              colors: const [Colors.white, Color(0xFF70A1C0), Color(0xFFAADDD3)],
+              maxBlastForce: 8,
+              minBlastForce: 3,
+              emissionFrequency: 0.01,
+              gravity: 0.5,
+            ),
+          ),
+          // Screen flash overlay
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _flashController,
+                builder: (context, child) {
+                  final opacity = (1.0 - _flashController.value).clamp(0.0, 1.0);
+                  return Opacity(
+                    opacity: opacity,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment.center,
+                          radius: 0.6,
+                          colors: [Color(0x66FFFFFF), Colors.transparent],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
           // Foreground content
           SafeArea(
             child: Column(
@@ -154,7 +230,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                     children: [
                       if (_pageIndex < 2)
                         TextButton(
-                          onPressed: _finish,
+                          onPressed: _celebrateAndFinish,
                           child: const Text('Skip'),
                         ),
                       const Spacer(),
@@ -164,7 +240,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                             _controller.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
                           } else {
                             HapticFeedback.mediumImpact();
-                            _finish();
+                            _celebrateAndFinish();
                           }
                         },
                         child: Text(_pageIndex < 2 ? 'Next' : 'Unlock'),
@@ -205,11 +281,7 @@ class _OnboardingPage extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: Color(0xFFF5F3EE),
               shadows: [
-                Shadow(
-                  color: Colors.black.withOpacity(0.25),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
+                Shadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
               ],
             ),
           ),
