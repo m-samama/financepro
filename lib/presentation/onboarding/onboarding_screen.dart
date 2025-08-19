@@ -18,23 +18,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   int _pageIndex = 0;
   // Mechanical dial tweening
   late AnimationController _dialController;
-  Animation<double>? _dialAnimation;
-  double _dialAngle = 0.0; // radians
+  double _dialAngle = 0.0; // current angle (radians)
+  double _startAngle = 0.0; // animation start
+  double _targetAngle = 0.0; // animation end
+  static const _animDuration = Duration(milliseconds: 500);
 
   void _onPageChanged(int index) {
     setState(() => _pageIndex = index);
     HapticFeedback.lightImpact();
     // Tween the dial to the next detent (0°, 120°, 240°)
-    final double target = (index.clamp(0, 2)) * (120.0 * 3.1415926535 / 180.0);
-    _dialAnimation = Tween<double>(begin: _dialAngle, end: target)
-        .animate(CurvedAnimation(parent: _dialController, curve: Curves.easeOutBack));
+    _startAngle = _dialAngle;
+    _targetAngle = (index.clamp(0, 2)) * (120.0 * 3.1415926535 / 180.0);
     _dialController
       ..reset()
-      ..addListener(() {
-        setState(() {
-          _dialAngle = _dialAnimation!.value;
-        });
-      })
       ..forward();
   }
 
@@ -50,10 +46,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   }
 
   @override
+  void initState() {
+    super.initState();
+    _dialController = AnimationController(vsync: this, duration: _animDuration)
+      ..addListener(() {
+        setState(() {
+          // lerp current angle
+          _dialAngle = _startAngle + (_targetAngle - _startAngle) * Curves.easeOutBack.transform(_dialController.value);
+        });
+      });
+  }
+
+  @override
+  void dispose() {
+    _dialController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Ensure controller exists
-    _dialController = _dialController
-        ?? AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     return Scaffold(
       backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
       body: SafeArea(
@@ -181,37 +192,30 @@ class _DotsIndicator extends StatelessWidget {
 }
 
 class _LockDial extends StatelessWidget {
-  final PageController? controller;
-  const _LockDial({this.controller});
+  final double angle;
+  const _LockDial({required this.angle});
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller ?? kAlwaysDismissedAnimation,
-      builder: (context, child) {
-        final double page = (controller?.page ?? 0.0).clamp(0.0, 2.0);
-        final double angle = page * (120.0 * 3.1415926535 / 180.0);
-        return SizedBox(
-          width: 70.w,
-          height: 40.h,
-          child: Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              Positioned(
-                bottom: -24,
-                child: Transform.rotate(
-                  angle: angle,
-                  child: Image.asset(
-                    'assets/images/lock_dial.png',
-                    width: 60.w,
-                    fit: BoxFit.contain,
-                  ),
-                ),
+    return SizedBox(
+      width: 70.w,
+      height: 40.h,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned(
+            bottom: -24,
+            child: Transform.rotate(
+              angle: angle,
+              child: Image.asset(
+                'assets/images/lock_dial.png',
+                width: 60.w,
+                fit: BoxFit.contain,
               ),
-            ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
