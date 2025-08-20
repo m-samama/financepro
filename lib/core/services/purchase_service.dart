@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'dart:convert';
 import 'entitlements_service.dart';
 
 /// Minimal purchase scaffolding for product discovery (no purchase flow yet).
@@ -86,14 +87,34 @@ class PurchaseService {
     try {
       // DEV STUB: call cloud function to grant premium without real validation
       final callable = FirebaseFunctions.instance.httpsCallable('iapVerify');
+      final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+      final receipt = _extractReceiptForBackend(p, platform);
       await callable.call({
-        'receipt': p.verificationData.serverVerificationData,
-        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+        'receipt': receipt,
+        'platform': platform,
         'productId': p.productID,
       });
       EntitlementsService.instance.setDebugPremium(true);
     } catch (_) {}
     InAppPurchase.instance.completePurchase(p);
+  }
+
+  /// Extracts the correct receipt data per platform for backend verification.
+  /// iOS: forward serverVerificationData (base64 app/transaction receipt)
+  /// Android: ensure we send the purchaseToken; parse JSON if needed.
+  String _extractReceiptForBackend(PurchaseDetails p, String platform) {
+    final data = p.verificationData.serverVerificationData;
+    if (platform == 'ios') return data;
+    // Android: serverVerificationData should be the purchaseToken.
+    // Some integrations may return a JSON payload; attempt to parse.
+    try {
+      if (data.trim().startsWith('{')) {
+        final decoded = jsonDecode(data) as Map<String, dynamic>;
+        final token = decoded['purchaseToken'] ?? decoded['token'];
+        if (token is String && token.isNotEmpty) return token;
+      }
+    } catch (_) {}
+    return data;
   }
 
   void dispose() {

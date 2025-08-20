@@ -7,11 +7,11 @@
  * See a full list of supported triggers at https://firebase.google.com/docs/functions
  */
 
+// import {onRequest} from "firebase-functions/https";
 import {setGlobalOptions} from "firebase-functions";
-import {onRequest} from "firebase-functions/https";
 import {onCall} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
-import fetch from "node-fetch";
+// Use global fetch (Node 18+)
 import {GoogleAuth} from "google-auth-library";
 import * as logger from "firebase-functions/logger";
 
@@ -34,13 +34,13 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 
-export const iapVerify = onCall<{receipt: string, platform: "ios" | "android", productId: string}, {success: boolean, message: string}>(async (req) => {
-  const uid = req.auth?.uid;
+export const iapVerify = onCall(async (request) => {
+  const uid = request.auth?.uid;
   if (!uid) {
     return {success: false, message: "unauthenticated"};
   }
 
-  const {receipt, platform, productId} = req.data;
+  const {receipt, platform, productId} = request.data as {receipt: string; platform: "ios" | "android"; productId: string};
   try {
     let verified = false;
     if (platform === "ios") {
@@ -64,7 +64,7 @@ export const iapVerify = onCall<{receipt: string, platform: "ios" | "android", p
     return {success: true, message: "entitlement granted"};
   } catch (e:any) {
     logger.error("iapVerify error", e);
-    return {success: false, message: e?.message ?? "unknown"};
+    return {success: false, message: String(e?.message ?? "unknown")};
   }
 });
 
@@ -80,7 +80,7 @@ async function verifyApple(appStoreReceipt: string): Promise<boolean> {
     "https://sandbox.itunes.apple.com/verifyReceipt",
   ];
   for (const url of endpoints) {
-    const res = await fetch(url, {method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json"}});
+    const res = await fetch(url, {method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json"}} as any);
     if (!res.ok) continue;
     const json = await res.json() as any;
     if (json.status === 0) {
@@ -101,7 +101,7 @@ async function verifyGoogle(purchaseToken: string): Promise<boolean> {
   const packageName = process.env.GOOGLE_PLAY_PACKAGE || "com.financetracker_pro";
   const sku = process.env.GOOGLE_PLAY_SKU || "premium_unlock";
   const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/products/${sku}/tokens/${purchaseToken}`;
-  const res = await fetch(url, {headers: {Authorization: `Bearer ${accessToken.token}`}});
+  const res = await fetch(url, {headers: {Authorization: `Bearer ${accessToken.token}`}} as any);
   if (!res.ok) return false;
   const json = await res.json() as any;
   // Verify purchaseState == 0 (purchased)
