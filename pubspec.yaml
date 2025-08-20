@@ -11,7 +11,7 @@ dependencies:
   shared_preferences: ^2.2.2
   connectivity_plus: ^5.0.2
   dio: ^5.4.0
-  fluttertoast: ^8.2.4
+  # fluttertoast: ^8.2.4  # Removed due to Android build issues
   sizer: ^2.0.15
   fl_chart: ^0.65.0
   google_fonts: ^6.1.0
