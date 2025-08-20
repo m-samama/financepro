@@ -122,11 +122,23 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       color: Colors.orange.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
-                      notFound.isNotEmpty
-                          ? 'Product not found: ${notFound.join(', ')}'
-                          : 'Loading product…',
-                      style: theme.textTheme.bodyMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          notFound.isNotEmpty
+                              ? 'Product not found: ${notFound.join(', ')}'
+                              : 'Loading product…',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        ValueListenableBuilder<String?>(
+                          valueListenable: PurchaseService.instance.infoMessage,
+                          builder: (_, msg, __) => msg == null
+                              ? const SizedBox.shrink()
+                              : Text(msg, style: theme.textTheme.bodySmall?.copyWith(color: Colors.black87)),
+                        ),
+                      ],
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -138,6 +150,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text('Unlock Premium • $price'),
+                ),
+                const SizedBox(height: 6),
+                ValueListenableBuilder<String?>(
+                  valueListenable: PurchaseService.instance.infoMessage,
+                  builder: (_, msg, __) => msg == null
+                      ? const SizedBox.shrink()
+                      : Text(msg, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
                 ),
                 TextButton(
                   onPressed: () => PurchaseService.instance.restorePurchases(),
