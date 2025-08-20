@@ -15,6 +15,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
     super.initState();
     PurchaseService.instance.loadProducts();
     PurchaseService.instance.startListeningPurchases();
+    // Re-query after a short delay in case the store takes time on first launch
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted && PurchaseService.instance.premiumProduct.value == null) {
+        PurchaseService.instance.loadProducts();
+      }
+    });
   }
 
   @override
@@ -99,44 +105,47 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Widget _buildPriceCta(ThemeData theme) {
-    return ValueListenableBuilder(
-      valueListenable: PurchaseService.instance.premiumProduct,
-      builder: (context, product, _) {
-        final pd = product as ProductDetails?;
-        final price = pd?.price ?? '—';
-        final notFound = PurchaseService.instance.notFoundIds.value;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (pd == null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: PurchaseService.instance.notFoundIds,
+      builder: (context, notFound, __) {
+        return ValueListenableBuilder<ProductDetails?>(
+          valueListenable: PurchaseService.instance.premiumProduct,
+          builder: (context, pd, _) {
+            final price = pd?.price ?? '—';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (pd == null)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      notFound.isNotEmpty
+                          ? 'Product not found: ${notFound.join(', ')}'
+                          : 'Loading product…',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: pd == null ? null : () => PurchaseService.instance.buyPremium(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: theme.colorScheme.onPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: Text('Unlock Premium • $price'),
                 ),
-                child: Text(
-                  notFound.isNotEmpty
-                      ? 'Product not found: ${notFound.join(', ')}'
-                      : 'Loading product…',
-                  style: theme.textTheme.bodyMedium,
+                TextButton(
+                  onPressed: () => PurchaseService.instance.restorePurchases(),
+                  child: const Text('Restore Purchases'),
                 ),
-              ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: pd == null ? null : () => PurchaseService.instance.buyPremium(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: Text('Unlock Premium • $price'),
-            ),
-            TextButton(
-              onPressed: () => PurchaseService.instance.restorePurchases(),
-              child: const Text('Restore Purchases'),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );

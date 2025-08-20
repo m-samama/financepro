@@ -29,25 +29,21 @@ class PurchaseService {
     storeAvailable.value = available;
     if (!available) return;
 
-    final response = await InAppPurchase.instance.queryProductDetails({
-      iosPremiumId,
-      androidPremiumId,
-    });
-    notFoundIds.value = response.notFoundIDs.toList(growable: false);
-    if (response.productDetails.isEmpty) {
-      premiumProduct.value = null;
-      return;
-    }
-    // Prefer iOS id if present; else Android
-    ProductDetails? selected;
-    for (final p in response.productDetails) {
-      if (p.id == iosPremiumId) {
-        selected = p;
-        break;
+    final Set<String> ids = {
+      defaultTargetPlatform == TargetPlatform.iOS ? iosPremiumId : androidPremiumId,
+    };
+    try {
+      final response = await InAppPurchase.instance.queryProductDetails(ids);
+      notFoundIds.value = response.notFoundIDs.toList(growable: false);
+      if (response.productDetails.isEmpty) {
+        premiumProduct.value = null;
+        return;
       }
+      premiumProduct.value = response.productDetails.first;
+    } catch (_) {
+      // Keep UI in a recoverable state
+      premiumProduct.value = null;
     }
-    selected ??= response.productDetails.first;
-    premiumProduct.value = selected;
   }
 
   void startListeningPurchases() {
@@ -69,7 +65,7 @@ class PurchaseService {
           // no-op for other statuses
         }
       }
-    });
+    }, onDone: () {}, onError: (_) {});
   }
 
   Future<void> buyPremium() async {
