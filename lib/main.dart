@@ -10,6 +10,7 @@ import 'widgets/custom_error_widget.dart';
 import 'firebase_options.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'routes/app_routes.dart';
+import 'core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -148,6 +149,7 @@ class _MyAppState extends State<MyApp> {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: _themeService.themeMode,
+            navigatorKey: AppNavigator.key,
             // 🚨 CRITICAL: NEVER REMOVE OR MODIFY
             builder: (context, child) {
               return MediaQuery(

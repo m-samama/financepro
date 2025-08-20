@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'entitlements_service.dart';
+import '../navigation.dart';
 
 /// Minimal purchase scaffolding for product discovery (no purchase flow yet).
 class PurchaseService {
@@ -62,6 +64,26 @@ class PurchaseService {
             infoMessage.value = p.status == PurchaseStatus.purchased
                 ? 'Purchase successful. Premium unlocked.'
                 : 'Restore completed. Premium active.';
+            // Global top banner via ScaffoldMessenger on root navigator
+            final ctx = AppNavigator.key.currentContext;
+            if (ctx != null) {
+              ScaffoldMessenger.of(ctx).clearSnackBars();
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  margin: const EdgeInsets.only(top: 16, left: 12, right: 12),
+                  elevation: 2,
+                  dismissDirection: DismissDirection.up,
+                  duration: const Duration(seconds: 2),
+                  backgroundColor: Colors.green,
+                  content: Text(
+                    p.status == PurchaseStatus.purchased
+                        ? 'Premium unlocked'
+                        : 'Restore completed',
+                  ),
+                ),
+              );
+            }
             break;
           case PurchaseStatus.error:
             InAppPurchase.instance.completePurchase(p);

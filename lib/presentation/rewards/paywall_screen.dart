@@ -130,6 +130,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           valueListenable: PurchaseService.instance.premiumProduct,
           builder: (context, pd, _) {
             final price = pd?.price ?? '—';
+            final isPremium = EntitlementsService.instance.isPremium.value;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -161,13 +162,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   ),
                 const SizedBox(height: 12),
                 ElevatedButton(
-                  onPressed: pd == null ? null : () => PurchaseService.instance.buyPremium(),
+                  onPressed: (pd == null || isPremium)
+                      ? null
+                      : () => PurchaseService.instance.buyPremium(),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
+                    backgroundColor: isPremium ? Colors.grey : theme.colorScheme.primary,
                     foregroundColor: theme.colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: Text('Unlock Premium • $price'),
+                  child: Text(isPremium ? 'Premium Active' : 'Unlock Premium • $price'),
                 ),
                 const SizedBox(height: 6),
                 ValueListenableBuilder<String?>(
