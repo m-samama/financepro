@@ -12,3 +12,4 @@ export 'services/password_functions.dart';
 export 'services/entitlements_service.dart';
 export 'services/purchase_service.dart';
 export 'navigation.dart';
+export '../widgets/top_banner.dart';

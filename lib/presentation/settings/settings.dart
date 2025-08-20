@@ -3401,6 +3401,9 @@ class _SettingsState extends State<Settings> {
       Navigator.pop(context); // Close loading dialog
 
       if (success) {
+        try {
+          await EntitlementsService.instance.resetOnLogout();
+        } catch (_) {}
         // Clear saved email to reset login form
         await _clearLastEmail();
         // Clear any locally cached accounts so they don't leak across users

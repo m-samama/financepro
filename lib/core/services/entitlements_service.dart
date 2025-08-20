@@ -82,6 +82,17 @@ class EntitlementsService {
   void dispose() {
     _userDocSubscription?.cancel();
   }
+
+  /// Hard reset used on logout to ensure all premium UI is gated again.
+  Future<void> resetOnLogout() async {
+    _debugOverride = false;
+    _userDocSubscription?.cancel();
+    isPremium.value = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefsKeyPremium, false);
+    } catch (_) {}
+  }
 }
 
 
