@@ -10,11 +10,23 @@ class PaywallScreen extends StatefulWidget {
 }
 
 class _PaywallScreenState extends State<PaywallScreen> {
+  void _entitlementListener() {
+    if (!mounted) return;
+    if (EntitlementsService.instance.isPremium.value) {
+      // Replace paywall with Rewards so user lands there after purchase/restore
+      Navigator.pushReplacementNamed(context, AppRoutes.rewards);
+      // Optional lightweight confirmation
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: const Text('Premium active. Welcome!'), backgroundColor: AppTheme.getSuccessColor()),
+      );
+    }
+  }
   @override
   void initState() {
     super.initState();
     PurchaseService.instance.loadProducts();
     PurchaseService.instance.startListeningPurchases();
+    EntitlementsService.instance.isPremium.addListener(_entitlementListener);
     // Re-query after a short delay in case the store takes time on first launch
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted && PurchaseService.instance.premiumProduct.value == null) {
@@ -52,6 +64,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
         },
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    EntitlementsService.instance.isPremium.removeListener(_entitlementListener);
+    super.dispose();
   }
 
   Widget _buildBenefits(ThemeData theme) {
