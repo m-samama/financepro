@@ -21,8 +21,10 @@ class PasswordFunctions {
 
   // Email validation helper method
   static bool isValidEmail(String email) {
-    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-    return emailRegex.hasMatch(email.trim());
+    // Temporarily disabled for sandbox testing
+    // final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+    // return emailRegex.hasMatch(email.trim());
+    return true; // Allow any email format for testing
   }
 
   // Get password requirements text
@@ -50,15 +52,16 @@ class PasswordFunctions {
 
   // Validate email and return error message if invalid
   static String? validateEmail(String email) {
+    // Temporarily disabled for sandbox testing
     if (email.isEmpty) {
       return 'Please enter your email';
     }
     
-    if (!isValidEmail(email)) {
-      return getEmailRequirementsText();
-    }
+    // if (!isValidEmail(email)) {
+    //   return getEmailRequirementsText();
+    // }
     
-    return null; // No error
+    return null; // No error - allow any email format for testing
   }
 
   // Validate password confirmation

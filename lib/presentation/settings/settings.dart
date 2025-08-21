@@ -2373,14 +2373,15 @@ class _SettingsState extends State<Settings> {
                 return;
               }
               
-                  final emailError = PasswordFunctions.validateEmail(emailController.text);
-                  if (emailError != null) {
-                    _showTopError(emailError);
-                    PasswordFunctions.flashErrorFlag(
-                      setFlag: (v) => setDialogState(() { hasEmailError = v; }),
-                );
-                return;
-              }
+                  // Email validation temporarily disabled for sandbox testing
+                  // final emailError = PasswordFunctions.validateEmail(emailController.text);
+                  // if (emailError != null) {
+                  //   _showTopError(emailError);
+                  //   PasswordFunctions.flashErrorFlag(
+                  //     setFlag: (v) => setDialogState(() { hasEmailError = v; }),
+                  // );
+                  // return;
+                  // }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {
@@ -2419,14 +2420,15 @@ class _SettingsState extends State<Settings> {
                   );
                 } else {
                   // Sign In validation
-                  final emailError = PasswordFunctions.validateEmail(emailController.text);
-                  if (emailError != null) {
-                    _showTopError(emailError);
-                    PasswordFunctions.flashErrorFlag(
-                      setFlag: (v) => setDialogState(() { hasEmailError = v; }),
-                    );
-                    return;
-                  }
+                  // Email validation temporarily disabled for sandbox testing
+                  // final emailError = PasswordFunctions.validateEmail(emailController.text);
+                  // if (emailError != null) {
+                  //   _showTopError(emailError);
+                  //   PasswordFunctions.flashErrorFlag(
+                  //     setFlag: (v) => setDialogState(() { hasEmailError = v; }),
+                  //   );
+                  //   return;
+                  // }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {
@@ -2732,9 +2734,10 @@ class _SettingsState extends State<Settings> {
     
     if (emailToFill != null) {
       emailController.text = emailToFill;
-      // Trigger email validation for pre-filled email
-      final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
-      isEmailValid = emailRegex.hasMatch(emailToFill);
+      // Trigger email validation for pre-filled email - temporarily disabled for sandbox testing
+      // final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+      // isEmailValid = emailRegex.hasMatch(emailToFill);
+      isEmailValid = true; // Allow any email format for testing
     }
 
     showDialog(
@@ -2812,15 +2815,18 @@ class _SettingsState extends State<Settings> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      errorText: emailController.text.isNotEmpty && !isEmailValid
-                          ? 'Please enter a valid email address'
-                          : null,
+                      errorText: null, // Email validation temporarily disabled for sandbox testing
+                      // errorText: emailController.text.isNotEmpty && !isEmailValid
+                      //     ? 'Please enter a valid email address'
+                      //     : null,
                     ),
                     keyboardType: TextInputType.emailAddress,
                     onChanged: (value) {
-                      final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+                      // Email validation temporarily disabled for sandbox testing
+                      // final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
                       setDialogState(() {
-                        isEmailValid = emailRegex.hasMatch(value.trim());
+                        // isEmailValid = emailRegex.hasMatch(value.trim());
+                        isEmailValid = true; // Allow any email format for testing
                       });
                     },
                   ),
@@ -2856,11 +2862,11 @@ class _SettingsState extends State<Settings> {
               child: Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: emailController.text.isNotEmpty && isEmailValid
+              onPressed: emailController.text.isNotEmpty
                   ? () {
                       _resetPassword(emailController.text.trim());
                     }
-                  : null,
+                  : null, // Email validation temporarily disabled for sandbox testing
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.lightTheme.colorScheme.primary,
                 foregroundColor: Colors.white,
