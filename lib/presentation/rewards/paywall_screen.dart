@@ -13,12 +13,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _entitlementListener() {
     if (!mounted) return;
     if (EntitlementsService.instance.isPremium.value) {
+      print('🎉 Premium unlocked in paywall screen!');
+      
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('🎉 Premium unlocked! Welcome to ProsperPro Premium!'),
+          backgroundColor: AppTheme.getSuccessColor(),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      
       // Replace paywall with Rewards so user lands there after purchase/restore
       Navigator.pushReplacementNamed(context, AppRoutes.rewards);
-      // Optional lightweight confirmation
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('Premium active. Welcome!'), backgroundColor: AppTheme.getSuccessColor()),
-      );
     }
   }
   @override

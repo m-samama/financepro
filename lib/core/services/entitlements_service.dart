@@ -76,28 +76,92 @@ class EntitlementsService {
   }
 
   Future<void> _setPremium(bool value) async {
+    print('🔧 _setPremium called with value: $value');
+    print('🔧 Current debug override: $_debugOverride');
+    print('🔧 Current isPremium value: ${isPremium.value}');
+    
     if (_debugOverride) {
+      print('🔧 Debug override is active, ignoring server value');
       return;
     }
-    if (isPremium.value == value) return;
+    if (isPremium.value == value) {
+      print('🔧 Premium value unchanged, no update needed');
+      return;
+    }
+    
+    print('🔧 Updating premium status from ${isPremium.value} to $value');
     isPremium.value = value;
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefsKeyPremium, value);
-    } catch (_) {}
+      print('🔧 Premium status cached: $value');
+    } catch (e) {
+      print('❌ Error caching premium status: $e');
+    }
   }
 
   /// Dev-only: override premium locally without server writes.
-  void setDebugPremium(bool enabled) {
-    _debugOverride = enabled;
-    isPremium.value = enabled;
-  }
+  /// TEMPORARILY DISABLED to test real purchase flow
+  // void setDebugPremium(bool enabled) {
+  //   _debugOverride = enabled;
+  //   isPremium.value = enabled;
+  // }
 
   /// Clear local override (resume server-driven state).
+  /// Note: Debug override is currently disabled
   Future<void> clearDebugOverride() async {
+    print('🔧 clearDebugOverride called (debug override is disabled)');
     _debugOverride = false;
     // Re-emit cached/server value by reattaching listener
     _attachUserListener(FirebaseAuth.instance.currentUser?.uid);
+  }
+
+  /// Force refresh entitlements from Firestore
+  Future<void> refreshEntitlements() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      print('🔧 No user signed in, cannot refresh entitlements');
+      return;
+    }
+    
+    print('🔧 Forcing entitlements refresh for user: ${currentUser.uid}');
+    
+    try {
+      // Fetch the latest user document
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get();
+      
+      if (doc.exists) {
+        final data = doc.data() ?? {};
+        final entitlements = (data['entitlements'] as Map<String, dynamic>?) ?? {};
+        final premiumFromEntitlements = (entitlements['premium'] as bool?) ?? false;
+        final accountStatus = (data['accountStatus'] as String?) ?? '';
+        final premiumFromStatus = accountStatus == 'Premium Member';
+        
+        final premium = premiumFromEntitlements || premiumFromStatus;
+        
+        print('🔧 Refresh result: entitlements.premium=$premiumFromEntitlements, accountStatus="$accountStatus" -> isPremium=$premium');
+        
+        // Update the premium status
+        await _setPremium(premium);
+        
+        // Also update the cache
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool(_prefsKeyPremium, premium);
+        } catch (e) {
+          print('❌ Error updating premium cache: $e');
+        }
+      } else {
+        print('🔧 User document not found during refresh');
+        await _setPremium(false);
+      }
+    } catch (e) {
+      print('❌ Error refreshing entitlements: $e');
+    }
   }
 
   void dispose() {

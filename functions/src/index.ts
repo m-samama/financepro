@@ -95,6 +95,19 @@ export const iapVerify = onCall(async (request) => {
       premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
     }, {merge: true});
     logger.info("Updated Firestore with premium entitlement and account status", {uid, ownershipKey});
+    
+    // Log the complete user document for debugging
+    const updatedDoc = await admin.firestore().collection("users").doc(uid).get();
+    if (updatedDoc.exists) {
+      const userData = updatedDoc.data();
+      logger.info("User document after premium update", {
+        uid,
+        entitlements: userData?.entitlements,
+        accountStatus: userData?.accountStatus,
+        premiumGrantedAt: userData?.premiumGrantedAt
+      });
+    }
+    
     return {success: true, message: "entitlement granted"};
   } catch (e:any) {
     logger.error("iapVerify error", e);

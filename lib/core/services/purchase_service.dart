@@ -28,6 +28,14 @@ class PurchaseService {
   bool _isRestoring = false;
   // Track whether we're waiting for the App Store sheet to appear
   bool _awaitingAppStoreSheet = false;
+  // Track when a purchase was initiated so we can classify unexpected "restored" events
+  DateTime? _lastPurchaseInitiatedAt;
+
+  bool _recentPurchaseInitiated() {
+    if (_lastPurchaseInitiatedAt == null) return false;
+    final diff = DateTime.now().difference(_lastPurchaseInitiatedAt!);
+    return diff.inMinutes < 5; // treat events within 5 minutes as part of the current flow
+  }
 
   Future<void> loadProducts() async {
     premiumProduct.value = null;
@@ -69,7 +77,16 @@ class PurchaseService {
       for (final p in purchases) {
         print('📦 Processing purchase: ${p.productID}, status: ${p.status}, transactionDate: ${p.transactionDate}');
         
-        switch (p.status) {
+        // If we recently initiated a buy and receive a restored event, treat it as a purchased flow
+        final bool restoredButLikelyNewPurchase =
+            !_isRestoring && _recentPurchaseInitiated() && p.status == PurchaseStatus.restored;
+        if (restoredButLikelyNewPurchase) {
+          print('🧭 Reclassifying restored -> purchased due to recent buy flow');
+        }
+        
+        final effectiveStatus = restoredButLikelyNewPurchase ? PurchaseStatus.purchased : p.status;
+        
+        switch (effectiveStatus) {
           case PurchaseStatus.pending:
             print('⏳ Purchase pending: ${p.productID}');
             _awaitingAppStoreSheet = false; // sheet appeared and a transaction is pending now
@@ -133,6 +150,7 @@ class PurchaseService {
     
     // Explicitly set this as NOT a restore operation
     _isRestoring = false; 
+    _lastPurchaseInitiatedAt = DateTime.now();
     infoMessage.value = 'Starting purchase...';
     
     try {
@@ -203,8 +221,10 @@ class PurchaseService {
     print('🔍 Purchase details: ${p.productID}, status: ${p.status}');
     
     // Determine if this is actually a restore or new purchase
-    final bool isActualRestore = p.status == PurchaseStatus.restored || _isRestoring;
-    print('🔍 Purchase classification - Status: ${p.status}, _isRestoring: $_isRestoring, Treating as restore: $isActualRestore');
+    final bool isRestoredStatus = p.status == PurchaseStatus.restored;
+    final bool restoredButLikelyNewPurchase = !_isRestoring && _recentPurchaseInitiated() && isRestoredStatus;
+    final bool isActualRestore = (isRestoredStatus && !restoredButLikelyNewPurchase) || _isRestoring;
+    print('🔍 Purchase classification - Status: ${p.status}, _isRestoring: $_isRestoring, recentPurchaseInitiated: ${_recentPurchaseInitiated()}, Reclassified restore: $restoredButLikelyNewPurchase, Treating as restore: $isActualRestore');
 
     try {
       // Call cloud function to verify the purchase
@@ -232,14 +252,23 @@ class PurchaseService {
         
         print('✅ Debug override cleared, waiting for Firestore update...');
         
+        // Force a refresh of the entitlements to ensure UI updates immediately
+        await EntitlementsService.instance.refreshEntitlements();
+        
         if (_isRestoring) {
           infoMessage.value = 'Restore completed. Premium active.';
           TopBanner.showSuccess('Restore completed');
         } else {
           infoMessage.value = 'Purchase successful. Premium unlocked.';
           TopBanner.showSuccess('Premium unlocked');
+          
+          // Show a more prominent success message
+          TopBanner.showSuccess('🎉 Welcome to Premium! Your features are now unlocked.');
         }
         _isRestoring = false;
+        
+        // Log the current premium status for debugging
+        print('🔍 Current premium status after purchase: ${EntitlementsService.instance.isPremium.value}');
       } else {
         // Map server messages to user-friendly text
         switch (message) {

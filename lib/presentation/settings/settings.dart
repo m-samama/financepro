@@ -225,24 +225,40 @@ class _SettingsState extends State<Settings> {
           isDisabled: _isUserLoggedIn,
         ),
         if (_isUserLoggedIn)
+        ValueListenableBuilder<bool>(
+          valueListenable: EntitlementsService.instance.isPremium,
+          builder: (context, isPremium, _) {
+            return SettingsItemWidget(
+              icon: isPremium ? 'star' : 'star_outline',
+              title: 'Premium Status',
+              subtitle: isPremium ? 'Premium Member - All features unlocked' : 'Standard Member - Upgrade to unlock premium features',
+              onTap: isPremium ? null : () => Navigator.pushNamed(context, AppRoutes.paywall),
+              trailing: isPremium 
+                ? Icon(Icons.check_circle, color: AppTheme.getSuccessColor(), size: 20)
+                : Icon(Icons.lock, color: Colors.orange, size: 20),
+            );
+          },
+        ),
+        if (_isUserLoggedIn)
         SettingsItemWidget(
           icon: 'logout',
           title: 'Log Out',
           subtitle: 'Sign out of your account',
           onTap: () => _showLogoutDialog(),
         ),
-        if (!bool.fromEnvironment('dart.vm.product'))
-        SettingsItemWidget(
-          icon: 'star',
-          title: 'Dev: Toggle Premium',
-          subtitle: EntitlementsService.instance.isPremium.value ? 'Premium ON' : 'Premium OFF',
-          onTap: () {
-            final current = EntitlementsService.instance.isPremium.value;
-            EntitlementsService.instance.setDebugPremium(!current);
-            _showTopSuccess(!current ? 'Premium enabled (debug)' : 'Premium disabled (debug)');
-            setState(() {});
-          },
-        ),
+        // Dev toggle premium temporarily disabled to test real purchase flow
+        // if (!bool.fromEnvironment('dart.vm.product'))
+        // SettingsItemWidget(
+        //   icon: 'star',
+        //   title: 'Dev: Toggle Premium',
+        //   subtitle: EntitlementsService.instance.isPremium.value ? 'Premium ON' : 'Premium OFF',
+        //   onTap: () {
+        //     final current = EntitlementsService.instance.isPremium.value;
+        //     EntitlementsService.instance.setDebugPremium(!current);
+        //     _showTopSuccess(!current ? 'Premium enabled (debug)' : 'Premium disabled (debug)');
+        //     setState(() {});
+        //   },
+        // ),
         if (!bool.fromEnvironment('dart.vm.product'))
         SettingsItemWidget(
           icon: 'bug_report',
