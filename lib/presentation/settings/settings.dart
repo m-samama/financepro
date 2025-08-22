@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_export.dart';
+import '../common/premium_upgrade_dialog.dart';
 import './widgets/settings_item_widget.dart';
 import './widgets/settings_section_widget.dart';
 import './widgets/user_profile_widget.dart';
@@ -232,7 +233,10 @@ class _SettingsState extends State<Settings> {
               icon: isPremium ? 'star' : 'star_outline',
               title: 'Premium Status',
               subtitle: isPremium ? 'Premium Member - All features unlocked' : 'Standard Member - Upgrade to unlock premium features',
-              onTap: isPremium ? null : () => Navigator.pushNamed(context, AppRoutes.paywall),
+              onTap: isPremium ? null : () async {
+                // Show pre-paywall modal
+                await showPremiumUpgradeDialog(context);
+              },
               trailing: isPremium 
                 ? Icon(Icons.check_circle, color: AppTheme.getSuccessColor(), size: 20)
                 : Icon(Icons.lock, color: Colors.orange, size: 20),
