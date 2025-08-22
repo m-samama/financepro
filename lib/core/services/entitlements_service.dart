@@ -18,20 +18,28 @@ class EntitlementsService {
   bool _debugOverride = false;
 
   Future<void> initialize() async {
+    print('🔧 EntitlementsService.initialize() called');
+    
     // Load cached value first for fast UI gating
     try {
       final prefs = await SharedPreferences.getInstance();
       final cached = prefs.getBool(_prefsKeyPremium) ?? false;
       isPremium.value = cached;
-    } catch (_) {}
+      print('🔧 Loaded cached premium status: $cached');
+    } catch (e) {
+      print('❌ Error loading cached premium status: $e');
+    }
 
     // Listen to auth changes and wire Firestore subscription
     FirebaseAuth.instance.authStateChanges().listen((user) {
+      print('🔧 Auth state changed: ${user?.uid ?? 'null'}');
       _attachUserListener(user?.uid);
     });
 
     // Attach immediately for current user
-    _attachUserListener(FirebaseAuth.instance.currentUser?.uid);
+    final currentUser = FirebaseAuth.instance.currentUser;
+    print('🔧 Current user: ${currentUser?.uid ?? 'null'}');
+    _attachUserListener(currentUser?.uid);
   }
 
   void _attachUserListener(String? uid) {
@@ -46,10 +54,23 @@ class EntitlementsService {
         .snapshots()
         .listen((doc) {
       final data = doc.data() ?? {};
+      
+      // Check both the new entitlements structure and the legacy accountStatus
       final entitlements = (data['entitlements'] as Map<String, dynamic>?) ?? {};
-      final premium = (entitlements['premium'] as bool?) ?? false;
+      final premiumFromEntitlements = (entitlements['premium'] as bool?) ?? false;
+      
+      // Also check accountStatus for "Premium Member"
+      final accountStatus = (data['accountStatus'] as String?) ?? '';
+      final premiumFromStatus = accountStatus == 'Premium Member';
+      
+      // User is premium if either condition is true
+      final premium = premiumFromEntitlements || premiumFromStatus;
+      
+      print('🔍 Premium status check: entitlements.premium=$premiumFromEntitlements, accountStatus="$accountStatus" -> isPremium=$premium');
+      
       _setPremium(premium);
-    }, onError: (_) {
+    }, onError: (error) {
+      print('❌ Error in entitlements listener: $error');
       // Keep last known value on errors
     });
   }
@@ -92,6 +113,52 @@ class EntitlementsService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefsKeyPremium, false);
     } catch (_) {}
+  }
+
+  /// Debug method to check current premium status
+  void debugPremiumStatus() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    print('🔍 === PREMIUM STATUS DEBUG ===');
+    print('🔍 Current user: ${currentUser?.uid ?? 'null'}');
+    print('🔍 Debug override: $_debugOverride');
+    print('🔍 Current isPremium value: ${isPremium.value}');
+    print('🔍 Cached premium: ${_getCachedPremium()}');
+    
+    if (currentUser != null) {
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get()
+          .then((doc) {
+        if (doc.exists) {
+          final data = doc.data() ?? {};
+          final entitlements = (data['entitlements'] as Map<String, dynamic>?) ?? {};
+          final premiumFromEntitlements = (entitlements['premium'] as bool?) ?? false;
+          final accountStatus = (data['accountStatus'] as String?) ?? '';
+          
+          print('🔍 Firestore data:');
+          print('🔍 - entitlements.premium: $premiumFromEntitlements');
+          print('🔍 - accountStatus: "$accountStatus"');
+          print('🔍 - Should be premium: ${premiumFromEntitlements || accountStatus == 'Premium Member'}');
+        } else {
+          print('🔍 User document does not exist');
+        }
+      }).catchError((error) {
+        print('❌ Error fetching user document: $error');
+      });
+    }
+    print('🔍 === END PREMIUM STATUS DEBUG ===');
+  }
+
+  /// Get cached premium status
+  bool _getCachedPremium() {
+    try {
+      // This is a synchronous way to get the cached value
+      // Note: This won't work in practice, but it's useful for debugging
+      return false; // Placeholder
+    } catch (_) {
+      return false;
+    }
   }
 }
 

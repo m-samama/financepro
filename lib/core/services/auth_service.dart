@@ -324,15 +324,14 @@ class AuthService {
   // Enhanced reset password with detailed error information
   static Future<Map<String, dynamic>> resetPassword(String email) async {
     try {
-      // Email validation - temporarily disabled for sandbox testing
-      // if (!_isValidEmail(email)) {
-      //   return {
-      //     'success': false,
-      //     'error': 'Invalid email format',
-      //     'errorCode': 'INVALID_EMAIL',
-      //     'message': 'Please enter a valid email address'
-      //   };
-      // }
+      if (!_isValidEmail(email)) {
+        return {
+          'success': false,
+          'error': 'Invalid email format',
+          'errorCode': 'INVALID_EMAIL',
+          'message': 'Please enter a valid email address'
+        };
+      }
 
       try {
         await fb_auth.FirebaseAuth.instance.sendPasswordResetEmail(email: email);
@@ -363,10 +362,8 @@ class AuthService {
 
   // Email validation helper
   static bool _isValidEmail(String email) {
-    // Temporarily disabled for sandbox testing
-    // final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
-    // return emailRegex.hasMatch(email.trim());
-    return true; // Allow any email format for testing
+    final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+    return emailRegex.hasMatch(email.trim());
   }
 
   // Firebase Auth error handler

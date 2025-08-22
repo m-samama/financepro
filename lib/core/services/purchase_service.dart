@@ -225,8 +225,13 @@ class PurchaseService {
       final message = (data['message'] ?? '').toString();
 
       if (success) {
+        print('✅ Purchase verification successful, clearing debug override and updating entitlements');
+        
         // Ensure any local override is cleared; rely on Firestore entitlement flip
         await EntitlementsService.instance.clearDebugOverride();
+        
+        print('✅ Debug override cleared, waiting for Firestore update...');
+        
         if (_isRestoring) {
           infoMessage.value = 'Restore completed. Premium active.';
           TopBanner.showSuccess('Restore completed');
