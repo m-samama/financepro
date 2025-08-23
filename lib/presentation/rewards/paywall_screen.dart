@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/app_export.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:sizer/sizer.dart';
 
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({super.key});
@@ -36,7 +37,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     EntitlementsService.instance.isPremium.addListener(_entitlementListener);
     // Re-query after a short delay in case the store takes time on first launch
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted && PurchaseService.instance.premiumProduct.value == null) {
+      if (mounted && (PurchaseService.instance.premiumProductLifetime.value == null || PurchaseService.instance.premiumProductMonthly.value == null)) {
         PurchaseService.instance.loadProducts();
       }
     });
@@ -130,69 +131,150 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Widget _buildPriceCta(ThemeData theme) {
-    return ValueListenableBuilder<List<String>>(
-      valueListenable: PurchaseService.instance.notFoundIds,
-      builder: (context, notFound, __) {
-        return ValueListenableBuilder<ProductDetails?>(
-          valueListenable: PurchaseService.instance.premiumProduct,
-          builder: (context, pd, _) {
-            final price = pd?.price ?? '—';
-            final isPremium = EntitlementsService.instance.isPremium.value;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (pd == null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+    return ValueListenableBuilder<ProductDetails?>(
+      valueListenable: PurchaseService.instance.premiumProductLifetime,
+      builder: (context, pd, _) {
+        final isPremium = EntitlementsService.instance.isPremium.value;
+        final price = pd?.price ?? '...';
+        
+        return Column(
+          children: [
+            // Lifetime Option
+            Container(
+              padding: EdgeInsets.all(4.w),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                  width: 2,
+                ),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.star, color: Colors.amber, size: 24),
+                      SizedBox(width: 2.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Lifetime Premium',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'One-time payment, forever access',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 2.h),
+                  ElevatedButton(
+                    onPressed: (pd == null || isPremium)
+                        ? null
+                        : () => PurchaseService.instance.buyPremiumProduct(pd!),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isPremium ? Colors.grey : Colors.amber,
+                      foregroundColor: isPremium ? Colors.white70 : Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 32),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          notFound.isNotEmpty
-                              ? 'Product not found: ${notFound.join(', ')}'
-                              : 'Loading product…',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        ValueListenableBuilder<String?>(
-                          valueListenable: PurchaseService.instance.infoMessage,
-                          builder: (_, msg, __) => msg == null
-                              ? const SizedBox.shrink()
-                              : Text(msg, style: theme.textTheme.bodySmall?.copyWith(color: Colors.black87)),
-                        ),
-                      ],
+                    child: Text(isPremium ? 'Premium Active' : 'Unlock Lifetime • $price'),
+                  ),
+                ],
+              ),
+            ),
+            
+            SizedBox(height: 3.h),
+            
+            // Monthly Option
+            ValueListenableBuilder<ProductDetails?>(
+              valueListenable: PurchaseService.instance.premiumProductMonthly,
+              builder: (context, monthlyPd, _) {
+                final monthlyPrice = monthlyPd?.price ?? '...';
+                
+                return Container(
+                  padding: EdgeInsets.all(4.w),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: theme.colorScheme.secondary.withValues(alpha: 0.2),
+                      width: 1,
                     ),
                   ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: (pd == null || isPremium)
-                      ? null
-                      : () => PurchaseService.instance.buyPremium(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isPremium ? Colors.grey : theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.repeat, color: theme.colorScheme.secondary, size: 24),
+                          SizedBox(width: 2.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Monthly Premium',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  'Flexible monthly billing',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 2.h),
+                      ElevatedButton(
+                        onPressed: (monthlyPd == null || isPremium)
+                            ? null
+                            : () => PurchaseService.instance.buyPremiumProduct(monthlyPd!),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isPremium ? Colors.grey : theme.colorScheme.secondary,
+                          foregroundColor: isPremium ? Colors.white70 : Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 32),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Text(isPremium ? 'Premium Active' : 'Start Monthly • $monthlyPrice/month'),
+                      ),
+                    ],
                   ),
-                  child: Text(isPremium ? 'Premium Active' : 'Unlock Premium • $price'),
-                ),
-                const SizedBox(height: 6),
-                ValueListenableBuilder<String?>(
-                  valueListenable: PurchaseService.instance.infoMessage,
-                  builder: (_, msg, __) => msg == null
-                      ? const SizedBox.shrink()
-                      : Text(msg, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-                ),
-                TextButton(
-                  onPressed: () => PurchaseService.instance.restorePurchases(),
-                  child: const Text('Restore Purchases'),
-                ),
-              ],
-            );
-          },
+                );
+              },
+            ),
+            
+            SizedBox(height: 2.h),
+            
+            // Info message
+            ValueListenableBuilder<String?>(
+              valueListenable: PurchaseService.instance.infoMessage,
+              builder: (_, msg, __) => msg == null
+                  ? const SizedBox.shrink()
+                  : Text(msg, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+            ),
+            
+            SizedBox(height: 1.h),
+            
+            TextButton(
+              onPressed: () => PurchaseService.instance.restorePurchases(),
+              child: const Text('Restore Purchases'),
+            ),
+          ],
         );
       },
     );

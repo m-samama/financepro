@@ -43,20 +43,28 @@ export const iapVerify = onCall(async (request) => {
   const {receipt, platform, productId, isRestore} = request.data as {receipt: string; platform: "ios" | "android"; productId: string; isRestore?: boolean};
   logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length});
   
+  // Determine if this is a subscription or lifetime product
+  const isSubscription = productId === 'com.prosperpro.premium_monthly' || productId === 'premium_monthly';
+  logger.info("Product type", {productId, isSubscription});
+  
   try {
     let ownershipKey = "";
     if (platform === "ios") {
       logger.info("Starting Apple verification", {productId, receiptLength: receipt?.length});
-      const apple = await verifyApple(receipt, productId);
+      const apple = await verifyApple(receipt, productId, isSubscription);
       logger.info("Apple verification result", {verified: apple.verified, originalTransactionId: apple.originalTransactionId});
       if (!apple.verified) return {success: false, message: "verification failed"};
-      ownershipKey = `apple_${apple.originalTransactionId ?? "unknown"}`;
+      ownershipKey = isSubscription 
+        ? `apple_sub_${apple.originalTransactionId ?? "unknown"}`
+        : `apple_${apple.originalTransactionId ?? "unknown"}`;
     } else {
       logger.info("Starting Google verification", {productId});
-      const google = await verifyGoogle(receipt, productId);
+      const google = await verifyGoogle(receipt, productId, isSubscription);
       logger.info("Google verification result", {verified: google.verified, purchaseToken: google.purchaseToken});
       if (!google.verified) return {success: false, message: "verification failed"};
-      ownershipKey = `google_${google.purchaseToken ?? receipt}`;
+      ownershipKey = isSubscription 
+        ? `google_sub_${google.purchaseToken ?? receipt}`
+        : `google_${google.purchaseToken ?? receipt}`;
     }
 
     // Enforce ownership: a purchase (ownershipKey) can only belong to one Firebase UID
@@ -81,20 +89,47 @@ export const iapVerify = onCall(async (request) => {
       logger.info("Bound ownership to user", {ownershipKey, uid});
     }
 
-    await admin.firestore().collection("users").doc(uid).set({
-      entitlements: {
-        premium: true,
-        premiumMeta: {
-          productId,
-          platform,
-          verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
-          ownershipKey
+    // Update Firestore based on product type
+    if (isSubscription) {
+      // For subscriptions, set subscription data with expiry
+      const expiresAt = new Date();
+      expiresAt.setMonth(expiresAt.getMonth() + 1); // Add 1 month
+      
+      await admin.firestore().collection("users").doc(uid).set({
+        entitlements: {
+          subscription: {
+            active: true,
+            plan: 'monthly',
+            platform,
+            productId,
+            ownershipKey,
+            verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
+            autoRenewing: true,
+          },
+          premiumUntil: admin.firestore.Timestamp.fromDate(expiresAt),
         },
-      },
-      accountStatus: 'Premium Member',
-      premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, {merge: true});
-    logger.info("Updated Firestore with premium entitlement and account status", {uid, ownershipKey});
+        accountStatus: 'Premium Member',
+        premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
+      }, {merge: true});
+      logger.info("Updated Firestore with monthly subscription", {uid, ownershipKey, expiresAt});
+    } else {
+      // For lifetime products, set permanent premium
+      await admin.firestore().collection("users").doc(uid).set({
+        entitlements: {
+          premium: true,
+          premiumMeta: {
+            productId,
+            platform,
+            verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            ownershipKey
+          },
+        },
+        accountStatus: 'Premium Member',
+        premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
+      }, {merge: true});
+      logger.info("Updated Firestore with lifetime premium", {uid, ownershipKey});
+    }
     
     // Log the complete user document for debugging
     const updatedDoc = await admin.firestore().collection("users").doc(uid).get();
@@ -116,7 +151,7 @@ export const iapVerify = onCall(async (request) => {
 });
 
 // Apple verification (App Store): expects app to pass appStoreReceipt string.
-async function verifyApple(appStoreReceipt: string, productId: string): Promise<{verified: boolean; originalTransactionId?: string}> {
+async function verifyApple(appStoreReceipt: string, productId: string, isSubscription: boolean): Promise<{verified: boolean; originalTransactionId?: string}> {
   // Clean the receipt data - remove any whitespace and ensure it's valid base64
   const cleanReceipt = appStoreReceipt.trim().replace(/\s/g, '');
   logger.info("Processing receipt", {
@@ -209,7 +244,7 @@ async function verifyApple(appStoreReceipt: string, productId: string): Promise<
       const receiptData = json.transactionReceipt || json.appAccountToken || json.serverVerificationData;
       if (receiptData && typeof receiptData === 'string') {
         logger.info("Found receipt data in JSON", {length: receiptData.length});
-        return verifyApple(receiptData, productId);
+        return verifyApple(receiptData, productId, isSubscription);
       }
     } catch (e) {
       logger.warn("Failed to parse JSON receipt", {error: String(e)});
@@ -313,7 +348,7 @@ function getAppleStatusMessage(status: number): string {
 }
 
 // Google verification (Play Developer API) using service account
-async function verifyGoogle(purchaseToken: string, _productId: string): Promise<{verified: boolean; purchaseToken?: string}> {
+async function verifyGoogle(purchaseToken: string, _productId: string, isSubscription: boolean): Promise<{verified: boolean; purchaseToken?: string}> {
   // For non-consumable in-app products: purchases.products:get
   // Set env: GOOGLE_APPLICATION_CREDENTIALS to service account json
   const auth = new GoogleAuth({scopes: ["https://www.googleapis.com/auth/androidpublisher"]});

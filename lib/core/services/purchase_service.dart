@@ -17,9 +17,12 @@ class PurchaseService {
 
   static const String iosPremiumId = 'com.prosperpro.premium_unlock';
   static const String androidPremiumId = 'premium_unlock';
+  static const String iosMonthlyId = 'com.prosperpro.premium_monthly';
+  static const String androidMonthlyId = 'premium_monthly';
 
   final ValueNotifier<bool> storeAvailable = ValueNotifier<bool>(false);
-  final ValueNotifier<ProductDetails?> premiumProduct = ValueNotifier<ProductDetails?>(null);
+  final ValueNotifier<ProductDetails?> premiumProductLifetime = ValueNotifier<ProductDetails?>(null);
+  final ValueNotifier<ProductDetails?> premiumProductMonthly = ValueNotifier<ProductDetails?>(null);
   final ValueNotifier<List<String>> notFoundIds = ValueNotifier<List<String>>(<String>[]);
   final ValueNotifier<String?> infoMessage = ValueNotifier<String?>(null);
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
@@ -38,7 +41,8 @@ class PurchaseService {
   }
 
   Future<void> loadProducts() async {
-    premiumProduct.value = null;
+    premiumProductLifetime.value = null;
+    premiumProductMonthly.value = null;
     notFoundIds.value = <String>[];
     if (kIsWeb) {
       storeAvailable.value = false;
@@ -53,20 +57,39 @@ class PurchaseService {
 
     final Set<String> ids = {
       defaultTargetPlatform == TargetPlatform.iOS ? iosPremiumId : androidPremiumId,
+      defaultTargetPlatform == TargetPlatform.iOS ? iosMonthlyId : androidMonthlyId,
     };
     try {
       final response = await InAppPurchase.instance.queryProductDetails(ids);
       notFoundIds.value = response.notFoundIDs.toList(growable: false);
       if (response.productDetails.isEmpty) {
-        premiumProduct.value = null;
+        premiumProductLifetime.value = null;
+        premiumProductMonthly.value = null;
         return;
       }
-      premiumProduct.value = response.productDetails.first;
-      print('📱 Product loaded: ${premiumProduct.value?.id}, price: ${premiumProduct.value?.price}');
+        
+      ProductDetails? foundLifetime;
+      ProductDetails? foundMonthly;
+      final lifetimeId = defaultTargetPlatform == TargetPlatform.iOS ? iosPremiumId : androidPremiumId;
+      final monthlyId = defaultTargetPlatform == TargetPlatform.iOS ? iosMonthlyId : androidMonthlyId;
+
+      for (final p in response.productDetails) {
+        if (p.id == lifetimeId) {
+          foundLifetime = p;
+        } else if (p.id == monthlyId) {
+          foundMonthly = p;
+        }
+      }
+      premiumProductLifetime.value = foundLifetime;
+      premiumProductMonthly.value = foundMonthly;
+        
+      print('📱 Lifetime product: ${premiumProductLifetime.value?.id}, price: ${premiumProductLifetime.value?.price}');
+      print('📱 Monthly product: ${premiumProductMonthly.value?.id}, price: ${premiumProductMonthly.value?.price}');
     } catch (e) {
       print('❌ Failed to load products: $e');
       // Keep UI in a recoverable state
-      premiumProduct.value = null;
+      premiumProductLifetime.value = null;
+      premiumProductMonthly.value = null;
     }
   }
 
@@ -129,7 +152,7 @@ class PurchaseService {
   }
 
   Future<void> buyPremium() async {
-    final product = premiumProduct.value;
+    final product = premiumProductLifetime.value;
     if (product == null) {
       infoMessage.value = 'Product not available. Please try again.';
       return;
@@ -183,11 +206,66 @@ class PurchaseService {
     }
   }
 
+  Future<void> buyPremiumProduct(ProductDetails product) async {
+    if (product == null) {
+      infoMessage.value = 'Product not available. Please try again.';
+      return;
+    }
+    if (EntitlementsService.instance.isPremium.value) {
+      infoMessage.value = 'Already Premium.';
+      return;
+    }
+    if (FirebaseAuth.instance.currentUser == null) {
+      infoMessage.value = 'Please sign in to purchase.';
+      return;
+    }
+    
+    print('🛒 ===== INITIATING NEW PURCHASE =====');
+    print('🛒 Product: ${product.id}');
+    print('🛒 Price: ${product.price}');
+    print('🛒 User: ${FirebaseAuth.instance.currentUser?.uid}');
+    
+    // Explicitly set this as NOT a restore operation
+    _isRestoring = false; 
+    _lastPurchaseInitiatedAt = DateTime.now();
+    infoMessage.value = 'Starting purchase...';
+    
+    try {
+      // Create purchase parameter
+      final purchaseParam = PurchaseParam(productDetails: product);
+      
+      print('🛒 Calling buyNonConsumable...');
+      final success = await InAppPurchase.instance.buyNonConsumable(purchaseParam: purchaseParam);
+      
+      print('🛒 buyNonConsumable returned: $success');
+      
+      if (!success) {
+        _isRestoring = false; // Reset flag
+        infoMessage.value = 'Failed to start purchase. Please try again.';
+        print('❌ buyNonConsumable returned false');
+      } else {
+        print('✅ Purchase request sent to App Store');
+        // Wait briefly for a pending event; if none, show troubleshooting help
+        _awaitingAppStoreSheet = true;
+        Future.delayed(const Duration(seconds: 6), () {
+          if (_awaitingAppStoreSheet) {
+            infoMessage.value = 'If you don\'t see Apple\'s purchase dialog: ensure you\'re signed into a Sandbox account in Settings → App Store, In‑App Purchases are allowed, and try again.';
+          }
+        });
+      }
+    } catch (e) {
+      print('❌ Purchase error: $e');
+      _isRestoring = false; // Reset flag
+      infoMessage.value = 'Purchase failed. Please try again.';
+      }
+    }
+
   Future<void> restorePurchases() async {
     if (FirebaseAuth.instance.currentUser == null) {
       infoMessage.value = 'Please sign in to restore purchases.';
       return;
-    }
+    } 
+  
 
     _isRestoring = true;
     infoMessage.value = 'Restoring purchases…';
@@ -386,3 +464,4 @@ class PurchaseService {
     _purchaseSubscription?.cancel();
   }
 }
+

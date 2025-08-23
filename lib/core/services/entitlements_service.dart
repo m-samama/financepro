@@ -59,14 +59,28 @@ class EntitlementsService {
       final entitlements = (data['entitlements'] as Map<String, dynamic>?) ?? {};
       final premiumFromEntitlements = (entitlements['premium'] as bool?) ?? false;
       
+      // Check subscription-based premium
+      final subscription = entitlements['subscription'] as Map<String, dynamic>?;
+      final subscriptionActive = subscription?['active'] as bool? ?? false;
+      final expiresAt = subscription?['expiresAt'] as Timestamp?;
+      final premiumFromSubscription = subscriptionActive && expiresAt != null && 
+          expiresAt.toDate().isAfter(DateTime.now());
+      
+      // Check premiumUntil (fallback for subscriptions)
+      final premiumUntil = entitlements['premiumUntil'] as Timestamp?;
+      final premiumFromUntil = premiumUntil != null && 
+          premiumUntil.toDate().isAfter(DateTime.now());
+      
       // Also check accountStatus for "Premium Member"
       final accountStatus = (data['accountStatus'] as String?) ?? '';
       final premiumFromStatus = accountStatus == 'Premium Member';
       
-      // User is premium if either condition is true
-      final premium = premiumFromEntitlements || premiumFromStatus;
+      // User is premium if any condition is true
+      final premium = premiumFromEntitlements || premiumFromSubscription || premiumFromUntil || premiumFromStatus;
       
       print('🔍 Premium status check: entitlements.premium=$premiumFromEntitlements, accountStatus="$accountStatus" -> isPremium=$premium');
+      print('🔍 Subscription check: active=$subscriptionActive, expiresAt=$expiresAt, premiumFromSubscription=$premiumFromSubscription');
+      print('🔍 PremiumUntil check: $premiumUntil, premiumFromUntil=$premiumFromUntil');
       
       _setPremium(premium);
     }, onError: (error) {
@@ -138,12 +152,29 @@ class EntitlementsService {
         final data = doc.data() ?? {};
         final entitlements = (data['entitlements'] as Map<String, dynamic>?) ?? {};
         final premiumFromEntitlements = (entitlements['premium'] as bool?) ?? false;
+        
+        // Check subscription-based premium
+        final subscription = entitlements['subscription'] as Map<String, dynamic>?;
+        final subscriptionActive = subscription?['active'] as bool? ?? false;
+        final expiresAt = subscription?['expiresAt'] as Timestamp?;
+        final premiumFromSubscription = subscriptionActive && expiresAt != null && 
+            expiresAt.toDate().isAfter(DateTime.now());
+        
+        // Check premiumUntil (fallback for subscriptions)
+        final premiumUntil = entitlements['premiumUntil'] as Timestamp?;
+        final premiumFromUntil = premiumUntil != null && 
+            premiumUntil.toDate().isAfter(DateTime.now());
+        
+        // Also check accountStatus for "Premium Member"
         final accountStatus = (data['accountStatus'] as String?) ?? '';
         final premiumFromStatus = accountStatus == 'Premium Member';
         
-        final premium = premiumFromEntitlements || premiumFromStatus;
+        // User is premium if any condition is true
+        final premium = premiumFromEntitlements || premiumFromSubscription || premiumFromUntil || premiumFromStatus;
         
         print('🔧 Refresh result: entitlements.premium=$premiumFromEntitlements, accountStatus="$accountStatus" -> isPremium=$premium');
+        print('🔧 Subscription refresh: active=$subscriptionActive, expiresAt=$expiresAt, premiumFromSubscription=$premiumFromSubscription');
+        print('🔧 PremiumUntil refresh: $premiumUntil, premiumFromUntil=$premiumFromUntil');
         
         // Update the premium status
         await _setPremium(premium);
@@ -186,7 +217,7 @@ class EntitlementsService {
     print('🔍 Current user: ${currentUser?.uid ?? 'null'}');
     print('🔍 Debug override: $_debugOverride');
     print('🔍 Current isPremium value: ${isPremium.value}');
-    print('🔍 Cached premium: ${_getCachedPremium()}');
+    print('�� Cached premium: ${_getCachedPremium()}');
     
     if (currentUser != null) {
       FirebaseFirestore.instance
