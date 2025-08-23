@@ -243,7 +243,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                             _celebrateAndFinish();
                           }
                         },
-                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock your furture'),
+                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock Your Furture'),
                       ),
                     ],
                   ),
@@ -278,7 +278,7 @@ class _OnboardingPage extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
-              Weight: FontWeight.w700,
+              fontWeight: FontWeight.w700,
               color: Color(0xFFF5F3EE),
               shadows: [
                 Shadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
