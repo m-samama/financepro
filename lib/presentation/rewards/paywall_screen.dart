@@ -54,19 +54,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
       body: ValueListenableBuilder<bool>(
         valueListenable: PurchaseService.instance.storeAvailable,
         builder: (context, storeAvailable, _) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('ProsperPro Premium', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text('Unlock Achievements & Rewards, and ProsperPal (AI) early access.', style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 24),
-                _buildBenefits(theme),
-                const Spacer(),
-                if (!storeAvailable) _buildStoreUnavailable(theme) else _buildPriceCta(theme),
-              ],
+          return SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ProsperPro Premium', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text('Unlock Achievements & Rewards, and ProsperPal (AI) early access.', style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 24),
+                  _buildBenefits(theme),
+                  const SizedBox(height: 24),
+                  if (!storeAvailable) _buildStoreUnavailable(theme) else _buildPriceCta(theme),
+                ],
+              ),
             ),
           );
         },
