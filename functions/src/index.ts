@@ -132,21 +132,100 @@ export const iapVerify = onCall(async (request) => {
     }
     
     // Log the complete user document for debugging
-    const updatedDoc = await admin.firestore().collection("users").doc(uid).get();
-    if (updatedDoc.exists) {
-      const userData = updatedDoc.data();
-      logger.info("User document after premium update", {
-        uid,
-        entitlements: userData?.entitlements,
-        accountStatus: userData?.accountStatus,
-        premiumGrantedAt: userData?.premiumGrantedAt
-      });
-    }
+    const userDoc = await admin.firestore().collection("users").doc(uid).get();
+    logger.info("User document after update", {
+      uid,
+      entitlements: userDoc.data()?.entitlements,
+      accountStatus: userDoc.data()?.accountStatus,
+      premiumGrantedAt: userDoc.data()?.premiumGrantedAt
+    });
+
+    return {success: true, message: "purchase verified"};
+  } catch (e) {
+    logger.error("Error in iapVerify", {error: e, uid, platform, productId});
+    return {success: false, message: "verification failed"};
+  }
+});
+
+export const validatePromoCode = onCall(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    return {success: false, message: "unauthenticated"};
+  }
+
+  const {code, userId, platform} = request.data as {code: string; userId: string; platform: "ios" | "android"};
+  logger.info("validatePromoCode called", {uid, code, userId, platform});
+  
+  try {
+    // Validate the promo code
+    const promoCode = code.trim().toUpperCase();
     
-    return {success: true, message: "entitlement granted"};
-  } catch (e:any) {
-    logger.error("iapVerify error", e);
-    return {success: false, message: String(e?.message ?? "unknown")};
+    // Check if this is the MOMENTUM2025 code
+    if (promoCode === 'MOMENTUM2025') {
+      // Check if user has already used this code
+      const existingRedemption = await admin.firestore()
+        .collection('promoRedemptions')
+        .doc(`${userId}_${promoCode}`)
+        .get();
+      
+      if (existingRedemption.exists) {
+        logger.warn("User already redeemed this promo code", {userId, code: promoCode});
+        return {
+          success: false,
+          message: "You have already used this promo code. Each code can only be used once per account."
+        };
+      }
+      
+      // Check if user already has premium
+      const userDoc = await admin.firestore().collection('users').doc(userId).get();
+      if (userDoc.exists) {
+        const userData = userDoc.data();
+        const hasPremium = userData?.entitlements?.premium === true || 
+                          (userData?.entitlements?.premiumUntil && 
+                           userData.entitlements.premiumUntil.toDate() > new Date());
+        
+        if (hasPremium) {
+          logger.warn("User already has premium", {userId, code: promoCode});
+          return {
+            success: false,
+            message: "You already have Premium access. This promo code is only for new users."
+          };
+        }
+      }
+      
+      // Record the redemption
+      await admin.firestore()
+        .collection('promoRedemptions')
+        .doc(`${userId}_${promoCode}`)
+        .set({
+          userId,
+          code: promoCode,
+          redeemedAt: admin.firestore.FieldValue.serverTimestamp(),
+          platform,
+          status: 'active'
+        });
+      
+      logger.info("Promo code validated successfully", {userId, code: promoCode});
+      
+      return {
+        success: true,
+        message: "Promo code applied successfully!",
+        data: {
+          code: promoCode,
+          discount: "12 months free",
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
+        }
+      };
+    } else {
+      logger.warn("Invalid promo code attempted", {userId, code: promoCode});
+      return {
+        success: false,
+        message: "Invalid promo code. Please check your code and try again."
+      };
+    }
+  } catch (e) {
+    logger.error("Error in validatePromoCode", {error: e, uid, code});
+    return {success: false, message: "An error occurred while validating your promo code. Please try again."};
   }
 });
 
