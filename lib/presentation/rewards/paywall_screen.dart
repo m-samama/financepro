@@ -276,6 +276,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
               onPressed: () => PurchaseService.instance.restorePurchases(),
               child: const Text('Restore Purchases'),
             ),
+            
+            SizedBox(height: 1.h),
+            
+            TextButton(
+              onPressed: () => PurchaseService.instance.showPromoCodeDialog(context),
+              child: const Text('Redeem a Code'),
+            ),
           ],
         );
       },

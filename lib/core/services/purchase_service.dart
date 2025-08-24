@@ -287,6 +287,83 @@ class PurchaseService {
     }
   }
 
+  Future<void> redeemCode() async {
+    // Show a custom dialog for code redemption
+    // This approach works on both iOS and Android
+    infoMessage.value = 'Tap the button below to enter your promo code';
+    
+    // TODO: In the future, we can implement a custom dialog here
+    // For now, we'll show a message that guides the user
+    print('🎫 Promo code redemption requested');
+  }
+
+  /// Shows a custom dialog for entering promo codes
+  Future<void> showPromoCodeDialog(BuildContext context) async {
+    final TextEditingController codeController = TextEditingController();
+    
+    return showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Enter Promo Code'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Enter your promotional code to unlock special offers.'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: codeController,
+                decoration: const InputDecoration(
+                  labelText: 'Promo Code',
+                  hintText: 'e.g., WELCOME2024',
+                  border: OutlineInputBorder(),
+                ),
+                textCapitalization: TextCapitalization.characters,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final code = codeController.text.trim().toUpperCase();
+                if (code.isNotEmpty) {
+                  Navigator.of(context).pop();
+                  await _processPromoCode(code);
+                }
+              },
+              child: const Text('Redeem'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Process the entered promo code
+  Future<void> _processPromoCode(String code) async {
+    infoMessage.value = 'Processing promo code...';
+    
+    try {
+      // TODO: Implement promo code validation
+      // 1. Send the code to your backend for validation
+      // 2. If valid, grant the user the promotional subscription
+      // 3. Update entitlements accordingly
+      
+      print('🎫 Processing promo code: $code');
+      
+      // For now, show a placeholder message
+      infoMessage.value = 'Promo code feature coming soon! This will be implemented in the next update.';
+      
+    } catch (e) {
+      print('❌ Error processing promo code: $e');
+      infoMessage.value = 'Error processing promo code. Please try again.';
+    }
+  }
+
   Future<void> _handleVerifiedPurchase(PurchaseDetails p) async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
