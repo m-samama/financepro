@@ -8,7 +8,6 @@
  */
 
 // import {onRequest} from "firebase-functions/https";
-import {setGlobalOptions} from "firebase-functions";
 import {onCall} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 // Use global fetch (Node 18+)
@@ -28,13 +27,13 @@ import * as logger from "firebase-functions/logger";
 // functions should each use functions.runWith({ maxInstances: 10 }) instead.
 // In the v1 API, each function can only serve one request per container, so
 // this will be the maximum concurrent request count.
-setGlobalOptions({ maxInstances: 10 });
+// setGlobalOptions({ maxInstances: 10 });
 
 if (!admin.apps.length) {
   admin.initializeApp();
 }
 
-export const iapVerify = onCall(async (request) => {
+export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     return {success: false, message: "unauthenticated"};
@@ -144,88 +143,6 @@ export const iapVerify = onCall(async (request) => {
   } catch (e) {
     logger.error("Error in iapVerify", {error: e, uid, platform, productId});
     return {success: false, message: "verification failed"};
-  }
-});
-
-export const validatePromoCode = onCall(async (request) => {
-  const uid = request.auth?.uid;
-  if (!uid) {
-    return {success: false, message: "unauthenticated"};
-  }
-
-  const {code, userId, platform} = request.data as {code: string; userId: string; platform: "ios" | "android"};
-  logger.info("validatePromoCode called", {uid, code, userId, platform});
-  
-  try {
-    // Validate the promo code
-    const promoCode = code.trim().toUpperCase();
-    
-    // Check if this is the MOMENTUM2025 code
-    if (promoCode === 'MOMENTUM2025') {
-      // Check if user has already used this code
-      const existingRedemption = await admin.firestore()
-        .collection('promoRedemptions')
-        .doc(`${userId}_${promoCode}`)
-        .get();
-      
-      if (existingRedemption.exists) {
-        logger.warn("User already redeemed this promo code", {userId, code: promoCode});
-        return {
-          success: false,
-          message: "You have already used this promo code. Each code can only be used once per account."
-        };
-      }
-      
-      // Check if user already has premium
-      const userDoc = await admin.firestore().collection('users').doc(userId).get();
-      if (userDoc.exists) {
-        const userData = userDoc.data();
-        const hasPremium = userData?.entitlements?.premium === true || 
-                          (userData?.entitlements?.premiumUntil && 
-                           userData.entitlements.premiumUntil.toDate() > new Date());
-        
-        if (hasPremium) {
-          logger.warn("User already has premium", {userId, code: promoCode});
-          return {
-            success: false,
-            message: "You already have Premium access. This promo code is only for new users."
-          };
-        }
-      }
-      
-      // Record the redemption
-      await admin.firestore()
-        .collection('promoRedemptions')
-        .doc(`${userId}_${promoCode}`)
-        .set({
-          userId,
-          code: promoCode,
-          redeemedAt: admin.firestore.FieldValue.serverTimestamp(),
-          platform,
-          status: 'active'
-        });
-      
-      logger.info("Promo code validated successfully", {userId, code: promoCode});
-      
-      return {
-        success: true,
-        message: "Promo code applied successfully!",
-        data: {
-          code: promoCode,
-          discount: "12 months free",
-          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
-        }
-      };
-    } else {
-      logger.warn("Invalid promo code attempted", {userId, code: promoCode});
-      return {
-        success: false,
-        message: "Invalid promo code. Please check your code and try again."
-      };
-    }
-  } catch (e) {
-    logger.error("Error in validatePromoCode", {error: e, uid, code});
-    return {success: false, message: "An error occurred while validating your promo code. Please try again."};
   }
 });
 
@@ -448,3 +365,85 @@ async function verifyGoogle(purchaseToken: string, _productId: string, isSubscri
 //   logger.info("Hello logs!", {structuredData: true});
 //   response.send("Hello from Firebase!");
 // });
+
+export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    return {success: false, message: "unauthenticated"};
+  }
+
+  const {code, userId, platform} = request.data as {code: string; userId: string; platform: "ios" | "android"};
+  logger.info("validatePromoCode called", {uid, code, userId, platform});
+  
+  try {
+    // Validate the promo code
+    const promoCode = code.trim().toUpperCase();
+    
+    // Check if this is the MOMENTUM2025 code
+    if (promoCode === 'MOMENTUM2025') {
+      // Check if user has already used this code
+      const existingRedemption = await admin.firestore()
+        .collection('promoRedemptions')
+        .doc(`${userId}_${promoCode}`)
+        .get();
+      
+      if (existingRedemption.exists) {
+        logger.warn("User already redeemed this promo code", {userId, code: promoCode});
+        return {
+          success: false,
+          message: "You have already used this promo code. Each code can only be used once per account."
+        };
+      }
+      
+      // Check if user already has premium
+      const userDoc = await admin.firestore().collection('users').doc(userId).get();
+      if (userDoc.exists) {
+        const userData = userDoc.data();
+        const hasPremium = userData?.entitlements?.premium === true || 
+                          (userData?.entitlements?.premiumUntil && 
+                           userData.entitlements.premiumUntil.toDate() > new Date());
+        
+        if (hasPremium) {
+          logger.warn("User already has premium", {userId, code: promoCode});
+          return {
+            success: false,
+            message: "You already have Premium access. This promo code is only for new users."
+          };
+        }
+      }
+      
+      // Record the redemption
+      await admin.firestore()
+        .collection('promoRedemptions')
+        .doc(`${userId}_${promoCode}`)
+        .set({
+          userId,
+          code: promoCode,
+          redeemedAt: admin.firestore.FieldValue.serverTimestamp(),
+          platform,
+          status: 'active'
+        });
+      
+      logger.info("Promo code validated successfully", {userId, code: promoCode});
+      
+      return {
+        success: true,
+        message: "Promo code applied successfully!",
+        data: {
+          code: promoCode,
+          discount: "12 months free",
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
+        }
+      };
+    } else {
+      logger.warn("Invalid promo code attempted", {userId, code: promoCode});
+      return {
+        success: false,
+        message: "Invalid promo code. Please check your code and try again."
+      };
+    }
+  } catch (e) {
+    logger.error("Error in validatePromoCode", {error: e, uid, code});
+    return {success: false, message: "An error occurred while validating your promo code. Please try again."};
+  }
+});
