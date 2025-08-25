@@ -242,17 +242,38 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         ],
                       ),
                       SizedBox(height: 2.h),
-                      ElevatedButton(
-                        onPressed: (monthlyPd == null || isPremium)
-                            ? null
-                            : () => PurchaseService.instance.buyPremiumProduct(monthlyPd!),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isPremium ? Colors.grey : theme.colorScheme.secondary,
-                          foregroundColor: isPremium ? Colors.white70 : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 32),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: Text(isPremium ? 'Premium Active' : 'Start Monthly • $monthlyPrice/month'),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: PurchaseService.instance.promoOfferActive,
+                        builder: (context, promoActive, __) {
+                          final buttonLabel = promoActive
+                              ? 'Start Monthly • \$0.00/month'
+                              : 'Start Monthly • $monthlyPrice/month';
+                          return Column(
+                            children: [
+                              ElevatedButton(
+                                onPressed: (monthlyPd == null || isPremium)
+                                    ? null
+                                    : () => PurchaseService.instance.buyPremiumProduct(monthlyPd!),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isPremium ? Colors.grey : theme.colorScheme.secondary,
+                                  foregroundColor: isPremium ? Colors.white70 : Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 32),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                child: Text(isPremium ? 'Premium Active' : buttonLabel),
+                              ),
+                              if (promoActive)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8.0),
+                                  child: Text(
+                                    'Promo applied. Complete purchase via Apple to activate.',
+                                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),

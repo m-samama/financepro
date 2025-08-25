@@ -243,7 +243,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                             _celebrateAndFinish();
                           }
                         },
-                        child: Text(_pageIndex < 2 ? 'Next' : 'Open Your Furture'),
+                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock Your Furture'),
                       ),
                     ],
                   ),

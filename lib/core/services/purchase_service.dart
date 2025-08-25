@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'entitlements_service.dart';
 import '../navigation.dart';
 import '../../widgets/top_banner.dart';
@@ -25,6 +27,8 @@ class PurchaseService {
   final ValueNotifier<ProductDetails?> premiumProductMonthly = ValueNotifier<ProductDetails?>(null);
   final ValueNotifier<List<String>> notFoundIds = ValueNotifier<List<String>>(<String>[]);
   final ValueNotifier<String?> infoMessage = ValueNotifier<String?>(null);
+  final ValueNotifier<bool> promoOfferActive = ValueNotifier<bool>(false);
+  String? _activePromoCode;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
 
   // Track if we're in a restore operation
@@ -224,6 +228,9 @@ class PurchaseService {
     print('🛒 Product: ${product.id}');
     print('🛒 Price: ${product.price}');
     print('🛒 User: ${FirebaseAuth.instance.currentUser?.uid}');
+    if (promoOfferActive.value) {
+      print('🎟️ Promo offer active: code=$_activePromoCode — continue with App Store flow');
+    }
     
     // Explicitly set this as NOT a restore operation
     _isRestoring = false; 
@@ -303,7 +310,8 @@ class PurchaseService {
     
     return showDialog(
       context: context,
-      builder: (BuildContext context) {
+      barrierDismissible: false, // Prevent accidental dismissal
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: const Text('Enter Promo Code'),
           content: Column(
@@ -315,7 +323,7 @@ class PurchaseService {
                 controller: codeController,
                 decoration: const InputDecoration(
                   labelText: 'Promo Code',
-                  hintText: 'e.g., WELCOME2024',
+                  hintText: 'e.g., HAPPY2025',
                   border: OutlineInputBorder(),
                 ),
                 textCapitalization: TextCapitalization.characters,
@@ -331,8 +339,11 @@ class PurchaseService {
               onPressed: () async {
                 final code = codeController.text.trim().toUpperCase();
                 if (code.isNotEmpty) {
+                  // Close the input dialog first
                   Navigator.of(context).pop();
-                  await _processPromoCode(code);
+                  
+                  // Process the promo code with the parent context
+                  await _processPromoCode(code, context);
                 }
               },
               child: const Text('Redeem'),
@@ -343,25 +354,195 @@ class PurchaseService {
     );
   }
 
+  // Prevent multiple simultaneous promo submissions
+  bool _isProcessingPromo = false;
+
   /// Process the entered promo code
-  Future<void> _processPromoCode(String code) async {
+  Future<void> _processPromoCode(String code, BuildContext context) async {
+    if (_isProcessingPromo) {
+      return; // Ignore re-entries while processing
+    }
+    _isProcessingPromo = true;
     infoMessage.value = 'Processing promo code...';
     
     try {
-      // TODO: Implement promo code validation
-      // 1. Send the code to your backend for validation
-      // 2. If valid, grant the user the promotional subscription
-      // 3. Update entitlements accordingly
+      // 1) Validate with backend first
+      final result = await _validatePromoCodeWithBackend(code);
       
-      print('🎫 Processing promo code: $code');
-      
-      // For now, show a placeholder message
-      infoMessage.value = 'Promo code feature coming soon! This will be implemented in the next update.';
+      if (result['success'] == true) {
+        // Mark promo offer active so UI hints $0.00 and flow continues via App Store
+        _activePromoCode = code;
+        promoOfferActive.value = true;
+        
+        // Inform user then they should proceed with the Monthly button
+        HapticFeedback.mediumImpact();
+        await _showPromoCodeSuccessDialog(context);
+        infoMessage.value = 'Promo applied. Tap Start Monthly to complete at \$0.00.';
+      } else {
+        // Validation failed – show error only
+        HapticFeedback.lightImpact();
+        await _showPromoCodeErrorDialog(context, result['message'] ?? 'Invalid promo code. Please try again.');
+        infoMessage.value = 'Promo code validation failed.';
+      }
       
     } catch (e) {
       print('❌ Error processing promo code: $e');
+      HapticFeedback.lightImpact();
+      await _showPromoCodeErrorDialog(context, 'An error occurred while processing your code. Please try again.');
       infoMessage.value = 'Error processing promo code. Please try again.';
+    } finally {
+      _isProcessingPromo = false;
     }
+  }
+
+  /// Validate promo code with backend
+  Future<Map<String, dynamic>> _validatePromoCodeWithBackend(String code) async {
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('validatePromoCode');
+      final result = await callable.call({
+        'code': code,
+        'userId': FirebaseAuth.instance.currentUser?.uid,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+      });
+      
+      return Map<String, dynamic>.from(result.data as Map);
+    } catch (e) {
+      print('❌ Backend validation error: $e');
+      return {
+        'success': false,
+        'message': 'Network error. Please check your connection and try again.'
+      };
+    }
+  }
+
+  /// Apply promo code entitlements to user
+  Future<void> _applyPromoCodeEntitlements(String code, Map<String, dynamic> promoData) async {
+    try {
+      // Update user entitlements based on the promo code
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) return;
+      
+      // For MOMENTUM2025, grant 12 months of premium
+      final expiresAt = DateTime.now().add(const Duration(days: 365));
+      
+      await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).set({
+        'entitlements': {
+          'subscription': {
+            'active': true,
+            'plan': 'promotional',
+            'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+            'productId': 'promo_code_$code',
+            'ownershipKey': 'promo_${currentUser.uid}_$code',
+            'verifiedAt': FieldValue.serverTimestamp(),
+            'expiresAt': Timestamp.fromDate(expiresAt),
+            'autoRenewing': false,
+            'promoCode': code,
+          },
+          'premiumUntil': Timestamp.fromDate(expiresAt),
+        },
+        'accountStatus': 'Premium Member',
+        'premiumGrantedAt': FieldValue.serverTimestamp()
+      }, SetOptions(merge: true));
+      
+      // Force refresh entitlements to update UI immediately
+      await EntitlementsService.instance.refreshEntitlements();
+      
+      print('✅ Promo code entitlements applied successfully');
+    } catch (e) {
+      print('❌ Error applying promo code entitlements: $e');
+    }
+  }
+
+  /// Show success dialog for promo code redemption
+  Future<void> _showPromoCodeSuccessDialog(BuildContext context) async {
+    // Use a small delay to ensure the previous dialog is fully closed
+    await Future.delayed(const Duration(milliseconds: 100));
+    
+    if (!context.mounted) return; // Check if context is still valid
+    
+    return showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_circle, color: Colors.green, size: 24),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Promo Code Applied!',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Congratulations! Your promo code has been successfully applied.'),
+                SizedBox(height: 16),
+                Text(
+                  'You now have access to all Premium features for 12 months!',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Show error dialog for promo code redemption
+  Future<void> _showPromoCodeErrorDialog(BuildContext context, String message) async {
+    // Use a small delay to ensure the previous dialog is fully closed
+    await Future.delayed(const Duration(milliseconds: 100));
+    
+    if (!context.mounted) return; // Check if context is still valid
+    
+    return showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error, color: Colors.red, size: 24),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Promo Code Error',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(child: Text(message)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Try Again'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _handleVerifiedPurchase(PurchaseDetails p) async {
