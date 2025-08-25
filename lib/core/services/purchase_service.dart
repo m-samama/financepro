@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -374,6 +375,9 @@ class PurchaseService {
         _activePromoCode = code;
         promoOfferActive.value = true;
         
+        // Present Apple's redemption sheet so the $0.00 offer is applied at checkout
+        await presentAppleRedemptionSheetIfAvailable();
+        
         // Inform user then they should proceed with the Monthly button
         HapticFeedback.mediumImpact();
         await _showPromoCodeSuccessDialog(context);
@@ -716,6 +720,16 @@ class PurchaseService {
   bool _isBase64(String str) {
     final base64Regex = RegExp(r'^[A-Za-z0-9+/]*={0,2}$');
     return base64Regex.hasMatch(str.trim());
+  }
+
+  Future<void> presentAppleRedemptionSheetIfAvailable() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseStoreKitPlatformAddition>();
+      await addition.presentCodeRedemptionSheet();
+    } catch (e) {
+      print('❌ Unable to present Apple redemption sheet: $e');
+    }
   }
 
   void dispose() {
