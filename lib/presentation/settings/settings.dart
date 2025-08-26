@@ -2408,9 +2408,9 @@ class _SettingsState extends State<Settings> {
                     _showTopError(emailError);
                     PasswordFunctions.flashErrorFlag(
                       setFlag: (v) => setDialogState(() { hasEmailError = v; }),
-                    );
-                    return;
-                  }
+                );
+                return;
+              }
               
                   final passwordError = PasswordFunctions.validatePassword(passwordController.text);
                   if (passwordError != null) {

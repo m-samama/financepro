@@ -305,54 +305,24 @@ class PurchaseService {
     print('🎫 Promo code redemption requested');
   }
 
-  /// Shows a custom dialog for entering promo codes
+  /// Shows Apple's native promo code redemption sheet
   Future<void> showPromoCodeDialog(BuildContext context) async {
-    final TextEditingController codeController = TextEditingController();
+    if (defaultTargetPlatform != TargetPlatform.iOS) {
+      // For non-iOS platforms, show a simple message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Promo codes are only available on iOS')),
+      );
+      return;
+    }
     
-    return showDialog(
-      context: context,
-      barrierDismissible: false, // Prevent accidental dismissal
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Enter Promo Code'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Enter your promotional code to unlock special offers.'),
-              const SizedBox(height: 16),
-              TextField(
-                controller: codeController,
-                decoration: const InputDecoration(
-                  labelText: 'Promo Code',
-                  hintText: 'e.g., HAPPY2025',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.characters,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final code = codeController.text.trim().toUpperCase();
-                if (code.isNotEmpty) {
-                  // Close the input dialog first
-                  Navigator.of(context).pop();
-                  
-                  // Process the promo code with the parent context
-                  await _processPromoCode(code, context);
-                }
-              },
-              child: const Text('Redeem'),
-            ),
-          ],
-        );
-      },
-    );
+    try {
+      infoMessage.value = 'Opening promo code redemption...';
+      await presentAppleRedemptionSheetIfAvailable();
+      infoMessage.value = 'Promo code redemption completed.';
+    } catch (e) {
+      print('❌ Error presenting Apple redemption sheet: $e');
+      infoMessage.value = 'Unable to open promo code redemption.';
+    }
   }
 
   // Prevent multiple simultaneous promo submissions
@@ -736,4 +706,3 @@ class PurchaseService {
     _purchaseSubscription?.cancel();
   }
 }
-
