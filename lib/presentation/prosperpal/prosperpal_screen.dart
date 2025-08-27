@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+import 'package:sizer/sizer.dart';
+
+import '../../core/app_export.dart';
+import '../../core/services/ai_chat_service.dart';
+
+class ProsperPalScreen extends StatefulWidget {
+  const ProsperPalScreen({super.key});
+
+  @override
+  State<ProsperPalScreen> createState() => _ProsperPalScreenState();
+}
+
+class _ProsperPalScreenState extends State<ProsperPalScreen> {
+  final List<_ChatBubble> _messages = <_ChatBubble>[];
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  bool _isSending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _isSending) return;
+    setState(() {
+      _isSending = true;
+      _messages.add(_ChatBubble(text: text, fromUser: true, timestamp: DateTime.now()));
+      _controller.clear();
+    });
+
+    // Auto-scroll to bottom after user message
+    await Future.delayed(const Duration(milliseconds: 50));
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent + 120,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+
+    final history = _messages.map((m) => (m.fromUser ? 'User: ' : 'AI: ') + m.text).toList();
+    final reply = await AiChatService.instance.sendMessage(history: history, userMessage: text);
+
+    setState(() {
+      _messages.add(_ChatBubble(text: reply, fromUser: false, timestamp: DateTime.now()));
+      _isSending = false;
+    });
+
+    await Future.delayed(const Duration(milliseconds: 50));
+    if (mounted) {
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent + 120,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AppTheme.lightTheme;
+    final isPremium = EntitlementsService.instance.isPremium.value;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ProsperPal (AI)'),
+        backgroundColor: const Color(0xFF70A1C0),
+      ),
+      body: Column(
+        children: [
+          // Mascot header
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+            decoration: BoxDecoration(
+              color: const Color(0xFF70A1C0).withValues(alpha: 0.08),
+              border: Border(bottom: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.2))),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF70A1C0),
+                    shape: BoxShape.circle,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Image.asset(
+                    'assets/images/ProsperPal.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy, color: Colors.white),
+                  ),
+                ),
+                SizedBox(width: 3.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ProsperPal', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      Text('Your finance-focused AI assistant', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Gating overlay for non-premium users
+          if (!isPremium)
+            Container(
+              padding: EdgeInsets.all(4.w),
+              color: Colors.amber.withValues(alpha: 0.08),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock, color: Colors.amber),
+                  SizedBox(width: 2.w),
+                  Expanded(
+                    child: Text('ProsperPal chat is a Premium feature. Upgrade to start chatting.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // Messages list
+          Expanded(
+            child: ListView.builder(
+              controller: _scrollController,
+              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+              itemCount: _messages.length,
+              itemBuilder: (context, index) {
+                final m = _messages[index];
+                return Align(
+                  alignment: m.fromUser ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: EdgeInsets.only(bottom: 1.2.h),
+                    padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.4.h),
+                    constraints: BoxConstraints(maxWidth: 80.w),
+                    decoration: BoxDecoration(
+                      color: m.fromUser ? const Color(0xFF70A1C0) : theme.colorScheme.surface,
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(12),
+                        topRight: const Radius.circular(12),
+                        bottomLeft: Radius.circular(m.fromUser ? 12 : 4),
+                        bottomRight: Radius.circular(m.fromUser ? 4 : 12),
+                      ),
+                      border: m.fromUser ? null : Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.text,
+                          style: m.fromUser
+                              ? theme.textTheme.bodyMedium?.copyWith(color: Colors.white)
+                              : theme.textTheme.bodyMedium,
+                        ),
+                        SizedBox(height: 0.6.h),
+                        Text(
+                          _formatTime(m.timestamp),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: m.fromUser ? Colors.white70 : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // Composer
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 1.h),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                border: Border(top: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.2))),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      enabled: isPremium && !_isSending,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: const InputDecoration(
+                        hintText: 'Ask a finance question…',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 2.w),
+                  ElevatedButton.icon(
+                    onPressed: (isPremium && !_isSending && _controller.text.trim().isNotEmpty) ? _send : null,
+                    icon: _isSending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send, size: 18),
+                    label: const Text('Send'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF70A1C0),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatTime(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    final suffix = t.hour >= 12 ? 'PM' : 'AM';
+    return '$h:$m $suffix';
+  }
+}
+
+class _ChatBubble {
+  final String text;
+  final bool fromUser;
+  final DateTime timestamp;
+  _ChatBubble({required this.text, required this.fromUser, required this.timestamp});
+}
+
+

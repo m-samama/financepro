@@ -5,7 +5,7 @@ import '../presentation/settings/settings.dart';
 import '../presentation/financial_reports/financial_reports.dart';
 import '../presentation/account_management/account_management.dart';
 import '../presentation/rewards/rewards.dart';
-import '../presentation/rewards/prosper_pal_placeholder.dart';
+import '../presentation/prosperpal/prosperpal_screen.dart';
 import '../presentation/rewards/paywall_screen.dart';
 import '../presentation/firebase_test/firebase_test_screen.dart';
 //import '../presentation/add_transaction/add_transaction.dart';
@@ -19,7 +19,7 @@ class AppRoutes {
   static const String financialReports = '/financial-reports';
   static const String accountManagement = '/account-management';
   static const String rewards = '/rewards';
-  static const String prosperPal = '/prosper-pal';
+  static const String prosperPal = '/prosperpal';
   static const String paywall = '/paywall';
   static const String firebaseTest = '/firebase-test';
   //static const String addTransaction = '/add-transaction';
@@ -32,7 +32,7 @@ class AppRoutes {
     financialReports: (context) => FinancialReports(),
     accountManagement: (context) => AccountManagement(),
     rewards: (context) => Rewards(),
-    prosperPal: (context) => ProsperPalPlaceholder(),
+    prosperPal: (context) => ProsperPalScreen(),
     paywall: (context) => PaywallScreen(),
     firebaseTest: (context) => FirebaseTestScreen(),
     //addTransaction: (context) => AddTransaction(),
