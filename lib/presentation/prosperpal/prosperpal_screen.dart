@@ -74,7 +74,7 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
           // Mascot header
           Container(
             width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+            padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
             decoration: BoxDecoration(
               color: const Color(0xFF70A1C0).withValues(alpha: 0.08),
               border: Border(bottom: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.2))),
@@ -83,17 +83,25 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF70A1C0),
-                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF70A1C0).withValues(alpha: 0.3)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Image.asset(
                     'assets/images/ProsperPal.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy, color: Colors.white),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy, color: Color(0xFF70A1C0)),
                   ),
                 ),
                 SizedBox(width: 3.w),
