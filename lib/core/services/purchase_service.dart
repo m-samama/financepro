@@ -32,6 +32,7 @@ class PurchaseService {
   // final ValueNotifier<bool> isProcessingPurchase = ValueNotifier<bool>(false);
   String? _activePromoCode;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
+  DateTime? _lastPurchaseAttempt;
 
   // Track if we're in a restore operation
   bool _isRestoring = false;
@@ -213,6 +214,17 @@ class PurchaseService {
   }
 
   Future<void> buyPremiumProduct(ProductDetails product) async {
+    // Rate limiting: Only allow one purchase attempt per 3 seconds
+    final now = DateTime.now();
+    if (_lastPurchaseAttempt != null && 
+        now.difference(_lastPurchaseAttempt!).inSeconds < 3) {
+      print('🚫 Purchase attempt blocked - too soon after last attempt (${now.difference(_lastPurchaseAttempt!).inSeconds}s ago)');
+      return; // Silently ignore duplicate taps
+    }
+    
+    _lastPurchaseAttempt = now;
+    print('✅ Purchase attempt allowed - setting rate limit timestamp');
+    
     if (product == null) {
       infoMessage.value = 'Product not available. Please try again.';
       return;
