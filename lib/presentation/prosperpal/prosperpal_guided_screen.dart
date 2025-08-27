@@ -210,10 +210,10 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
               ElevatedButton(
                 onPressed: () {},
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF70A1C0), foregroundColor: Colors.white),
-                child: const Text('Show details'),
+                child: const Text('Show Analysis'),
               ),
-              SizedBox(width: 2.w),
-              OutlinedButton(onPressed: () {}, child: const Text('Share')),
+              // SizedBox(width: 2.w),
+              // OutlinedButton(onPressed: () {}, child: const Text('Share')),
             ],
           ),
         ],
