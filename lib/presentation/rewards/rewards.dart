@@ -266,9 +266,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
           unselectedLabelStyle: AppTheme.lightTheme.textTheme.labelMedium,
           tabs: [
             const Tab(text: 'Achievements'),
-            Row(children: [
-              const Tab(text: 'Rewards'),
-            ]),
+            const Tab(text: 'Rewards'),
             const Tab(text: 'Activity'),
           ],
         ),
