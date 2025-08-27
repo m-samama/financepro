@@ -7,7 +7,7 @@ enum ChatMode { freeText, guided }
 /// Provides the current ProsperPal chat mode, with a Remote Config key
 /// (prosperpal_mode) and SharedPreferences fallback. Defaults to guided.
 class ProsperPalModeProvider extends ValueNotifier<ChatMode> {
-  ProsperPalModeProvider._internal(ChatMode initial) : super(initial);
+  ProsperPalModeProvider._internal(super.initial);
 
   static ProsperPalModeProvider? _instance;
   static ProsperPalModeProvider get instance => _instance ??= ProsperPalModeProvider._internal(ChatMode.guided);
@@ -21,13 +21,18 @@ class ProsperPalModeProvider extends ValueNotifier<ChatMode> {
       final rc = FirebaseRemoteConfig.instance;
       await rc.setConfigSettings(RemoteConfigSettings(
         fetchTimeout: const Duration(seconds: 10),
-        minimumFetchInterval: const Duration(hours: 1),
+        minimumFetchInterval: kDebugMode ? Duration.zero : const Duration(hours: 1),
       ));
       await rc.fetchAndActivate();
       final val = rc.getString(_rcKey).trim();
       if (val.isNotEmpty) {
         _apply(val);
         await _persist(val);
+        if (kDebugMode) {
+          // Visible log in debug builds
+          // ignore: avoid_print
+          print('[ProsperPalModeProvider] RC value for $_rcKey = "$val" → resolved $value');
+        }
         return;
       }
     } catch (_) {}
@@ -38,12 +43,20 @@ class ProsperPalModeProvider extends ValueNotifier<ChatMode> {
       final val = prefs.getString(_prefsKey);
       if (val != null && val.isNotEmpty) {
         _apply(val);
+        if (kDebugMode) {
+          // ignore: avoid_print
+          print('[ProsperPalModeProvider] Using SharedPreferences $_prefsKey = "$val" → resolved $value');
+        }
         return;
       }
     } catch (_) {}
 
     // 3) Default
     value = ChatMode.guided;
+    if (kDebugMode) {
+      // ignore: avoid_print
+      print('[ProsperPalModeProvider] No RC/prefs. Defaulting to $value');
+    }
   }
 
   Future<void> overrideForDebug(ChatMode mode) async {

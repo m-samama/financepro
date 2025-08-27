@@ -30,11 +30,15 @@ class _ProsperPalEntryState extends State<ProsperPalEntry> {
     }
 
     final mode = ProsperPalModeProvider.instance.value;
+    assert(() {
+      // ignore: avoid_print
+      print('[ProsperPalEntry] resolved mode = $mode');
+      return true;
+    }());
     switch (mode) {
       case ChatMode.freeText:
         return const ProsperPalScreen();
       case ChatMode.guided:
-      default:
         return const ProsperPalGuidedScreen();
     }
   }

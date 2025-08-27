@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../../core/services/prosperpal_mode_provider.dart';
 
 class ProsperPalGuidedScreen extends StatefulWidget {
   const ProsperPalGuidedScreen({super.key});
@@ -22,7 +24,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ProsperPal (Guided)'),
+        title: const Text('ProsperPal (Guided A.I.)'),
         backgroundColor: const Color(0xFF70A1C0),
       ),
       body: Column(
