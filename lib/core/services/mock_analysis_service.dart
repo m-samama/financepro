@@ -85,12 +85,16 @@ class MockAnalysisService {
     final expensesSource = realData['expensesSource'] as String? ?? 'mock';
     print('🔍 [DEBUG] Monthly expenses (debt payments): \$${monthlyExpenses.toStringAsFixed(2)} (source: $expensesSource)');
     
+    // Track monthly income for debt-to-income ratio calculation
+    final monthlyIncome = (realData['monthlyIncome'] as num?)?.toDouble();
+    print('🔍 [DEBUG] Monthly income: ${monthlyIncome != null ? '\$${monthlyIncome.toStringAsFixed(2)}' : 'NULL (will show Add Income to Calculate)'}');
+    
     return {
       'totalDebt': totalDebt,
       'creditCards': creditCards,
       'loans': loans,
       'bankAccounts': bankAccounts,
-      'monthlyIncome': (realData['monthlyIncome'] as num?)?.toDouble() ?? 5200.0,
+      'monthlyIncome': monthlyIncome, // Keep null if not available
       'monthlyExpenses': monthlyExpenses,
       'creditScore': (realData['creditScore'] as num?)?.toInt() ?? 720,
       'expensesSource': expensesSource,
@@ -294,10 +298,15 @@ class MockAnalysisService {
     final monthlyIncome = (userData['monthlyIncome'] as num?)?.toDouble(); // Allow null
     final monthlyExpenses = (userData['monthlyExpenses'] as num?)?.toDouble() ?? 201.89;
     
+    print('🔍 [DEBUG] _generateMetrics - Monthly income: ${monthlyIncome != null ? '\$${monthlyIncome.toStringAsFixed(2)}' : 'NULL'}');
+    print('🔍 [DEBUG] _generateMetrics - Total debt: \$${totalDebt.toStringAsFixed(2)}');
+    
     // Calculate debt-to-income ratio only if income is available
     final debtToIncomeRatio = (monthlyIncome != null && monthlyIncome > 0) 
         ? (totalDebt / (monthlyIncome * 12)) * 100 
         : null;
+    
+    print('🔍 [DEBUG] _generateMetrics - Debt-to-income ratio: ${debtToIncomeRatio != null ? '${debtToIncomeRatio.toStringAsFixed(1)}%' : 'NULL (will show Add Income to Calculate)'}');
     
     // Calculate savings from bank accounts
     final bankAccounts = userData['bankAccounts'] as List<Map<String, dynamic>>? ?? [];
@@ -314,12 +323,9 @@ class MockAnalysisService {
           'estimatedPayoffTime': strategy.contains('Avalanche') ? 18 : 22,
           'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
           'monthlyPaymentNeeded': 650.0,
+          // Always include this key so the UI can display "Add Income to Calculate" when null
+          'debtToIncomeRatio': debtToIncomeRatio,
         };
-        
-        // Only add debt-to-income ratio if income is available
-        if (debtToIncomeRatio != null) {
-          metrics['debtToIncomeRatio'] = debtToIncomeRatio;
-        }
         
         return metrics;
 
