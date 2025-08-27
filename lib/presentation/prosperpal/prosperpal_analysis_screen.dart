@@ -32,6 +32,14 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
     _loadAnalysis();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh analysis when user returns from other screens (like account management)
+    print('🔍 [DEBUG] didChangeDependencies - refreshing analysis data');
+    _loadAnalysis();
+  }
+
   Future<void> _loadAnalysis() async {
     print('🔍 [DEBUG] _loadAnalysis started');
     setState(() => _isLoading = true);
@@ -77,6 +85,13 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
         title: const Text('Financial Analysis'),
         backgroundColor: const Color(0xFF70A1C0),
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadAnalysis,
+            tooltip: 'Refresh Analysis',
+          ),
+        ],
       ),
       body: _isLoading
           ? _buildLoadingState(theme)
@@ -564,14 +579,14 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
       case 'debtToIncomeRatio': return 'Debt-to-Income';
       case 'estimatedPayoffTime': return 'Payoff Time';
       case 'totalInterestSavings': return 'Interest Savings';
-      case 'monthlyPaymentNeeded': return 'Monthly Payment';
+      case 'monthlyPaymentNeeded': return 'Recommended Monthly Payment';
       case 'currentSavings': return 'Current Savings';
       case 'targetAmount': return 'Target Amount';
       case 'progress': return 'Progress';
       case 'monthsToTarget': return 'Months to Target';
       case 'monthlyContribution': return 'Monthly Contribution';
       case 'monthlyIncome': return 'Monthly Income';
-      case 'monthlyExpenses': return 'Monthly Expenses';
+      case 'monthlyExpenses': return 'Current Monthly Payments';
       case 'surplus': return 'Monthly Surplus';
       case 'savingsRate': return 'Savings Rate';
       case 'potentialSavings': return 'Potential Savings';
@@ -580,6 +595,14 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
   }
 
   String _formatMetricValue(String key, dynamic value) {
+    // Handle null values (like missing debt-to-income ratio)
+    if (value == null) {
+      if (key.contains('debtToIncomeRatio') || key.contains('Debt-to-Income')) {
+        return 'Add Income to Calculate';
+      }
+      return 'N/A';
+    }
+    
     if (value is double) {
       if (key.contains('Ratio') || key.contains('Rate') || key.contains('Progress')) {
         return '${value.toStringAsFixed(1)}%';

@@ -1,4 +1,5 @@
 import '../../core/models/financial_analysis.dart';
+import 'financial_data_service.dart';
 
 class MockAnalysisService {
   static final MockAnalysisService _instance = MockAnalysisService._internal();
@@ -16,10 +17,15 @@ class MockAnalysisService {
       await Future.delayed(const Duration(seconds: 2));
       print('🔍 [DEBUG] Delay completed');
 
-      // Mock user data (in real implementation, this would come from user's accounts)
-      print('🔍 [DEBUG] Generating mock user data');
-      final userData = _generateMockUserData();
-      print('🔍 [DEBUG] Mock user data generated: ${userData.keys}');
+      // Get real user data from FinancialDataService
+      print('🔍 [DEBUG] Getting real user financial data');
+      final financialDataService = FinancialDataService();
+      final realUserData = await financialDataService.getUserFinancialData();
+      print('🔍 [DEBUG] Real user data retrieved: ${realUserData.keys}');
+      
+      // Merge real data with mock fallbacks
+      final userData = _mergeRealDataWithMockFallbacks(realUserData);
+      print('🔍 [DEBUG] Final user data prepared: ${userData.keys}');
       
       // Generate analysis based on goal and strategy
       print('🔍 [DEBUG] Generating insights');
@@ -54,27 +60,66 @@ class MockAnalysisService {
     }
   }
 
-  Map<String, dynamic> _generateMockUserData() {
+  /// Merge real user data with mock fallbacks for missing values
+  Map<String, dynamic> _mergeRealDataWithMockFallbacks(Map<String, dynamic> realData) {
+    print('🔍 [DEBUG] Merging real data with mock fallbacks');
+    
+    // Use real total debt if available, otherwise use mock value
+    final totalDebt = (realData['totalDebt'] as num?)?.toDouble() ?? 15420.50;
+    print('🔍 [DEBUG] Total debt: \$${totalDebt.toStringAsFixed(2)} (real: ${realData['totalDebt'] != null})');
+    
+    // Use real credit cards if available, otherwise use mock data
+    final creditCards = realData['creditCards'] as List<Map<String, dynamic>>? ?? _getMockCreditCards();
+    print('🔍 [DEBUG] Credit cards: ${creditCards.length} (real: ${(realData['creditCards'] as List?)?.isNotEmpty == true})');
+    
+    // Use real loans if available, otherwise use mock data
+    final loans = realData['loans'] as List<Map<String, dynamic>>? ?? _getMockLoans();
+    print('🔍 [DEBUG] Loans: ${loans.length} (real: ${(realData['loans'] as List?)?.isNotEmpty == true})');
+    
+    // Use real bank accounts if available, otherwise use mock data
+    final bankAccounts = realData['bankAccounts'] as List<Map<String, dynamic>>? ?? _getMockBankAccounts();
+    print('🔍 [DEBUG] Bank accounts: ${bankAccounts.length} (real: ${(realData['bankAccounts'] as List?)?.isNotEmpty == true})');
+    
+    // Use real monthly expenses if available, otherwise use mock value
+    final monthlyExpenses = (realData['monthlyExpenses'] as num?)?.toDouble() ?? 201.89;
+    final expensesSource = realData['expensesSource'] as String? ?? 'mock';
+    print('🔍 [DEBUG] Monthly expenses (debt payments): \$${monthlyExpenses.toStringAsFixed(2)} (source: $expensesSource)');
+    
     return {
-      'totalDebt': 15420.50,
-      'creditCards': [
-        {'name': 'Credit Card 1', 'balance': 3240.75, 'apr': 18.99, 'limit': 8000.0},
-        {'name': 'Credit Card 2', 'balance': 1890.25, 'apr': 15.99, 'limit': 15000.0},
-        {'name': 'Credit Card 3', 'balance': 2890.50, 'apr': 16.99, 'limit': 12000.0},
-      ],
-      'loans': [
-        {'name': 'Student Loan', 'balance': 7420.00, 'apr': 5.50, 'monthly': 180.0},
-        {'name': 'Car Loan', 'balance': 0.00, 'apr': 0.00, 'monthly': 0.0},
-      ],
-      'bankAccounts': [
-        {'name': 'Checking Account', 'balance': 2840.75, 'type': 'checking'},
-        {'name': 'Savings Account', 'balance': 12560.00, 'type': 'savings'},
-      ],
-      'monthlyIncome': 5200.00,
-      'monthlyExpenses': 3800.00,
-      'creditScore': 720,
+      'totalDebt': totalDebt,
+      'creditCards': creditCards,
+      'loans': loans,
+      'bankAccounts': bankAccounts,
+      'monthlyIncome': (realData['monthlyIncome'] as num?)?.toDouble() ?? 5200.0,
+      'monthlyExpenses': monthlyExpenses,
+      'creditScore': (realData['creditScore'] as num?)?.toInt() ?? 720,
+      'expensesSource': expensesSource,
     };
   }
+
+  List<Map<String, dynamic>> _getMockCreditCards() {
+    return [
+      {'name': 'Credit Card 1', 'balance': 3240.75, 'apr': 18.99, 'limit': 8000.0},
+      {'name': 'Credit Card 2', 'balance': 1890.25, 'apr': 15.99, 'limit': 15000.0},
+      {'name': 'Credit Card 3', 'balance': 2890.50, 'apr': 16.99, 'limit': 12000.0},
+    ];
+  }
+
+  List<Map<String, dynamic>> _getMockLoans() {
+    return [
+      {'name': 'Student Loan', 'balance': 7420.00, 'apr': 5.50, 'monthly': 180.0},
+      {'name': 'Car Loan', 'balance': 0.00, 'apr': 0.00, 'monthly': 0.0},
+    ];
+  }
+
+  List<Map<String, dynamic>> _getMockBankAccounts() {
+    return [
+      {'name': 'Checking Account', 'balance': 2840.75, 'type': 'checking'},
+      {'name': 'Savings Account', 'balance': 12560.00, 'type': 'savings'},
+    ];
+  }
+
+
 
   List<AnalysisInsight> _generateInsights(String goal, String strategy, Map<String, dynamic> userData) {
     final insights = <AnalysisInsight>[];
@@ -245,32 +290,65 @@ class MockAnalysisService {
   }
 
   Map<String, dynamic> _generateMetrics(String goal, String strategy, Map<String, dynamic> userData) {
+    final totalDebt = (userData['totalDebt'] as num?)?.toDouble() ?? 0.0;
+    final monthlyIncome = (userData['monthlyIncome'] as num?)?.toDouble(); // Allow null
+    final monthlyExpenses = (userData['monthlyExpenses'] as num?)?.toDouble() ?? 201.89;
+    
+    // Calculate debt-to-income ratio only if income is available
+    final debtToIncomeRatio = (monthlyIncome != null && monthlyIncome > 0) 
+        ? (totalDebt / (monthlyIncome * 12)) * 100 
+        : null;
+    
+    // Calculate savings from bank accounts
+    final bankAccounts = userData['bankAccounts'] as List<Map<String, dynamic>>? ?? [];
+    final currentSavings = bankAccounts.fold<double>(0.0, (sum, account) {
+      final balance = (account['balance'] as num?)?.toDouble() ?? 0.0;
+      return sum + (balance > 0 ? balance : 0.0); // Only count positive balances
+    });
+    
     switch (goal) {
       case 'Pay off debt':
-        return {
-          'totalDebt': 15420.0,
-          'debtToIncomeRatio': 24.6,
+        final metrics = {
+          'totalDebt': totalDebt,
+          'monthlyExpenses': monthlyExpenses,
           'estimatedPayoffTime': strategy.contains('Avalanche') ? 18 : 22,
           'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
           'monthlyPaymentNeeded': 650.0,
         };
+        
+        // Only add debt-to-income ratio if income is available
+        if (debtToIncomeRatio != null) {
+          metrics['debtToIncomeRatio'] = debtToIncomeRatio;
+        }
+        
+        return metrics;
 
       case 'Build emergency fund':
+        final targetAmount = monthlyExpenses * 6; // 6 months of expenses
+        final progress = targetAmount > 0 ? (currentSavings / targetAmount) * 100 : 0.0;
+        final surplus = (monthlyIncome ?? 5200.0) - monthlyExpenses; // Use fallback for surplus calculation
+        final monthsToTarget = surplus > 0 && progress < 100 ? ((targetAmount - currentSavings) / surplus).ceil() : 0;
+        
         return {
-          'currentSavings': 12560.0,
-          'targetAmount': 22800.0,
-          'progress': 55.1,
-          'monthsToTarget': 8,
-          'monthlyContribution': 800.0,
+          'currentSavings': currentSavings,
+          'monthlyExpenses': monthlyExpenses,
+          'targetAmount': targetAmount,
+          'progress': progress.clamp(0.0, 100.0),
+          'monthsToTarget': monthsToTarget,
+          'monthlyContribution': surplus * 0.6, // Suggest 60% of surplus for emergency fund
         };
 
       case 'Optimize budget':
+        final incomeForCalc = monthlyIncome ?? 5200.0; // Use fallback for budget calculations
+        final surplus = incomeForCalc - monthlyExpenses;
+        final savingsRate = incomeForCalc > 0 ? (surplus / incomeForCalc) * 100 : 0.0;
+        
         return {
-          'monthlyIncome': 5200.0,
-          'monthlyExpenses': 3800.0,
-          'surplus': 1400.0,
-          'savingsRate': 26.9,
-          'potentialSavings': 1800.0,
+          'monthlyIncome': incomeForCalc,
+          'monthlyExpenses': monthlyExpenses,
+          'surplus': surplus,
+          'savingsRate': savingsRate,
+          'potentialSavings': 1800.0, // Keep as estimate for now
         };
 
       default:
