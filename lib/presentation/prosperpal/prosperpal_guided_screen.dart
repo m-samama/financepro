@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
-import '../../core/services/prosperpal_mode_provider.dart';
+import 'prosperpal_analysis_screen.dart';
 
 class ProsperPalGuidedScreen extends StatefulWidget {
   const ProsperPalGuidedScreen({super.key});
@@ -208,7 +207,44 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
           Row(
             children: [
               ElevatedButton(
-                onPressed: () {},
+                onPressed: () {
+                  // Debug logging to trace the issue
+                  print('🔍 [DEBUG] Show Analysis button pressed');
+                  print('🔍 [DEBUG] Current goal: $_goal');
+                  print('🔍 [DEBUG] Current option: $_option');
+                  
+                  try {
+                    final goal = _goal ?? 'your finances';
+                    final strategy = _option ?? '';
+                    
+                    print('🔍 [DEBUG] Passing to analysis screen - Goal: "$goal", Strategy: "$strategy"');
+                    
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ProsperPalAnalysisScreen(
+                          goal: goal,
+                          strategy: strategy,
+                        ),
+                      ),
+                    );
+                    
+                    print('🔍 [DEBUG] Navigation completed successfully');
+                  } catch (e, stackTrace) {
+                    print('❌ [ERROR] Navigation failed: $e');
+                    print('❌ [ERROR] Stack trace: $stackTrace');
+                    
+                    // Show user-friendly error message
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to open analysis: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                },
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF70A1C0), foregroundColor: Colors.white),
                 child: const Text('Show Analysis'),
               ),
