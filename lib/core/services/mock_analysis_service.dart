@@ -317,16 +317,23 @@ class MockAnalysisService {
     
     switch (goal) {
       case 'Pay off debt':
+        // Order matters for grid placement (2 columns):
+        // 0: totalDebt (row1 col1)
+        // 1: monthlyExpenses / Current Monthly Payment (row1 col2)
+        // 2: estimatedPayoffTime (row2 col1)
+        // 3: monthlyPaymentNeeded / Recommended Monthly Payment (row2 col2)
+        // 4: totalInterestSavings (row3 col1)
+        // 5: debtToIncomeRatio (row3 col2)
         final metrics = {
           'totalDebt': totalDebt,
           'monthlyExpenses': monthlyExpenses,
           'estimatedPayoffTime': strategy.contains('Avalanche') ? 18 : 22,
-          'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
           'monthlyPaymentNeeded': 650.0,
+          'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
           // Always include this key so the UI can display "Add Income to Calculate" when null
           'debtToIncomeRatio': debtToIncomeRatio,
         };
-        
+
         return metrics;
 
       case 'Build emergency fund':
