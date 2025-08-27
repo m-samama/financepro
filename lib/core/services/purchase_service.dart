@@ -29,6 +29,7 @@ class PurchaseService {
   final ValueNotifier<List<String>> notFoundIds = ValueNotifier<List<String>>(<String>[]);
   final ValueNotifier<String?> infoMessage = ValueNotifier<String?>(null);
   final ValueNotifier<bool> promoOfferActive = ValueNotifier<bool>(false);
+  // final ValueNotifier<bool> isProcessingPurchase = ValueNotifier<bool>(false);
   String? _activePromoCode;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
 
@@ -265,8 +266,11 @@ class PurchaseService {
       print('❌ Purchase error: $e');
       _isRestoring = false; // Reset flag
       infoMessage.value = 'Purchase failed. Please try again.';
-      }
     }
+    
+    // Start purchase processing state with 5-second cooldown
+    // _startPurchaseProcessing();
+  }
 
   Future<void> restorePurchases() async {
     if (FirebaseAuth.instance.currentUser == null) {
@@ -691,6 +695,13 @@ class PurchaseService {
     final base64Regex = RegExp(r'^[A-Za-z0-9+/]*={0,2}$');
     return base64Regex.hasMatch(str.trim());
   }
+
+  // /// Sets purchase processing state and starts 5-second cooldown
+  // Future<void> _startPurchaseProcessing() async {
+  //   isProcessingPurchase.value = true;
+  //   await Future.delayed(const Duration(seconds: 5));
+  //   isProcessingPurchase.value = false;
+  // }
 
   Future<void> presentAppleRedemptionSheetIfAvailable() async {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
