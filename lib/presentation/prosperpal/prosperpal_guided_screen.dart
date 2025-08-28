@@ -102,8 +102,8 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
                       _bigOption('Build emergency fund'),
                       _bigOption('Optimize budget'),
                       _bigOption('Improve credit'),
-                      _bigOption('Plan investments'),
-                      _bigOption('Understand cash flow'),
+                      // _bigOption('Plan investments'), // Temporarily disabled - metrics need refinement
+                      // _bigOption('Understand cash flow'), // Temporarily disabled - metrics need refinement
                     ],
                   ),
 
@@ -154,10 +154,10 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
       case 'Improve credit':
         opts = ['Reduce utilization', 'On‑time automation', 'Dispute errors', 'Mix & age'];
         break;
-      case 'Plan investments':
-        opts = ['401(k) match first', 'Roth IRA focus', 'Target‑date funds', 'Index ETFs'];
-        break;
-      case 'Understand cash flow':
+      // case 'Plan investments': // Temporarily disabled
+      //   opts = ['401(k) match first', 'Roth IRA focus', 'Target‑date funds', 'Index ETFs'];
+      //   break;
+      // case 'Understand cash flow': // Temporarily disabled
       default:
         opts = ['Monthly view', 'Weekly view', 'By category', 'By merchant'];
         break;
