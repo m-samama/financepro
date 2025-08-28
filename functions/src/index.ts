@@ -146,7 +146,7 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   }
 });
 
-// Stubbed AI Insights function (returns canned data for now)
+// Stubbed AI Insights function (Vertex-call pattern; returns canned data for now)
 export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
@@ -162,31 +162,184 @@ export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) =
       return { success: false, message: "premium_required" };
     }
 
-    const { goal, strategy, preference } = request.data || {};
+    const { goal, strategy, preference, summary } = request.data || {};
     logger.info("generateAiInsights called", { uid, goal, strategy, preference });
 
-    // Return mock insights for now
-    const mockInsights = [
-      {
-        title: "Focus on High-Interest Debt",
-        description: "Prioritize paying off debts with the highest interest rates first to minimize total interest paid.",
-        impactScore: 8,
-        tags: ["strategy", "savings"]
-      },
-      {
-        title: "Increase Monthly Payments",
-        description: "Even small increases to your monthly payments can significantly reduce payoff time and interest costs.",
-        impactScore: 7,
-        tags: ["acceleration", "savings"]
-      }
-    ];
+    const safeSummary = {
+      totalDebt: Number(summary?.totalDebt ?? 0),
+      currentMonthlyPayments: Number(summary?.currentMonthlyPayments ?? 0),
+      recommendedMonthlyPayment: Number(summary?.recommendedMonthlyPayment ?? 0),
+      payoffTimeMonths: Number(summary?.payoffTimeMonths ?? 0),
+      interestSavingsDollars: Number(summary?.interestSavingsDollars ?? 0),
+      monthsSaved: Number(summary?.monthsSaved ?? 0),
+    };
 
-    return { success: true, insights: mockInsights };
-  } catch (e) {
-    logger.error("generateAiInsights error", e as any);
+    // Vertex AI configuration
+    const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "finance-tracker-pro1";
+    const location = "global";
+    const url = `https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/${model}:generateContent`;
+    
+    // Use Gemini 2.5 Flash - most widely available
+    const model = process.env.VERTEX_MODEL || "gemini-2.5-flash-lite";
+    
+    logger.info("Vertex AI configuration", { projectId, location, model });
+
+    // Get authentication
+    const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+    const client = await auth.getClient();
+    const accessToken = await client.getAccessToken();
+
+    
+    logger.info("Making request to URL", { url });
+
+    // Keep the same request body format you have
+    const body = {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text:
+                `You are a debt payoff coach. Be concise and practical. Return strict JSON only.\n` +
+                `Goal: ${goal || "Pay off debt"}\n` +
+                `Strategy: ${strategy || "Avalanche (highest APR)"}\n` +
+                `Preference: ${preference || "faster"}\n` +
+                `Summary (numbers only): ${JSON.stringify(safeSummary)}\n` +
+                `Return JSON exactly like {"insights": [{"title": "string", "description": "string", "impactScore": 0, "tags": ["string"]}]} with 2-3 items and keep descriptions <= 2 sentences.`,
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 512,
+        responseMimeType: "application/json",
+      },
+    };
+
+    logger.info("Request body prepared", { 
+      contentLength: JSON.stringify(body).length,
+      hasAccessToken: !!accessToken.token 
+    });
+
+    const fetchOptions = {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    };
+
+    let res;
+    try {
+      // Add timeout handling
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+      
+      res = await fetch(url, {
+        ...fetchOptions,
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
+      logger.info("Vertex API response", { status: res.status, ok: res.ok });
+      
+    } catch (fetchError: any) {
+      logger.error("Fetch error", { 
+        error: fetchError.message, 
+        name: fetchError.name,
+        stack: fetchError.stack 
+      });
+      return { success: false, message: "network_error" };
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      logger.error("Vertex call failed", { 
+        status: res.status, 
+        statusText: res.statusText,
+        responseText: text.substring(0, 500) // Log first 500 chars
+      });
+      
+      // More specific error messages
+      if (res.status === 401) {
+        return { success: false, message: "auth_error" };
+      } else if (res.status === 403) {
+        return { success: false, message: "permission_error" };
+      } else if (res.status === 404) {
+        return { success: false, message: "model_not_found" };
+      } else {
+        return { success: false, message: `vertex_error_${res.status}` };
+      }
+    }
+
+    const json = (await res.json()) as any;
+    logger.info("Vertex response structure", { 
+      hasCandidates: !!json.candidates,
+      candidatesLength: json.candidates?.length || 0,
+      firstCandidate: json.candidates?.[0] ? Object.keys(json.candidates[0]) : null
+    });
+
+    // Handle the response
+    const candidates = json?.candidates || [];
+    if (candidates.length === 0) {
+      logger.warn("No candidates in Vertex response", { response: json });
+      return { success: false, message: "no_response" };
+    }
+
+    const text = candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    logger.info("Vertex response text", { 
+      textLength: text.length, 
+      textPreview: text.substring(0, 100) 
+    });
+
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+      logger.info("Successfully parsed Vertex JSON", { 
+        hasInsights: !!parsed.insights,
+        insightsCount: parsed.insights?.length || 0
+      });
+    } catch (parseError) {
+      logger.warn("Failed to parse Vertex JSON", { 
+        parseError: parseError.message,
+        textSnippet: text.slice(0, 200) 
+      });
+      // Return fallback insights instead of empty
+      parsed = { 
+        insights: [
+          {
+            title: "Focus on High-Interest Debt",
+            description: "Prioritize paying off debts with the highest interest rates first to minimize total interest paid.",
+            impactScore: 8,
+            tags: ["strategy", "savings"]
+          },
+          {
+            title: "Increase Monthly Payments",
+            description: "Even small increases to your monthly payments can significantly reduce payoff time and interest costs.",
+            impactScore: 7,
+            tags: ["acceleration", "savings"]
+          }
+        ]
+      };
+    }
+
+    const insights = Array.isArray(parsed.insights) ? parsed.insights.slice(0, 4) : [];
+    logger.info("Returning insights", { insightsCount: insights.length });
+    
+    return { success: true, insights };
+
+  } catch (error: any) {
+    logger.error("generateAiInsights unexpected error", { 
+      error: error.message,
+      stack: error.stack,
+      name: error.name
+    });
     return { success: false, message: "internal_error" };
   }
 });
+
 
 // Apple verification (App Store): expects app to pass appStoreReceipt string.
 async function verifyApple(appStoreReceipt: string, productId: string, isSubscription: boolean): Promise<{verified: boolean; originalTransactionId?: string}> {
