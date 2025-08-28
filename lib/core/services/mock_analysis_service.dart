@@ -209,6 +209,101 @@ class MockAnalysisService {
           ),
         ]);
         break;
+      case 'Improve credit':
+        if (strategy.contains('Dispute errors')) {
+          insights.addAll([
+            AnalysisInsight(
+              title: 'Credit Report Accuracy',
+              description: 'Disputing errors on your credit report can quickly improve your score by removing inaccurate negative information.',
+              type: InsightType.opportunity,
+              impactScore: 85.0,
+            ),
+            AnalysisInsight(
+              title: 'Documentation Process',
+              description: 'Keep detailed records of all disputes and follow up regularly to ensure errors are corrected.',
+              type: InsightType.positive,
+              impactScore: 70.0,
+            ),
+          ]);
+        } else if (strategy.contains('Reduce utilization')) {
+          insights.addAll([
+            AnalysisInsight(
+              title: 'Utilization Impact',
+              description: 'Credit utilization below 30% significantly improves your score, with under 10% being optimal.',
+              type: InsightType.opportunity,
+              impactScore: 90.0,
+            ),
+            AnalysisInsight(
+              title: 'Payment Timing',
+              description: 'Making payments before statement dates helps maintain lower reported utilization ratios.',
+              type: InsightType.positive,
+              impactScore: 75.0,
+            ),
+          ]);
+        } else if (strategy.contains('On-time automation')) {
+          insights.addAll([
+            AnalysisInsight(
+              title: 'Payment History Priority',
+              description: 'Payment history accounts for 35% of your credit score, making automation essential for improvement.',
+              type: InsightType.opportunity,
+              impactScore: 95.0,
+            ),
+            AnalysisInsight(
+              title: 'Consistency Benefits',
+              description: 'Automated payments ensure you never miss a due date and build positive payment history.',
+              type: InsightType.positive,
+              impactScore: 85.0,
+            ),
+          ]);
+        } else {
+          insights.addAll([
+            AnalysisInsight(
+              title: 'Credit Building Strategy',
+              description: 'Focus on payment history, utilization ratios, and account age to improve your credit score.',
+              type: InsightType.opportunity,
+              impactScore: 80.0,
+            ),
+            AnalysisInsight(
+              title: 'Timeline Expectations',
+              description: 'Credit improvements typically show results within 3-6 months of consistent positive habits.',
+              type: InsightType.positive,
+              impactScore: 70.0,
+            ),
+          ]);
+        }
+        break;
+      case 'Plan investments':
+        insights.addAll([
+          AnalysisInsight(
+            title: 'Investment Foundation',
+            description: 'A solid emergency fund and manageable debt create the foundation for successful investing.',
+            type: InsightType.opportunity,
+            impactScore: 85.0,
+          ),
+          AnalysisInsight(
+            title: 'Long-term Growth',
+            description: 'Time in the market beats timing the market - consistent investing builds wealth over time.',
+            type: InsightType.positive,
+            impactScore: 80.0,
+          ),
+        ]);
+        break;
+      case 'Understand cash flow':
+        insights.addAll([
+          AnalysisInsight(
+            title: 'Cash Flow Visibility',
+            description: 'Understanding when money comes in and goes out helps you plan and avoid financial stress.',
+            type: InsightType.opportunity,
+            impactScore: 75.0,
+          ),
+          AnalysisInsight(
+            title: 'Predictable Patterns',
+            description: 'Identifying recurring patterns helps you prepare for seasonal changes and plan ahead.',
+            type: InsightType.positive,
+            impactScore: 70.0,
+          ),
+        ]);
+        break;
     }
 
     return insights;
@@ -301,6 +396,125 @@ class MockAnalysisService {
           ),
         ]);
         break;
+      case 'Improve credit':
+        if (strategy.contains('Dispute errors')) {
+          recommendations.addAll([
+            Recommendation(
+              title: 'File Credit Report Disputes',
+              description: 'Request free credit reports and dispute any errors you find with all three bureaus.',
+              action: 'Download reports from annualcreditreport.com',
+              priority: Priority.high,
+              estimatedSavings: 0.0,
+              timeframeDays: 7,
+            ),
+            Recommendation(
+              title: 'Track Dispute Progress',
+              description: 'Follow up on disputes within 30 days and maintain documentation of all correspondence.',
+              action: 'Set calendar reminders for dispute follow-ups',
+              priority: Priority.high,
+              estimatedSavings: 0.0,
+              timeframeDays: 30,
+            ),
+          ]);
+        } else if (strategy.contains('Reduce utilization')) {
+          recommendations.addAll([
+            Recommendation(
+              title: 'Lower Credit Card Balances',
+              description: 'Pay down credit card balances to below 30% of your limits, aiming for under 10%.',
+              action: 'Pay extra toward highest utilization cards',
+              priority: Priority.high,
+              estimatedSavings: 0.0,
+              timeframeDays: 60,
+            ),
+            Recommendation(
+              title: 'Strategic Payment Timing',
+              description: 'Make payments before statement closing dates to report lower balances.',
+              action: 'Schedule payments 3-5 days before statement dates',
+              priority: Priority.medium,
+              estimatedSavings: 0.0,
+              timeframeDays: 14,
+            ),
+          ]);
+        } else if (strategy.contains('On-time automation')) {
+          recommendations.addAll([
+            Recommendation(
+              title: 'Set Up Automatic Payments',
+              description: 'Enable autopay for at least minimum payments on all credit accounts.',
+              action: 'Configure autopay on all credit accounts',
+              priority: Priority.high,
+              estimatedSavings: 0.0,
+              timeframeDays: 3,
+            ),
+            Recommendation(
+              title: 'Payment Alerts',
+              description: 'Set up account alerts to monitor payment confirmations and account activity.',
+              action: 'Enable payment and balance alerts',
+              priority: Priority.medium,
+              estimatedSavings: 0.0,
+              timeframeDays: 7,
+            ),
+          ]);
+        } else {
+          recommendations.addAll([
+            Recommendation(
+              title: 'Monitor Credit Score',
+              description: 'Check your credit score monthly to track progress and identify changes.',
+              action: 'Sign up for free credit monitoring',
+              priority: Priority.medium,
+              estimatedSavings: 0.0,
+              timeframeDays: 7,
+            ),
+            Recommendation(
+              title: 'Keep Accounts Open',
+              description: 'Avoid closing old credit cards as this can hurt your credit history length.',
+              action: 'Review account closure decisions carefully',
+              priority: Priority.low,
+              estimatedSavings: 0.0,
+              timeframeDays: 0,
+            ),
+          ]);
+        }
+        break;
+      case 'Plan investments':
+        recommendations.addAll([
+          Recommendation(
+            title: 'Build Emergency Fund First',
+            description: 'Ensure you have 3-6 months of expenses saved before investing significant amounts.',
+            action: 'Complete emergency fund before investing',
+            priority: Priority.high,
+            estimatedSavings: 0.0,
+            timeframeDays: 180,
+          ),
+          Recommendation(
+            title: 'Start with Index Funds',
+            description: 'Begin with low-cost, diversified index funds for broad market exposure.',
+            action: 'Research and invest in broad market index funds',
+            priority: Priority.medium,
+            estimatedSavings: 0.0,
+            timeframeDays: 30,
+          ),
+        ]);
+        break;
+      case 'Understand cash flow':
+        recommendations.addAll([
+          Recommendation(
+            title: 'Track Income and Expenses',
+            description: 'Monitor all money coming in and going out for at least one full month.',
+            action: 'Use app or spreadsheet to track cash flow',
+            priority: Priority.high,
+            estimatedSavings: 0.0,
+            timeframeDays: 30,
+          ),
+          Recommendation(
+            title: 'Create Cash Flow Calendar',
+            description: 'Map out when bills are due and when income arrives to optimize timing.',
+            action: 'Build monthly cash flow calendar',
+            priority: Priority.medium,
+            estimatedSavings: 0.0,
+            timeframeDays: 14,
+          ),
+        ]);
+        break;
     }
 
     return recommendations;
@@ -376,8 +590,75 @@ class MockAnalysisService {
           'potentialSavings': 1800.0, // Keep as estimate for now
         };
 
+      case 'Improve credit':
+        // For credit improvement, show utilization and payment metrics
+        final creditCards = userData['creditCards'] as List<Map<String, dynamic>>? ?? [];
+        double totalBalance = 0.0;
+        double totalLimit = 0.0;
+        
+        for (final card in creditCards) {
+          totalBalance += (card['balance'] as num?)?.toDouble() ?? 0.0;
+          totalLimit += (card['limit'] as num?)?.toDouble() ?? 0.0;
+        }
+        
+        final utilizationRate = totalLimit > 0 ? (totalBalance / totalLimit) * 100 : 0.0;
+        final targetUtilization = 30.0; // Target under 30%
+        final amountToPayDown = totalLimit > 0 ? ((utilizationRate - targetUtilization) / 100 * totalLimit).clamp(0.0, totalBalance) : 0.0;
+        
+        return {
+          'currentUtilization': utilizationRate,
+          'targetUtilization': targetUtilization,
+          'totalBalance': totalBalance,
+          'totalLimit': totalLimit,
+          'amountToPayDown': amountToPayDown,
+          'estimatedScoreImprovement': amountToPayDown > 0 ? 25.0 : 10.0, // Estimated points improvement
+        };
+
+      case 'Plan investments':
+        final incomeForCalc = monthlyIncome ?? 5200.0;
+        final emergencyFundTarget = monthlyExpenses * 6;
+        final currentSavings = (userData['bankAccounts'] as List<Map<String, dynamic>>?)
+            ?.fold(0.0, (sum, account) => sum + ((account['balance'] as num?)?.toDouble() ?? 0.0)) ?? 0.0;
+        final hasEmergencyFund = currentSavings >= emergencyFundTarget;
+        final surplus = incomeForCalc - monthlyExpenses;
+        final recommendedInvestment = hasEmergencyFund ? surplus * 0.8 : 0.0; // 80% of surplus if emergency fund is complete
+        
+        return {
+          'monthlyIncome': incomeForCalc,
+          'monthlyExpenses': monthlyExpenses,
+          'emergencyFundStatus': hasEmergencyFund ? 'Complete' : 'In Progress',
+          'currentSavings': currentSavings,
+          'emergencyFundTarget': emergencyFundTarget,
+          'recommendedMonthlyInvestment': recommendedInvestment,
+          'projectedAnnualReturn': recommendedInvestment * 12 * 0.07, // Assume 7% annual return
+        };
+
+      case 'Understand cash flow':
+        final incomeForCalc = monthlyIncome ?? 5200.0;
+        final surplus = incomeForCalc - monthlyExpenses;
+        final cashFlowRatio = incomeForCalc > 0 ? (surplus / incomeForCalc) * 100 : 0.0;
+        final minimumCashFlow = monthlyExpenses * 0.1; // 10% of expenses as minimum cash buffer
+        
+        return {
+          'monthlyIncome': incomeForCalc,
+          'monthlyExpenses': monthlyExpenses,
+          'netCashFlow': surplus,
+          'cashFlowRatio': cashFlowRatio,
+          'minimumBuffer': minimumCashFlow,
+          'bufferStatus': surplus >= minimumCashFlow ? 'Healthy' : 'Low',
+          'daysOfExpensesCovered': surplus > 0 ? (surplus / (monthlyExpenses / 30)) : 0.0,
+        };
+
       default:
-        return {};
+        // Fallback metrics for any unhandled cases
+        final incomeForCalc = monthlyIncome ?? 5200.0;
+        return {
+          'monthlyIncome': incomeForCalc,
+          'monthlyExpenses': monthlyExpenses,
+          'netCashFlow': incomeForCalc - monthlyExpenses,
+          'goal': goal,
+          'strategy': strategy,
+        };
     }
   }
 }
