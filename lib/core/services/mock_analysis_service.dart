@@ -36,8 +36,13 @@ class MockAnalysisService {
       final recommendations = _generateRecommendations(goal, strategy, userData);
       print('🔍 [DEBUG] Generated ${recommendations.length} recommendations');
       
+      // Compute payoff months using the same logic as the repayment timeline
+      print('🔍 [DEBUG] Computing payoff months for strategy: "$strategy"');
+      final payoffMonths = await financialDataService.getPayoffMonthsForStrategy(strategy);
+      print('🔍 [DEBUG] Payoff months resolved: $payoffMonths');
+
       print('🔍 [DEBUG] Generating metrics');
-      final metrics = _generateMetrics(goal, strategy, userData);
+      final metrics = await _generateMetrics(goal, strategy, userData, payoffMonths);
       print('🔍 [DEBUG] Generated metrics: ${metrics.keys}');
 
       print('🔍 [DEBUG] Creating FinancialAnalysis object');
@@ -293,7 +298,7 @@ class MockAnalysisService {
     return recommendations;
   }
 
-  Map<String, dynamic> _generateMetrics(String goal, String strategy, Map<String, dynamic> userData) {
+  Future<Map<String, dynamic>> _generateMetrics(String goal, String strategy, Map<String, dynamic> userData, int payoffMonths) async {
     final totalDebt = (userData['totalDebt'] as num?)?.toDouble() ?? 0.0;
     final monthlyIncome = (userData['monthlyIncome'] as num?)?.toDouble(); // Allow null
     final monthlyExpenses = (userData['monthlyExpenses'] as num?)?.toDouble() ?? 201.89;
@@ -317,23 +322,21 @@ class MockAnalysisService {
     
     switch (goal) {
       case 'Pay off debt':
-        // Order matters for grid placement (2 columns):
-        // 0: totalDebt (row1 col1)
-        // 1: monthlyExpenses / Current Monthly Payment (row1 col2)
-        // 2: estimatedPayoffTime (row2 col1)
-        // 3: monthlyPaymentNeeded / Recommended Monthly Payment (row2 col2)
-        // 4: totalInterestSavings (row3 col1)
-        // 5: debtToIncomeRatio (row3 col2)
-        final metrics = {
+        // Compute recommended payment (Hybrid)
+        double recommendedPayment = 650.0;
+        try {
+          final financialDataService = FinancialDataService();
+          recommendedPayment = await financialDataService.getRecommendedMonthlyPayment(strategy);
+        } catch (_) {}
+
+        final metrics = <String, dynamic>{
           'totalDebt': totalDebt,
           'monthlyExpenses': monthlyExpenses,
-          'estimatedPayoffTime': strategy.contains('Avalanche') ? 18 : 22,
-          'monthlyPaymentNeeded': 650.0,
+          'estimatedPayoffTime': payoffMonths,
+          'monthlyPaymentNeeded': recommendedPayment,
           'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
-          // Always include this key so the UI can display "Add Income to Calculate" when null
           'debtToIncomeRatio': debtToIncomeRatio,
         };
-
         return metrics;
 
       case 'Build emergency fund':

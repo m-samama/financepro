@@ -1,5 +1,7 @@
 import '../services/account_storage_service.dart';
 import '../services/transaction_service.dart';
+import 'debt_repayment_calculator.dart';
+import 'dart:math' as math;
 
 /// Service to extract and calculate financial metrics from user's account data
 class FinancialDataService {
@@ -253,6 +255,123 @@ class FinancialDataService {
     } catch (e) {
       print('❌ [ERROR] Error getting monthly income: $e');
       return null;
+    }
+  }
+
+  /// Compute payoff time (in months) using the same logic as the repayment timeline widget
+  /// Strategy mapping:
+  /// - 'Avalanche (highest APR)' -> 'Avalanche Method'
+  /// - 'Snowball (smallest balance)' -> 'Snowball Method'
+  /// - 'Fixed Amount' -> 'Fixed Amount'
+  /// - otherwise -> 'Minimum Payment'
+  Future<int> getPayoffMonthsForStrategy(String strategyLabel) async {
+    try {
+      final creditCards = await AccountStorageService.getAccountsByType('Credit Card');
+      if (creditCards.isEmpty) {
+        return 0;
+      }
+
+      // Calculate combined strategies using raw credit card data
+      final strategies = DebtRepaymentCalculator.calculateCombinedRepaymentStrategies(
+        creditCards: creditCards,
+      );
+
+      final mapped = _mapStrategyLabel(strategyLabel);
+      final points = strategies[mapped];
+      if (points == null || points.isEmpty) {
+        // Fallback: find max month across all strategies
+        int rawMax = 0;
+        for (final list in strategies.values) {
+          if (list.isNotEmpty) {
+            final m = list.last.month; // raw months in 6-month steps
+            if (m > rawMax) rawMax = m;
+          }
+        }
+        final displayMax = rawMax < 6 ? rawMax : (rawMax / 6).round();
+        return displayMax;
+      }
+      final raw = points.last.month; // raw months in 6-month steps
+      final display = raw < 6 ? raw : (raw / 6).round();
+      return display;
+    } catch (e, _) {
+      return 0;
+    }
+  }
+
+  String _mapStrategyLabel(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('avalanche')) return 'Avalanche Method';
+    if (l.contains('snowball')) return 'Snowball Method';
+    if (l.contains('fixed')) return 'Fixed Amount';
+    return 'Minimum Payment';
+  }
+
+  /// Compute a Hybrid recommended monthly payment:
+  /// - P_time: payment needed to reach a target payoff time (75% of current payoff, clamped 12–60 display months)
+  /// - P_afford: minPayment + 60% of surplus (if income known)
+  /// - Return: if income known -> max(minPayment, min(P_time, P_afford)); else -> max(minPayment, P_time)
+  Future<double> getRecommendedMonthlyPayment(String strategyLabel) async {
+    try {
+      // Aggregate credit card data
+      final cards = await AccountStorageService.getAccountsByType('Credit Card');
+      if (cards.isEmpty) return 0.0;
+      final agg = DebtRepaymentCalculator.aggregateCreditCards(cards);
+      final double balance = (agg['totalBalance'] as num).toDouble();
+      final double apr = (agg['weightedInterestRate'] as num).toDouble();
+      final double minPayment = (agg['totalMinimumPayment'] as num).toDouble();
+      final double r = apr / 12 / 100; // monthly rate
+
+      // Current payoff (display months) and target (display months)
+      final currentDisplayMonths = await getPayoffMonthsForStrategy(strategyLabel);
+      final targetDisplayMonths = currentDisplayMonths <= 0
+          ? 24
+          : currentDisplayMonths.clamp(12, 60) * 0.75;
+      final int targetDisplayRounded = targetDisplayMonths.round().clamp(12, 60);
+      final int targetRawMonths = targetDisplayRounded < 6 ? targetDisplayRounded : targetDisplayRounded * 6;
+
+      // P_time: payment to hit target payoff
+      double pTime;
+      if (targetRawMonths <= 0) {
+        pTime = minPayment;
+      } else if (r > 0) {
+        final denom = 1 - (math.pow(1 + r, -targetRawMonths));
+        pTime = denom <= 0 ? minPayment : balance * r / denom;
+      } else {
+        pTime = balance / targetRawMonths;
+      }
+
+      // P_afford if income known
+      double? pAfford;
+      final monthlyIncome = await _getMonthlyIncome();
+      if (monthlyIncome != null && monthlyIncome > 0) {
+        final monthlyExpenses = await _calculateMonthlyExpenses();
+        final surplus = monthlyIncome - monthlyExpenses;
+        pAfford = minPayment + (surplus > 0 ? 0.6 * surplus : 0.0);
+      }
+
+      double recommended;
+      if (pAfford != null) {
+        recommended = math.max(minPayment, math.min(pTime, pAfford));
+      } else {
+        recommended = math.max(minPayment, pTime);
+      }
+
+      // Ensure recommendation is meaningfully above current monthly payments
+      final currentMonthlyPayments = await _calculateMonthlyExpenses();
+      final baseline = math.max(minPayment, currentMonthlyPayments);
+      final boost = math.max(25.0, baseline * 0.10); // at least $25 or 10%
+      if (!recommended.isFinite || recommended <= 0) {
+        recommended = baseline + boost;
+      } else {
+        recommended = math.max(recommended, baseline + boost);
+      }
+
+      // Round up to the nearest $5 for cleaner UX
+      recommended = (recommended / 5.0).ceil() * 5.0;
+
+      return recommended;
+    } catch (_) {
+      return 0.0;
     }
   }
 
