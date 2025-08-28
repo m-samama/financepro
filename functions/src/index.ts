@@ -146,7 +146,7 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   }
 });
 
-// Stubbed AI Insights function (Vertex-call pattern; returns canned data for now)
+// Stubbed AI Insights function (returns canned data for now)
 export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
@@ -162,97 +162,26 @@ export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) =
       return { success: false, message: "premium_required" };
     }
 
-    const { goal, strategy, preference, summary } = request.data || {};
+    const { goal, strategy, preference } = request.data || {};
     logger.info("generateAiInsights called", { uid, goal, strategy, preference });
 
-    // In production, compute the summary server-side. For now, sanitize client-provided aggregates.
-    const safeSummary = {
-      totalDebt: Number(summary?.totalDebt ?? 0),
-      currentMonthlyPayments: Number(summary?.currentMonthlyPayments ?? 0),
-      recommendedMonthlyPayment: Number(summary?.recommendedMonthlyPayment ?? 0),
-      payoffTimeMonths: Number(summary?.payoffTimeMonths ?? 0),
-      interestSavingsDollars: Number(summary?.interestSavingsDollars ?? 0),
-      monthsSaved: Number(summary?.monthsSaved ?? 0),
-    };
-
-    // Vertex AI call (Gemini 1.5 Flash)
-    const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "finance-tracker-pro1";
-    const location = process.env.VERTEX_LOCATION || "us-central1";
-    const model = process.env.VERTEX_MODEL || "gemini-1.5-flash-001";
-
-    const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
-    const client = await auth.getClient();
-    const accessToken = await client.getAccessToken();
-
-    const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/${model}:generateContent`;
-
-    const systemInstruction = "You are a debt payoff coach. Be concise and practical. Return strict JSON only.";
-    const schema = {
-      insights: [
-        {
-          title: "string",
-          description: "string",
-          impactScore: 0,
-          tags: ["string"]
-        }
-      ]
-    };
-
-    const body = {
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text:
-                `${systemInstruction}\n` +
-                `Goal: ${goal || "Pay off debt"}\n` +
-                `Strategy: ${strategy || "Avalanche (highest APR)"}\n` +
-                `Preference: ${preference || "faster"}\n` +
-                `Summary (numbers only): ${JSON.stringify(safeSummary)}\n` +
-                `Return JSON exactly like ${JSON.stringify(schema)} with 2-3 items and keep descriptions <= 2 sentences.`,
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 512,
-        response_mime_type: "application/json",
+    // Return mock insights for now
+    const mockInsights = [
+      {
+        title: "Focus on High-Interest Debt",
+        description: "Prioritize paying off debts with the highest interest rates first to minimize total interest paid.",
+        impactScore: 8,
+        tags: ["strategy", "savings"]
       },
-    } as any;
+      {
+        title: "Increase Monthly Payments",
+        description: "Even small increases to your monthly payments can significantly reduce payoff time and interest costs.",
+        impactScore: 7,
+        tags: ["acceleration", "savings"]
+      }
+    ];
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${accessToken.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      // @ts-ignore
-      timeout: 20000,
-    });
-
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      logger.error("Vertex call failed", { status: res.status, text });
-      return { success: false, message: "vertex_error" };
-    }
-
-    const json = (await res.json()) as any;
-    // Vertex response should contain candidates[0].content.parts[0].text with JSON
-    const candidates = json?.candidates || [];
-    const text = candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    let parsed: any;
-    try {
-      parsed = JSON.parse(text);
-    } catch (e) {
-      logger.warn("Failed to parse Vertex JSON text; falling back", { textSnippet: String(text)?.slice(0, 120) });
-      parsed = { insights: [] };
-    }
-
-    const insights = Array.isArray(parsed.insights) ? parsed.insights.slice(0, 4) : [];
-    return { success: true, insights };
+    return { success: true, insights: mockInsights };
   } catch (e) {
     logger.error("generateAiInsights error", e as any);
     return { success: false, message: "internal_error" };
