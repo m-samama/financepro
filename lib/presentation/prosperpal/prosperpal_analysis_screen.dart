@@ -686,6 +686,29 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
     return '${dateTime.month}/${dateTime.day}/${dateTime.year} at ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
 
+  // Helper method to format money values with commas
+  String _formatMoneyWithCommas(double value) {
+    // Convert to string with 2 decimal places
+    String numStr = value.toStringAsFixed(2);
+    
+    // Split into integer and decimal parts
+    List<String> parts = numStr.split('.');
+    String integerPart = parts[0];
+    String decimalPart = parts[1];
+    
+    // Add commas to integer part (every 3 digits from right)
+    String formattedInteger = '';
+    for (int i = 0; i < integerPart.length; i++) {
+      if (i > 0 && (integerPart.length - i) % 3 == 0) {
+        formattedInteger += ',';
+      }
+      formattedInteger += integerPart[i];
+    }
+    
+    // Return formatted string
+    return '\$$formattedInteger.$decimalPart';
+  }
+
   String _formatMetricKey(String key) {
     switch (key) {
       case 'totalDebt': return 'Total Debt';
@@ -720,10 +743,13 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
     if (value is double) {
       if (key.contains('Ratio') || key.contains('Rate') || key.contains('Progress')) {
         return '${value.toStringAsFixed(1)}%';
-      } else if (key.contains('Savings') || key.contains('Debt') || key.contains('Amount') || 
-                 key.contains('Income') || key.contains('Expenses') || key.contains('Surplus') ||
-                 key.contains('Contribution')) {
-        return '\$${value.toStringAsFixed(0)}';
+      } else if (key == 'totalDebt' || key == 'currentSavings' || 
+                 key == 'monthlyPaymentNeeded' || key == 'totalInterestSavings' ||
+                 key == 'targetAmount' || key == 'monthlyContribution' || 
+                 key == 'monthlyIncome' || key == 'monthlyExpenses' || 
+                 key == 'surplus' || key == 'potentialSavings') {
+        // Use comma formatting for specific money cases
+        return _formatMoneyWithCommas(value);
       } else if (key.contains('Time') || key.contains('Months')) {
         return '${value.toInt()} months';
       }
@@ -772,5 +798,6 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
       case Priority.medium: return Colors.orange;
       case Priority.low: return Colors.green;
     }
+      }
   }
-}
+  
