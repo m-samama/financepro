@@ -14,6 +14,7 @@ class ProsperPalGuidedScreen extends StatefulWidget {
 class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
   String? _goal;
   String? _option;
+  String _preference = 'faster'; // 'faster' | 'affordable'
   bool _showResult = false;
 
   @override
@@ -174,6 +175,24 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
             onSelected: (_) => setState(() { _option = o; _showResult = true; }),
           )).toList(),
         ),
+        SizedBox(height: 1.5.h),
+        Text('Preference', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+        SizedBox(height: 0.6.h),
+        Wrap(
+          spacing: 2.w,
+          children: [
+            ChoiceChip(
+              label: const Text('Faster payoff'),
+              selected: _preference == 'faster',
+              onSelected: (_) => setState(() => _preference = 'faster'),
+            ),
+            ChoiceChip(
+              label: const Text('More affordable'),
+              selected: _preference == 'affordable',
+              onSelected: (_) => setState(() => _preference = 'affordable'),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -225,6 +244,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
                         builder: (context) => ProsperPalAnalysisScreen(
                           goal: goal,
                           strategy: strategy,
+                          preference: _preference,
                         ),
                       ),
                     );

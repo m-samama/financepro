@@ -8,11 +8,13 @@ import '../../core/services/mock_analysis_service.dart';
 class ProsperPalAnalysisScreen extends StatefulWidget {
   final String goal;
   final String strategy;
+  final String? preference; // 'faster' | 'affordable'
 
   const ProsperPalAnalysisScreen({
     super.key,
     required this.goal,
     required this.strategy,
+    this.preference,
   });
 
   @override
@@ -339,8 +341,32 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         SizedBox(height: 1.5.h),
-        ...analysis.insights.map((insight) => _buildInsightCard(theme, insight)),
+        if (analysis.insights.isEmpty)
+          _buildAiInsightsLoader(theme)
+        else
+          ...analysis.insights.map((insight) => _buildInsightCard(theme, insight)),
       ],
+    );
+  }
+
+  Widget _buildAiInsightsLoader(ThemeData theme) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(3.w),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 2.w),
+          Expanded(
+            child: Text('Generating insights…', style: theme.textTheme.bodySmall),
+          ),
+        ],
+      ),
     );
   }
 

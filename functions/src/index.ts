@@ -146,6 +146,59 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   }
 });
 
+// Stubbed AI Insights function (Vertex-call pattern; returns canned data for now)
+export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    return {success: false, message: "unauthenticated"};
+  }
+
+  try {
+    // Check premium entitlement
+    const userDoc = await admin.firestore().collection("users").doc(uid).get();
+    const ent = userDoc.data()?.entitlements || {};
+    const isPremium = ent.premium === true || ent?.subscription?.active === true;
+    if (!isPremium) {
+      return {success: false, message: "premium_required"};
+    }
+
+    const {goal, strategy, preference, summary} = request.data || {};
+    logger.info("generateAiInsights called", {uid, goal, strategy, preference});
+
+    // TODO: In production, reconstruct the summary server-side instead of trusting client
+    const safeSummary = {
+      totalDebt: Number(summary?.totalDebt ?? 0),
+      currentMonthlyPayments: Number(summary?.currentMonthlyPayments ?? 0),
+      recommendedMonthlyPayment: Number(summary?.recommendedMonthlyPayment ?? 0),
+      payoffTimeMonths: Number(summary?.payoffTimeMonths ?? 0),
+      interestSavingsDollars: Number(summary?.interestSavingsDollars ?? 0),
+      monthsSaved: Number(summary?.monthsSaved ?? 0),
+    };
+
+    logger.info("insights: using stubbed provider", {safeSummary});
+
+    const insights = [
+      {
+        title: "Accelerate your payoff",
+        description: "Channel extra funds to the highest APR balance to shave months off repayment.",
+        impactScore: 82,
+        tags: ["strategy", "avalanche", preference ?? "faster"],
+      },
+      {
+        title: "Automate minimums",
+        description: "Enable autopay for all minimums to avoid fees and protect your score.",
+        impactScore: 70,
+        tags: ["automation"],
+      },
+    ];
+
+    return {success: true, insights};
+  } catch (e) {
+    logger.error("generateAiInsights error", e as any);
+    return {success: false, message: "internal_error"};
+  }
+});
+
 // Apple verification (App Store): expects app to pass appStoreReceipt string.
 async function verifyApple(appStoreReceipt: string, productId: string, isSubscription: boolean): Promise<{verified: boolean; originalTransactionId?: string}> {
   // Clean the receipt data - remove any whitespace and ensure it's valid base64
