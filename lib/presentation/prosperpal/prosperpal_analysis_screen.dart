@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../core/app_export.dart';
 import '../../core/models/financial_analysis.dart';
@@ -24,6 +25,8 @@ class ProsperPalAnalysisScreen extends StatefulWidget {
 class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
   FinancialAnalysis? _analysis;
   bool _isLoading = true;
+  bool _isLoadingInsights = false;
+  List<AnalysisInsight> _insights = [];
 
   @override
   void initState() {
@@ -31,7 +34,10 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
     print('🔍 [DEBUG] ProsperPalAnalysisScreen initState called');
     print('🔍 [DEBUG] Goal: "${widget.goal}"');
     print('🔍 [DEBUG] Strategy: "${widget.strategy}"');
-    _loadAnalysis();
+    print('🔍 [DEBUG] About to call _loadAnalysis() from initState');
+    _loadAnalysis().catchError((error) {
+      print('❌ [ERROR] _loadAnalysis() failed in initState: $error');
+    });
   }
 
   @override
@@ -56,8 +62,13 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
       
       setState(() {
         _analysis = analysis;
+        _insights = List<AnalysisInsight>.from(analysis.insights);
         _isLoading = false;
       });
+
+      // Kick off server AI insights
+      print('🔍 [DEBUG] About to call _loadAiInsightsFromServer()');
+      _loadAiInsightsFromServer();
       print('🔍 [DEBUG] State updated with analysis data');
     } catch (e, stackTrace) {
       print('❌ [ERROR] _loadAnalysis failed: $e');
@@ -71,6 +82,76 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _loadAiInsightsFromServer() async {
+    print('🔥 [DEBUG] _loadAiInsightsFromServer() called');
+    final analysis = _analysis;
+    if (analysis == null) {
+      print('🔥 [DEBUG] Analysis is null, returning early');
+      return;
+    }
+    print('🔥 [DEBUG] Analysis exists, proceeding with server call');
+    try {
+      setState(() => _isLoadingInsights = true);
+      final metrics = analysis.metrics;
+      final summary = {
+        'totalDebt': (metrics['totalDebt'] as num?)?.toDouble() ?? 0,
+        'currentMonthlyPayments': (metrics['monthlyExpenses'] as num?)?.toDouble() ?? 0,
+        'recommendedMonthlyPayment': (metrics['monthlyPaymentNeeded'] as num?)?.toDouble() ?? 0,
+        'payoffTimeMonths': (metrics['estimatedPayoffTime'] as num?)?.toInt() ?? 0,
+        'interestSavingsDollars': (metrics['totalInterestSavings'] as num?)?.toDouble() ?? 0,
+        'monthsSaved': (metrics['interestSavingsMonths'] as num?)?.toInt() ?? 0,
+      };
+
+      print('🔥 [DEBUG] Calling generateAiInsights with:');
+      print('🔥 Goal: ${analysis.goal}');
+      print('🔥 Strategy: ${analysis.strategy}');
+      print('🔥 Preference: ${widget.preference ?? 'faster'}');
+      print('🔥 Summary: $summary');
+
+      final callable = FirebaseFunctions.instance.httpsCallable('generateAiInsights');
+      final res = await callable.call({
+        'goal': analysis.goal,
+        'strategy': analysis.strategy,
+        'preference': widget.preference ?? 'faster',
+        'summary': summary,
+      });
+
+      print('🔥 [DEBUG] Function response: ${res.data}');
+
+      final data = res.data as Map;
+      if (data['success'] == true && data['insights'] is List) {
+        final List incoming = data['insights'];
+        print('🔥 [DEBUG] Parsing ${incoming.length} insights');
+        final parsed = incoming.map((e) {
+          final m = e as Map;
+          final title = (m['title'] ?? '').toString();
+          final desc = (m['description'] ?? '').toString();
+          final impact = (m['impactScore'] as num?)?.toDouble();
+          return AnalysisInsight(
+            title: title,
+            description: desc,
+            type: InsightType.opportunity,
+            impactScore: impact,
+          );
+        }).toList();
+
+        if (mounted) {
+          setState(() {
+            _insights = parsed.cast<AnalysisInsight>();
+            _isLoadingInsights = false;
+          });
+          print('🔥 [DEBUG] Updated insights in UI: ${_insights.length} items');
+        }
+      } else {
+        print('🔥 [DEBUG] Function call failed or no insights: ${data['message']}');
+        if (mounted) setState(() => _isLoadingInsights = false);
+      }
+    } catch (e) {
+      print('🔥 [DEBUG] Error calling generateAiInsights: $e');
+      if (mounted) setState(() => _isLoadingInsights = false);
     }
   }
 
@@ -330,8 +411,7 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
 
   Widget _buildInsightsSection(ThemeData theme, FinancialAnalysis analysis) {
     print('🔍 [DEBUG] _buildInsightsSection called');
-    print('🔍 [DEBUG] Insights count: ${analysis.insights.length}');
-    if (analysis.insights.isEmpty) return const SizedBox.shrink();
+    print('🔍 [DEBUG] Insights count: ${_insights.length}');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,10 +421,10 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         SizedBox(height: 1.5.h),
-        if (analysis.insights.isEmpty)
+        if (_isLoadingInsights)
           _buildAiInsightsLoader(theme)
         else
-          ...analysis.insights.map((insight) => _buildInsightCard(theme, insight)),
+          ..._insights.map((insight) => _buildInsightCard(theme, insight)),
       ],
     );
   }
