@@ -259,7 +259,10 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
   }
 
   Widget _buildMetricsGrid(ThemeData theme, Map<String, dynamic> metrics) {
-    final entries = metrics.entries.toList();
+    // Hide internal-only metrics such as 'interestSavingsMonths'
+    final entries = metrics.entries
+        .where((e) => e.key != 'interestSavingsMonths')
+        .toList();
     final rows = <Widget>[];
 
     for (int i = 0; i < entries.length; i += 2) {
@@ -313,6 +316,10 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
                 color: const Color(0xFF70A1C0),
               ),
             ),
+            if (key == 'totalInterestSavings') ...[
+              SizedBox(height: 0.3.h),
+              _interestSavingsCaption(theme, metrics: _analysis?.metrics),
+            ],
           ],
         ),
       ),
@@ -579,6 +586,7 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
       case 'debtToIncomeRatio': return 'Debt-to-Income';
       case 'estimatedPayoffTime': return 'Payoff Time';
       case 'totalInterestSavings': return 'Interest Savings';
+      // case 'interestSavingsMonths': return 'Months Saved'; // (hidden; shown as caption under Interest Savings)
       case 'monthlyPaymentNeeded': return 'Recommended Monthly Payment';
       case 'currentSavings': return 'Current Savings';
       case 'targetAmount': return 'Target Amount';
@@ -615,6 +623,15 @@ class _ProsperPalAnalysisScreenState extends State<ProsperPalAnalysisScreen> {
       }
     }
     return value.toString();
+  }
+
+  Widget _interestSavingsCaption(ThemeData theme, {Map<String, dynamic>? metrics}) {
+    final months = (metrics?['interestSavingsMonths'] as int?) ?? 0;
+    if (months <= 0) return const SizedBox.shrink();
+    return Text(
+      '$months months sooner',
+      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    );
   }
 
   IconData _getInsightIcon(InsightType type) {

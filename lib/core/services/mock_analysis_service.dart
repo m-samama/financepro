@@ -42,7 +42,15 @@ class MockAnalysisService {
       print('🔍 [DEBUG] Payoff months resolved: $payoffMonths');
 
       print('🔍 [DEBUG] Generating metrics');
-      final metrics = await _generateMetrics(goal, strategy, userData, payoffMonths);
+      // Fetch interest savings (dollars + months sooner)
+      final savings = await financialDataService.getInterestSavingsVsMinimum();
+      final metrics = await _generateMetrics(
+        goal,
+        strategy,
+        userData,
+        payoffMonths,
+        extra: {'interestSavingsDollars': savings.dollars, 'interestSavingsMonths': savings.months},
+      );
       print('🔍 [DEBUG] Generated metrics: ${metrics.keys}');
 
       print('🔍 [DEBUG] Creating FinancialAnalysis object');
@@ -298,7 +306,7 @@ class MockAnalysisService {
     return recommendations;
   }
 
-  Future<Map<String, dynamic>> _generateMetrics(String goal, String strategy, Map<String, dynamic> userData, int payoffMonths) async {
+  Future<Map<String, dynamic>> _generateMetrics(String goal, String strategy, Map<String, dynamic> userData, int payoffMonths, {Map<String, dynamic>? extra}) async {
     final totalDebt = (userData['totalDebt'] as num?)?.toDouble() ?? 0.0;
     final monthlyIncome = (userData['monthlyIncome'] as num?)?.toDouble(); // Allow null
     final monthlyExpenses = (userData['monthlyExpenses'] as num?)?.toDouble() ?? 201.89;
@@ -334,7 +342,8 @@ class MockAnalysisService {
           'monthlyExpenses': monthlyExpenses,
           'estimatedPayoffTime': payoffMonths,
           'monthlyPaymentNeeded': recommendedPayment,
-          'totalInterestSavings': strategy.contains('Avalanche') ? 2840.0 : 2150.0,
+          'totalInterestSavings': (extra?['interestSavingsDollars'] as double?) ?? 0.0,
+          'interestSavingsMonths': (extra?['interestSavingsMonths'] as int?) ?? 0,
           'debtToIncomeRatio': debtToIncomeRatio,
         };
         return metrics;

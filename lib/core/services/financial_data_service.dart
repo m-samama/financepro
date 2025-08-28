@@ -306,6 +306,56 @@ class FinancialDataService {
     return 'Minimum Payment';
   }
 
+  /// Calculate interest savings and months saved (display months) comparing
+  /// Minimum Payment vs Avalanche Method.
+  /// Returns dollars saved and months saved in display units (6-month tick logic).
+  Future<({double dollars, int months})> getInterestSavingsVsMinimum() async {
+    try {
+      final cards = await AccountStorageService.getAccountsByType('Credit Card');
+      if (cards.isEmpty) return (dollars: 0.0, months: 0);
+
+      final agg = DebtRepaymentCalculator.aggregateCreditCards(cards);
+      final double balance = (agg['totalBalance'] as num).toDouble();
+      final double apr = (agg['weightedInterestRate'] as num).toDouble();
+      final double minPayment = (agg['totalMinimumPayment'] as num).toDouble();
+
+      // Interest totals (single-aggregate approximation)
+      final minInterest = DebtRepaymentCalculator.calculateTotalInterest(
+        currentBalance: balance,
+        annualInterestRate: apr,
+        monthlyPayment: minPayment,
+      );
+      final avalancheInterest = DebtRepaymentCalculator.calculateTotalInterest(
+        currentBalance: balance,
+        annualInterestRate: apr,
+        monthlyPayment: minPayment * 1.5,
+      );
+
+      final dollarsSaved = (minInterest - avalancheInterest) > 0
+          ? (minInterest - avalancheInterest)
+          : 0.0;
+
+      // Months saved from combined strategy timelines (raw months in 6-month steps)
+      final strategies = DebtRepaymentCalculator.calculateCombinedRepaymentStrategies(
+        creditCards: cards,
+      );
+      int rawMin = 0;
+      int rawAval = 0;
+      final minSeries = strategies['Minimum Payment'];
+      final avalSeries = strategies['Avalanche Method'];
+      if (minSeries != null && minSeries.isNotEmpty) rawMin = minSeries.last.month;
+      if (avalSeries != null && avalSeries.isNotEmpty) rawAval = avalSeries.last.month;
+
+      int dispMin = rawMin < 6 ? rawMin : (rawMin / 6).round();
+      int dispAval = rawAval < 6 ? rawAval : (rawAval / 6).round();
+      final monthsSaved = math.max(0, dispMin - dispAval);
+
+      return (dollars: dollarsSaved, months: monthsSaved);
+    } catch (_) {
+      return (dollars: 0.0, months: 0);
+    }
+  }
+
   /// Compute a Hybrid recommended monthly payment:
   /// - P_time: payment needed to reach a target payoff time (75% of current payoff, clamped 12–60 display months)
   /// - P_afford: minPayment + 60% of surplus (if income known)
