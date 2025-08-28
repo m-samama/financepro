@@ -69,22 +69,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
             ),
           ),
 
-          if (!isPremium)
-            Container(
-              padding: EdgeInsets.all(4.w),
-              color: Colors.amber.withValues(alpha: 0.08),
-              child: Row(
-                children: [
-                  const Icon(Icons.lock, color: Colors.amber),
-                  SizedBox(width: 2.w),
-                  Expanded(
-                    child: Text('ProsperPal is a Premium feature. Upgrade to unlock full guidance.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+
 
           Expanded(
             child: SingleChildScrollView(
