@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import 'package:confetti/confetti.dart';
 import 'dart:math';
+import 'dart:async';
 
 import '../../core/app_export.dart';
 
@@ -24,6 +25,7 @@ class _ReferralScreenState extends State<ReferralScreen>
   
   bool _isSharing = false;
   bool _isClaiming = false;
+  Timer? _firstReferralTimer;
 
   @override
   void initState() {
@@ -69,6 +71,7 @@ class _ReferralScreenState extends State<ReferralScreen>
     _progressAnimationController.dispose();
     _celebrationController.dispose();
     _confettiController.dispose();
+    _firstReferralTimer?.cancel();
     super.dispose();
   }
 
@@ -90,6 +93,48 @@ class _ReferralScreenState extends State<ReferralScreen>
       if (completedReferrals == 1 || completedReferrals == 2 || completedReferrals >= 3) {
         _confettiController.play();
       }
+    }
+  }
+
+  // Grant first referral as a "thank you" for sharing
+  Future<void> _grantFirstReferral() async {
+    try {
+      // Check if user already has referrals
+      final currentProgress = ReferralService.instance.getCurrentProgress();
+      if (currentProgress != null && currentProgress.totalSuccessfulReferrals > 0) {
+        return; // User already has referrals, don't grant another
+      }
+
+      // Create a mock "first share bonus" referral activity
+      await ReferralService.instance.processFirstShareBonus();
+      
+      // Show a friendly message
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.celebration, color: Colors.white),
+                SizedBox(width: 2.w),
+                Expanded(
+                  child: Text(
+                    '🎉 First share bonus! We\'ve given you credit for sharing. Keep sharing to unlock Premium!',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        
+        // Trigger celebration
+        _triggerCelebration();
+      }
+    } catch (e) {
+      debugPrint('Error granting first referral: $e');
     }
   }
 
@@ -752,10 +797,18 @@ class _ReferralScreenState extends State<ReferralScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Referral link shared successfully!'),
+            content: Text('Referral link shared successfully! 🎉'),
             backgroundColor: Colors.green,
           ),
         );
+
+        // Start 10-second timer for first referral bonus
+        _firstReferralTimer?.cancel(); // Cancel any existing timer
+        _firstReferralTimer = Timer(const Duration(seconds: 10), () {
+          if (mounted) {
+            _grantFirstReferral();
+          }
+        });
       }
     } catch (e) {
       if (mounted) {

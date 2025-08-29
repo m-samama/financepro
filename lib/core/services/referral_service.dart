@@ -310,6 +310,98 @@ class ReferralService {
     });
   }
 
+  // Process first share bonus - grant first referral as a "thank you"
+  Future<void> processFirstShareBonus() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    try {
+      // Check if user already has referrals
+      final currentProgress = _referralProgress.value;
+      if (currentProgress != null && currentProgress.totalSuccessfulReferrals > 0) {
+        return; // User already has referrals, don't grant another
+      }
+
+      // Create a first share bonus activity
+      final bonusActivity = ReferralActivity(
+        id: 'first_share_bonus_${user.uid}',
+        referredUserId: 'first_share_bonus',
+        referredUserEmail: 'First Share Bonus',
+        signupDate: DateTime.now(),
+        status: ReferralStatus.completed,
+        userDisplayName: 'Thank you for sharing! 🎉',
+      );
+
+      // Update referral progress
+      await _updateReferralProgressWithBonus(user.uid, bonusActivity);
+
+      // Track the bonus event
+      await _trackReferralEvent('first_share_bonus_granted', {
+        'user_id': user.uid,
+      });
+
+    } catch (e) {
+      debugPrint('ReferralService: Error processing first share bonus: $e');
+    }
+  }
+
+  // Update referral progress with bonus activity
+  Future<void> _updateReferralProgressWithBonus(String userId, ReferralActivity activity) async {
+    final progressRef = _firestore.collection('referralProgress').doc(userId);
+
+    await _firestore.runTransaction((transaction) async {
+      final progressDoc = await transaction.get(progressRef);
+      
+      ReferralProgress currentProgress;
+      if (progressDoc.exists) {
+        currentProgress = ReferralProgress.fromFirestore(progressDoc);
+      } else {
+        currentProgress = ReferralProgress(userId: userId);
+      }
+
+      // Check if first share bonus already granted
+      final hasFirstShareBonus = currentProgress.referrals
+          .any((r) => r.id.contains('first_share_bonus'));
+      
+      if (hasFirstShareBonus) {
+        return; // Already granted, don't duplicate
+      }
+
+      // Add bonus activity
+      final updatedReferrals = List<ReferralActivity>.from(currentProgress.referrals);
+      updatedReferrals.add(activity);
+
+      // Calculate new totals
+      final successfulCount = updatedReferrals
+          .where((r) => r.status == ReferralStatus.completed)
+          .length;
+
+      // Check if reward should be earned
+      ReferralRewardStatus rewardStatus = currentProgress.rewardStatus;
+      DateTime? rewardEarnedAt = currentProgress.rewardEarnedAt;
+
+      if (successfulCount >= currentProgress.targetReferrals && 
+          currentProgress.rewardStatus == ReferralRewardStatus.pending) {
+        rewardStatus = ReferralRewardStatus.earned;
+        rewardEarnedAt = DateTime.now();
+      }
+
+      // Update progress
+      final updatedProgress = ReferralProgress(
+        userId: userId,
+        referrals: updatedReferrals,
+        totalSuccessfulReferrals: successfulCount,
+        targetReferrals: currentProgress.targetReferrals,
+        rewardStatus: rewardStatus,
+        lastUpdated: DateTime.now(),
+        rewardEarnedAt: rewardEarnedAt,
+        rewardClaimedAt: currentProgress.rewardClaimedAt,
+      );
+
+      transaction.set(progressRef, updatedProgress.toFirestore());
+    });
+  }
+
   // Claim referral reward (grant premium access)
   Future<bool> claimReferralReward() async {
     final user = _auth.currentUser;
