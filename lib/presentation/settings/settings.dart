@@ -10,6 +10,7 @@ import '../common/premium_upgrade_dialog.dart';
 import './widgets/settings_item_widget.dart';
 import './widgets/settings_section_widget.dart';
 import './widgets/user_profile_widget.dart';
+import './widgets/manage_subscription_widget.dart';
 
 class Settings extends StatefulWidget {
   const Settings({Key? key}) : super(key: key);
@@ -178,6 +179,8 @@ class _SettingsState extends State<Settings> {
               _buildPreferencesSection(),
               SizedBox(height: 2.h),
               _buildSupportSection(),
+              SizedBox(height: 2.h),
+              const ManageSubscriptionWidget(),
               SizedBox(height: 2.h),
               // _buildFirebaseTestSection(),
               SizedBox(height: 3.h),
