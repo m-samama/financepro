@@ -56,6 +56,7 @@ class _MyAppState extends State<MyApp> {
     try {
       EntitlementsService.instance.initialize();
       SubscriptionService.instance.initialize();
+      ReferralService.instance.initialize();
     } catch (_) {}
     // _checkOnboarding(); // Temporarily disabled while designing onboarding
     // _initDeepLinks();

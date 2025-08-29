@@ -178,6 +178,8 @@ class _SettingsState extends State<Settings> {
               SizedBox(height: 2.h),
               _buildPreferencesSection(),
               SizedBox(height: 2.h),
+              _buildReferralSection(),
+              SizedBox(height: 2.h),
               _buildSupportSection(),
               SizedBox(height: 2.h),
               const ManageSubscriptionWidget(),
@@ -437,6 +439,60 @@ class _SettingsState extends State<Settings> {
         //   subtitle: 'English (US)',
         //   onTap: () => _showLanguageDialog(),
         // ),
+      ],
+    );
+  }
+
+  Widget _buildReferralSection() {
+    return SettingsSectionWidget(
+      title: 'Earn Rewards',
+      children: [
+        ValueListenableBuilder<ReferralProgress?>(
+          valueListenable: ReferralService.instance.referralProgress,
+          builder: (context, progress, child) {
+            final completedReferrals = progress?.totalSuccessfulReferrals ?? 0;
+            final targetReferrals = progress?.targetReferrals ?? 3;
+            final hasEarnedReward = progress?.hasEarnedReward ?? false;
+            
+            return SettingsItemWidget(
+              icon: 'people',
+              title: 'Refer Friends',
+              subtitle: hasEarnedReward 
+                  ? '✅ Reward earned! Premium unlocked'
+                  : '$completedReferrals/$targetReferrals friends referred - Get Premium free!',
+              trailing: hasEarnedReward 
+                  ? Container(
+                      padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                      decoration: BoxDecoration(
+                        color: Colors.green,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Earned',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : Container(
+                      padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF70A1C0),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${targetReferrals - completedReferrals} left',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+              onTap: () => Navigator.pushNamed(context, AppRoutes.referral),
+            );
+          },
+        ),
       ],
     );
   }

@@ -65,7 +65,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                   if (subscriptionData?.showManageOptions() == true)
                     _buildManageSection(theme, subscriptionData!),
                   SizedBox(height: 2.h),
-                  _buildHelpSection(theme),
+                  // _buildHelpSection(theme), // Commented out until help website is ready
                 ],
               ),
             ),
@@ -370,6 +370,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     );
   }
 
+  // Commented out until help website is ready
+  /*
   Widget _buildHelpSection(ThemeData theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,6 +421,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
       ],
     );
   }
+  */
 
   String _formatDate(DateTime? date) {
     if (date == null) return 'Unknown';
@@ -527,6 +530,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     Navigator.pushNamed(context, AppRoutes.paywall);
   }
 
+  // Commented out until help website is ready
+  /*
   void _openSubscriptionFAQ() {
     // In real app, open FAQ page or external URL
     _showInfoSnackBar('Opening subscription FAQ...');
@@ -536,6 +541,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     // In real app, open support chat or email
     _showInfoSnackBar('Opening support contact...');
   }
+  */
 
   void _showErrorSnackBar(String message) {
     if (!mounted) return;
@@ -547,6 +553,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     );
   }
 
+  // Commented out until help website is ready
+  /*
   void _showInfoSnackBar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -556,4 +564,5 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
       ),
     );
   }
+  */
 }

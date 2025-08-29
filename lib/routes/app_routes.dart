@@ -8,6 +8,7 @@ import '../presentation/rewards/rewards.dart';
 import '../presentation/prosperpal/prosperpal_entry.dart';
 import '../presentation/rewards/paywall_screen.dart';
 import '../presentation/firebase_test/firebase_test_screen.dart';
+import '../presentation/referral/referral_screen.dart';
 //import '../presentation/add_transaction/add_transaction.dart';
 
 class AppRoutes {
@@ -22,6 +23,7 @@ class AppRoutes {
   static const String prosperPal = '/prosperpal';
   static const String paywall = '/paywall';
   static const String firebaseTest = '/firebase-test';
+  static const String referral = '/referral';
   //static const String addTransaction = '/add-transaction';
 
   static Map<String, WidgetBuilder> routes = {
@@ -35,6 +37,7 @@ class AppRoutes {
     prosperPal: (context) => ProsperPalEntry(),
     paywall: (context) => PaywallScreen(),
     firebaseTest: (context) => FirebaseTestScreen(),
+    referral: (context) => ReferralScreen(),
     //addTransaction: (context) => AddTransaction(),
     // TODO: Add your other routes here
   };

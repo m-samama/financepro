@@ -1105,3 +1105,226 @@ async function updateUserSubscriptionFromGoogle(uid: string, notificationType: n
       logger.info("Unhandled Google notification type", { notificationType });
   }
 }
+
+// Process referral signup when new user registers
+export const processReferralSignup = onCall({ maxInstances: 10 }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    return { success: false, message: "unauthenticated" };
+  }
+
+  const { referralCode } = request.data as { referralCode: string };
+  
+  if (!referralCode) {
+    return { success: false, message: "missing_referral_code" };
+  }
+
+  logger.info("Processing referral signup", { uid, referralCode });
+
+  try {
+    // Verify referral code exists and is valid
+    const codeDoc = await admin.firestore()
+      .collection('referralCodes')
+      .doc(referralCode)
+      .get();
+
+    if (!codeDoc.exists) {
+      logger.warn("Invalid referral code", { referralCode });
+      return { success: false, message: "invalid_referral_code" };
+    }
+
+    const referralData = codeDoc.data();
+    const referrerId = referralData?.userId;
+    
+    // Check if code is still active and not expired
+    if (!referralData?.isActive || 
+        (referralData?.expiresAt && referralData.expiresAt.toDate() < new Date())) {
+      logger.warn("Expired or inactive referral code", { referralCode });
+      return { success: false, message: "expired_referral_code" };
+    }
+
+    // Check if user is trying to refer themselves
+    if (referrerId === uid) {
+      logger.warn("User cannot refer themselves", { uid, referrerId });
+      return { success: false, message: "self_referral_not_allowed" };
+    }
+
+    // Check if this user was already referred
+    const existingUser = await admin.firestore()
+      .collection('users')
+      .doc(uid)
+      .get();
+
+    if (existingUser.exists && existingUser.data()?.referredBy) {
+      logger.warn("User already has referral attribution", { uid });
+      return { success: false, message: "already_referred" };
+    }
+
+    // Update new user with referral attribution
+    await admin.firestore().collection('users').doc(uid).set({
+      referredBy: referrerId,
+      referralCode: referralCode,
+      referralSignupDate: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+
+    // Get new user info for activity record
+    const newUserData = existingUser.data() || {};
+    
+    // Update referrer's progress using transaction
+    const progressRef = admin.firestore().collection('referralProgress').doc(referrerId);
+
+    await admin.firestore().runTransaction(async (transaction) => {
+      const progressDoc = await transaction.get(progressRef);
+      
+      let currentProgress;
+      if (progressDoc.exists) {
+        const data = progressDoc.data()!;
+        currentProgress = {
+          userId: referrerId,
+          referrals: data.referrals || [],
+          totalSuccessfulReferrals: data.totalSuccessfulReferrals || 0,
+          targetReferrals: data.targetReferrals || 3,
+          rewardStatus: data.rewardStatus || 'pending',
+          rewardEarnedAt: data.rewardEarnedAt,
+          rewardClaimedAt: data.rewardClaimedAt,
+        };
+      } else {
+        currentProgress = {
+          userId: referrerId,
+          referrals: [],
+          totalSuccessfulReferrals: 0,
+          targetReferrals: 3,
+          rewardStatus: 'pending',
+          rewardEarnedAt: null,
+          rewardClaimedAt: null,
+        };
+      }
+
+      // Add new referral activity
+      const newActivity = {
+        id: uid,
+        referredUserId: uid,
+        referredUserEmail: newUserData.email || '',
+        signupDate: admin.firestore.FieldValue.serverTimestamp(),
+        status: 'completed',
+        userDisplayName: newUserData.displayName || null,
+      };
+
+      const updatedReferrals = [...currentProgress.referrals, newActivity];
+      const successfulCount = updatedReferrals.filter(r => r.status === 'completed').length;
+
+      // Check if reward should be earned
+      let rewardStatus = currentProgress.rewardStatus;
+      let rewardEarnedAt = currentProgress.rewardEarnedAt;
+
+      if (successfulCount >= currentProgress.targetReferrals && 
+          currentProgress.rewardStatus === 'pending') {
+        rewardStatus = 'earned';
+        rewardEarnedAt = admin.firestore.FieldValue.serverTimestamp();
+      }
+
+      // Update progress
+      const updatedProgress = {
+        referrals: updatedReferrals,
+        totalSuccessfulReferrals: successfulCount,
+        targetReferrals: currentProgress.targetReferrals,
+        rewardStatus: rewardStatus,
+        lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+        rewardEarnedAt: rewardEarnedAt,
+        rewardClaimedAt: currentProgress.rewardClaimedAt,
+      };
+
+      transaction.set(progressRef, updatedProgress);
+    });
+
+    logger.info("Referral signup processed successfully", { 
+      referrerId, 
+      referredUserId: uid,
+      referralCode 
+    });
+
+    return { success: true, message: "referral_processed" };
+
+  } catch (error) {
+    logger.error("Error processing referral signup", { 
+      error: String(error),
+      uid,
+      referralCode 
+    });
+    return { success: false, message: "processing_error" };
+  }
+});
+
+// Claim referral reward function
+export const claimReferralReward = onCall({ maxInstances: 10 }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    return { success: false, message: "unauthenticated" };
+  }
+
+  logger.info("Claiming referral reward", { uid });
+
+  try {
+    // Get current progress
+    const progressDoc = await admin.firestore()
+      .collection('referralProgress')
+      .doc(uid)
+      .get();
+
+    if (!progressDoc.exists) {
+      return { success: false, message: "no_referral_progress" };
+    }
+
+    const progress = progressDoc.data()!;
+    
+    // Check if user can claim reward
+    if (progress.totalSuccessfulReferrals < (progress.targetReferrals || 3)) {
+      return { success: false, message: "insufficient_referrals" };
+    }
+
+    if (progress.rewardStatus !== 'earned') {
+      return { success: false, message: "reward_not_available" };
+    }
+
+    // Update referral progress to claimed
+    await admin.firestore().collection('referralProgress').doc(uid).update({
+      rewardStatus: 'claimed',
+      rewardClaimedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    // Grant 6 months of premium access for referral reward
+    const expiresAt = new Date();
+    expiresAt.setMonth(expiresAt.getMonth() + 6);
+
+    await admin.firestore().collection('users').doc(uid).set({
+      entitlements: {
+        referralReward: {
+          active: true,
+          grantedAt: admin.firestore.FieldValue.serverTimestamp(),
+          expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
+          reason: 'referral_reward',
+        },
+        premiumUntil: admin.firestore.Timestamp.fromDate(expiresAt),
+      },
+      accountStatus: 'Premium Member (Referral Reward)',
+    }, { merge: true });
+
+    logger.info("Referral reward claimed successfully", { 
+      uid,
+      expiresAt: expiresAt.toISOString()
+    });
+
+    return { 
+      success: true, 
+      message: "reward_claimed",
+      expiresAt: expiresAt.toISOString()
+    };
+
+  } catch (error) {
+    logger.error("Error claiming referral reward", { 
+      error: String(error),
+      uid 
+    });
+    return { success: false, message: "claim_error" };
+  }
+});
