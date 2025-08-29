@@ -3,6 +3,7 @@ import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
 import 'prosperpal_analysis_screen.dart';
+import '../common/premium_upgrade_dialog.dart';
 
 class ProsperPalGuidedScreen extends StatefulWidget {
   const ProsperPalGuidedScreen({super.key});
@@ -20,107 +21,133 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.lightTheme;
-    final isPremium = EntitlementsService.instance.isPremium.value;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('ProsperPal (Guided A.I.)'),
         backgroundColor: const Color(0xFF70A1C0),
       ),
-      body: Column(
-        children: [
-          // Mascot header (reusing the same visual identity)
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
-            decoration: BoxDecoration(
-              color: const Color(0xFF70A1C0).withValues(alpha: 0.08),
-              border: Border(bottom: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.2))),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF70A1C0).withValues(alpha: 0.3)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Image.asset(
-                    'assets/images/ProsperPal.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy, color: Color(0xFF70A1C0)),
-                  ),
-                ),
-                SizedBox(width: 3.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ProsperPal', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('Select a goal and I\'ll guide you step‑by‑step', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (!isPremium)
+      body: _buildGatedWrapper(
+        child: Column(
+          children: [
+            // Mascot header (reusing the same visual identity)
             Container(
-              padding: EdgeInsets.all(4.w),
-              color: Colors.amber.withValues(alpha: 0.08),
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFF70A1C0).withValues(alpha: 0.08),
+                border: Border(bottom: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.2))),
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Icon(Icons.lock, color: Colors.amber),
-                  SizedBox(width: 2.w),
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF70A1C0).withValues(alpha: 0.3)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      'assets/images/ProsperPal.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy, color: Color(0xFF70A1C0)),
+                    ),
+                  ),
+                  SizedBox(width: 3.w),
                   Expanded(
-                    child: Text('ProsperPal is a Premium feature. Upgrade to unlock full guidance.',
-                      style: theme.textTheme.bodySmall,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ProsperPal', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('Select a goal and I\'ll guide you step‑by‑step', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
 
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(4.w),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(4.w),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Step 1 · Choose a goal', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    SizedBox(height: 1.5.h),
+                    Wrap(
+                      spacing: 3.w,
+                      runSpacing: 1.2.h,
+                      children: [
+                        _bigOption('Pay off debt'),
+                        _bigOption('Build emergency fund'),
+                        _bigOption('Optimize budget'),
+                        _bigOption('Improve credit'),
+                        // _bigOption('Plan investments'), // Temporarily disabled - metrics need refinement
+                        // _bigOption('Understand cash flow'), // Temporarily disabled - metrics need refinement
+                      ],
+                    ),
+
+                    SizedBox(height: 3.h),
+                    Text('Step 2 · Customize', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    SizedBox(height: 1.5.h),
+                    if (_goal != null)
+                      _buildCustomization(theme),
+
+                    SizedBox(height: 3.h),
+                    if (_showResult) _buildResult(theme),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGatedWrapper({required Widget child}) {
+    final isPremium = EntitlementsService.instance.isPremium.value;
+    if (isPremium) return child;
+    return Stack(
+      children: [
+        IgnorePointer(child: child, ignoring: true),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.35),
+            ),
+            child: Center(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Step 1 · Choose a goal', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  SizedBox(height: 1.5.h),
-                  Wrap(
-                    spacing: 3.w,
-                    runSpacing: 1.2.h,
-                    children: [
-                      _bigOption('Pay off debt'),
-                      _bigOption('Build emergency fund'),
-                      _bigOption('Optimize budget'),
-                      _bigOption('Improve credit'),
-                      // _bigOption('Plan investments'), // Temporarily disabled - metrics need refinement
-                      // _bigOption('Understand cash flow'), // Temporarily disabled - metrics need refinement
-                    ],
+                  Icon(Icons.lock, color: Colors.white, size: 36),
+                  SizedBox(height: 8),
+                  Text(
+                    'Premium Required',
+                    style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-
-                  SizedBox(height: 3.h),
-                  Text('Step 2 · Customize', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  SizedBox(height: 1.5.h),
-                  if (_goal != null)
-                    _buildCustomization(theme),
-
-                  SizedBox(height: 3.h),
-                  if (_showResult) _buildResult(theme),
+                  SizedBox(height: 6),
+                  ElevatedButton(
+                    onPressed: () => showPremiumUpgradeDialog(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Unlock Premium'),
+                  ),
                 ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
