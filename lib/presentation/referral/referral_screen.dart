@@ -79,6 +79,20 @@ class _ReferralScreenState extends State<ReferralScreen>
     _confettiController.play();
   }
 
+  void _triggerRadioCelebration(int completedReferrals) {
+    // Trigger celebration effect for each completed referral
+    if (completedReferrals > 0) {
+      _celebrationController.forward().then((_) {
+        _celebrationController.reverse();
+      });
+      
+      // Play confetti for milestone achievements
+      if (completedReferrals == 1 || completedReferrals == 2 || completedReferrals >= 3) {
+        _confettiController.play();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.lightTheme;
@@ -111,6 +125,14 @@ class _ReferralScreenState extends State<ReferralScreen>
             child: ValueListenableBuilder<ReferralProgress?>(
               valueListenable: ReferralService.instance.referralProgress,
               builder: (context, progress, child) {
+                // Trigger celebration when progress updates
+                final completedReferrals = progress?.totalSuccessfulReferrals ?? 0;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (completedReferrals > 0) {
+                    _triggerRadioCelebration(completedReferrals);
+                  }
+                });
+
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -203,10 +225,119 @@ class _ReferralScreenState extends State<ReferralScreen>
     );
   }
 
+  Widget _buildRadioProgressIndicator(int completedReferrals, int targetReferrals) {
+    return AnimatedBuilder(
+      animation: _progressAnimation,
+      builder: (context, child) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Connection lines between radio buttons
+            if (targetReferrals > 1)
+              Positioned(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(targetReferrals - 1, (index) {
+                    final isLineCompleted = index < (completedReferrals - 1);
+                    return Container(
+                      width: 12.w, // Space between buttons minus button width
+                      height: 4,
+                      margin: EdgeInsets.symmetric(horizontal: 10.w), // Half button width + margin
+                      decoration: BoxDecoration(
+                        color: isLineCompleted
+                            ? Colors.green.shade400
+                            : Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            // Radio buttons
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(targetReferrals, (index) {
+            final shouldAnimate = index < (completedReferrals * _progressAnimation.value);
+            
+            return AnimatedContainer(
+              duration: Duration(milliseconds: 300 + (index * 200)),
+              margin: EdgeInsets.symmetric(horizontal: 2.w),
+              child: Column(
+                children: [
+                  AnimatedContainer(
+                    duration: Duration(milliseconds: 500 + (index * 100)),
+                    width: 20.w,
+                    height: 20.w,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: shouldAnimate
+                          ? Colors.green.shade500
+                          : Colors.grey.shade300,
+                      border: Border.all(
+                        color: shouldAnimate
+                            ? Colors.green.shade700
+                            : Colors.grey.shade400,
+                        width: 3,
+                      ),
+                      boxShadow: shouldAnimate
+                          ? [
+                              BoxShadow(
+                                color: Colors.green.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                spreadRadius: 2,
+                              ),
+                            ]
+                          : [],
+                    ),
+                    child: AnimatedScale(
+                      scale: shouldAnimate ? 1.0 : 0.8,
+                      duration: Duration(milliseconds: 300 + (index * 100)),
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: shouldAnimate
+                              ? Icon(
+                                  Icons.check,
+                                  key: ValueKey('check_$index'),
+                                  color: Colors.white,
+                                  size: 6.w,
+                                  weight: FontWeight.bold.value.toDouble(),
+                                )
+                              : Icon(
+                                  Icons.person_outline,
+                                  key: ValueKey('person_$index'),
+                                  color: Colors.grey.shade500,
+                                  size: 5.w,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 1.h),
+                  AnimatedDefaultTextStyle(
+                    duration: Duration(milliseconds: 300 + (index * 100)),
+                    style: AppTheme.lightTheme.textTheme.bodySmall!.copyWith(
+                      color: shouldAnimate
+                          ? Colors.green.shade700
+                          : Colors.grey.shade500,
+                      fontWeight: shouldAnimate ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                    child: Text('Friend ${index + 1}'),
+                  ),
+                ],
+              ),
+            );
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildProgressCard(ThemeData theme, ReferralProgress? progress) {
     final completedReferrals = progress?.totalSuccessfulReferrals ?? 0;
     final targetReferrals = progress?.targetReferrals ?? 3;
-    final progressPercentage = progress?.progressPercentage ?? 0.0;
 
     return AnimatedBuilder(
       animation: _progressAnimation,
@@ -246,35 +377,7 @@ class _ReferralScreenState extends State<ReferralScreen>
                 ],
               ),
               SizedBox(height: 3.h),
-              Stack(
-                children: [
-                  Container(
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 1000),
-                    height: 12,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.green.shade400,
-                          Colors.green.shade600,
-                        ],
-                      ),
-                    ),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: progressPercentage * _progressAnimation.value,
-                    ),
-                  ),
-                ],
-              ),
+              _buildRadioProgressIndicator(completedReferrals, targetReferrals),
               SizedBox(height: 2.h),
               Text(
                 progress?.hasEarnedReward == true
