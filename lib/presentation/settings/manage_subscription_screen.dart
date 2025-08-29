@@ -19,9 +19,16 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.lightTheme;
-    
-    // Mock subscription data - in real app, get from EntitlementsService or backend
-    final subscriptionData = _getSubscriptionData();
+
+    return ValueListenableBuilder<SubscriptionData?>(
+      valueListenable: SubscriptionService.instance.subscriptionData,
+      builder: (context, subscriptionData, child) {
+        return _buildScaffold(theme, subscriptionData);
+      },
+    );
+  }
+
+  Widget _buildScaffold(ThemeData theme, SubscriptionData? subscriptionData) {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -53,10 +60,10 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                 children: [
                   _buildCurrentPlanCard(theme, subscriptionData),
                   SizedBox(height: 3.h),
-                  if (subscriptionData['type'] == 'monthly' && subscriptionData['status'] == 'active')
+                  if (subscriptionData?.canUpgradeToLifetime() == true)
                     _buildUpgradeSection(theme),
-                  if (subscriptionData['type'] == 'monthly')
-                    _buildManageSection(theme, subscriptionData),
+                  if (subscriptionData?.showManageOptions() == true)
+                    _buildManageSection(theme, subscriptionData!),
                   SizedBox(height: 2.h),
                   _buildHelpSection(theme),
                 ],
@@ -65,69 +72,57 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     );
   }
 
-  Map<String, dynamic> _getSubscriptionData() {
-    // In real app, get this from EntitlementsService or backend
-    // For now, return mock data based on current premium status
-    final isPremium = EntitlementsService.instance.isPremium.value;
-    
-    if (!isPremium) {
-      return {
-        'type': 'none',
-        'status': 'inactive',
-        'nextBilling': null,
-        'cancelledAt': null,
-      };
-    }
-    
-    // Mock active monthly subscription
-    return {
-      'type': 'monthly', // 'monthly' | 'lifetime' | 'none'
-      'status': 'active', // 'active' | 'cancelled' | 'expired'
-      'nextBilling': DateTime.now().add(const Duration(days: 23)),
-      'cancelledAt': null,
-      'platform': Platform.isIOS ? 'ios' : 'android',
-    };
-  }
-
-  Widget _buildCurrentPlanCard(ThemeData theme, Map<String, dynamic> data) {
-    final type = data['type'] as String;
-    final status = data['status'] as String;
-    
+  Widget _buildCurrentPlanCard(ThemeData theme, SubscriptionData? data) {
     String title;
     String subtitle;
     Color cardColor;
     IconData icon;
 
-    switch (type) {
-      case 'lifetime':
-        title = 'Lifetime Premium';
-        subtitle = 'All features unlocked forever';
+    if (data == null) {
+      title = 'Standard Plan';
+      subtitle = 'Limited features';
+      cardColor = Colors.grey;
+      icon = Icons.person;
+    } else {
+      title = data.getDisplayTitle();
+      subtitle = data.getDisplaySubtitle();
+      
+      if (data.isLifetime) {
         cardColor = Colors.amber;
         icon = Icons.star;
-        break;
-      case 'monthly':
-        if (status == 'active') {
-          title = 'Monthly Premium';
-          subtitle = 'Next billing: ${_formatDate(data['nextBilling'])}';
-          cardColor = const Color(0xFF70A1C0);
-          icon = Icons.card_membership;
-        } else if (status == 'cancelled') {
-          title = 'Premium (Cancelled)';
-          subtitle = 'Access until: ${_formatDate(data['nextBilling'])}';
-          cardColor = Colors.orange;
-          icon = Icons.schedule;
-        } else {
-          title = 'Premium (Expired)';
-          subtitle = 'Subscription has expired';
-          cardColor = Colors.grey;
-          icon = Icons.error_outline;
+      } else {
+        switch (data.status) {
+          case SubscriptionStatus.active:
+            cardColor = const Color(0xFF70A1C0);
+            icon = Icons.card_membership;
+            break;
+          case SubscriptionStatus.cancelled:
+            cardColor = Colors.orange;
+            icon = Icons.schedule;
+            break;
+          case SubscriptionStatus.expired:
+          case SubscriptionStatus.revoked:
+            cardColor = Colors.grey;
+            icon = Icons.error_outline;
+            break;
+          case SubscriptionStatus.paymentFailed:
+            cardColor = Colors.red;
+            icon = Icons.warning;
+            break;
+          case SubscriptionStatus.gracePeriod:
+            cardColor = Colors.orange;
+            icon = Icons.access_time;
+            break;
+          case SubscriptionStatus.onHold:
+          case SubscriptionStatus.paused:
+            cardColor = Colors.blue;
+            icon = Icons.pause_circle;
+            break;
+          default:
+            cardColor = const Color(0xFF70A1C0);
+            icon = Icons.card_membership;
         }
-        break;
-      default:
-        title = 'Standard Plan';
-        subtitle = 'Limited features';
-        cardColor = Colors.grey;
-        icon = Icons.person;
+      }
     }
 
     return Container(
@@ -267,8 +262,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     );
   }
 
-  Widget _buildManageSection(ThemeData theme, Map<String, dynamic> data) {
-    final status = data['status'] as String;
+  Widget _buildManageSection(ThemeData theme, SubscriptionData data) {
+    final status = data.status;
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +295,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                 subtitle: 'Cancel, change payment method, or view history',
                 onTap: _openNativeSubscriptionManagement,
               ),
-              if (status == 'active') ...[
+              if (status == SubscriptionStatus.active) ...[
                 Divider(
                   height: 1,
                   thickness: 0.5,
@@ -310,12 +305,14 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                 _buildManageItem(
                   icon: 'cancel',
                   title: 'Cancel Subscription',
-                  subtitle: 'Keep access until ${_formatDate(data['nextBilling'])}',
-                  onTap: () => _showCancelConfirmation(data['nextBilling']),
+                  subtitle: data.expiresAt != null 
+                      ? 'Keep access until ${_formatDate(data.expiresAt!)}'
+                      : 'Cancel your subscription',
+                  onTap: () => _showCancelConfirmation(data.expiresAt),
                   textColor: Colors.red,
                 ),
               ],
-              if (status == 'cancelled') ...[
+              if (data.canResubscribe()) ...[
                 Divider(
                   height: 1,
                   thickness: 0.5,
@@ -425,7 +422,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
 
   String _formatDate(DateTime? date) {
     if (date == null) return 'Unknown';
-    return '${date.day}/${date.month}/${date.year}';
+    return '${date.month}/${date.day}/${date.year}';
   }
 
   Future<void> _upgradeToLifetime() async {

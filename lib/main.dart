@@ -55,6 +55,7 @@ class _MyAppState extends State<MyApp> {
     _initializeTheme();
     try {
       EntitlementsService.instance.initialize();
+      SubscriptionService.instance.initialize();
     } catch (_) {}
     // _checkOnboarding(); // Temporarily disabled while designing onboarding
     // _initDeepLinks();

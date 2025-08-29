@@ -7,7 +7,7 @@
  * See a full list of supported triggers at https://firebase.google.com/docs/functions
  */
 
-// import {onRequest} from "firebase-functions/https";
+import {onRequest} from "firebase-functions/v2/https";
 import {onCall} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 // Use global fetch (Node 18+)
@@ -177,10 +177,10 @@ export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) =
     // Vertex AI configuration
     const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "finance-tracker-pro1";
     const location = "global";
-    const url = `https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/${model}:generateContent`;
     
     // Use Gemini 2.5 Flash - most widely available
     const model = process.env.VERTEX_MODEL || "gemini-2.5-flash-lite";
+    const url = `https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/${model}:generateContent`;
     
     logger.info("Vertex AI configuration", { projectId, location, model });
 
@@ -303,7 +303,7 @@ export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) =
       });
     } catch (parseError) {
       logger.warn("Failed to parse Vertex JSON", { 
-        parseError: parseError.message,
+        parseError: parseError instanceof Error ? parseError.message : String(parseError),
         textSnippet: text.slice(0, 200) 
       });
       // Return fallback insights instead of empty
@@ -642,3 +642,466 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
     return {success: false, message: "An error occurred while validating your promo code. Please try again."};
   }
 });
+
+// Apple App Store Server Notifications Webhook
+export const handleAppleWebhook = onRequest({ maxInstances: 5 }, async (req, res) => {
+  logger.info("Apple webhook received", { 
+    method: req.method, 
+    contentType: req.headers['content-type'],
+    bodySize: JSON.stringify(req.body).length 
+  });
+
+  if (req.method !== 'POST') {
+    res.status(405).send('Method not allowed');
+    return;
+  }
+
+  try {
+    // Apple sends the notification in the request body
+    const notification = req.body;
+    logger.info("Apple notification structure", {
+      notificationType: notification.notificationType,
+      subtype: notification.subtype,
+      hasSignedPayload: !!notification.data?.signedPayload
+    });
+
+    // For production, you should verify the Apple signature here
+    // For now, we'll process the notification assuming it's valid
+
+    const notificationType = notification.notificationType;
+    const signedPayload = notification.data?.signedPayload;
+
+    if (!signedPayload) {
+      logger.warn("No signed payload in Apple notification");
+      res.status(400).send('Invalid notification format');
+      return;
+    }
+
+    // Decode the signed payload (JWT)
+    let transactionInfo;
+    try {
+      // In production, you should verify the JWT signature
+      // For development, we'll just decode the payload
+      const parts = signedPayload.split('.');
+      if (parts.length !== 3) {
+        throw new Error('Invalid JWT format');
+      }
+      transactionInfo = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+    } catch (e) {
+      logger.error("Failed to decode Apple JWT payload", { error: String(e) });
+      res.status(400).send('Invalid JWT payload');
+      return;
+    }
+
+    logger.info("Apple transaction info", {
+      transactionId: transactionInfo.transactionId,
+      originalTransactionId: transactionInfo.originalTransactionId,
+      productId: transactionInfo.productId,
+      expiresDate: transactionInfo.expiresDate,
+      notificationType
+    });
+
+    // Find user by original transaction ID
+    const originalTransactionId = transactionInfo.originalTransactionId;
+    const ownershipKey = `apple_sub_${originalTransactionId}`;
+    
+    const ownershipDoc = await admin.firestore()
+      .collection('iapOwnership')
+      .doc(ownershipKey)
+      .get();
+
+    if (!ownershipDoc.exists) {
+      logger.warn("No ownership record found for Apple transaction", { originalTransactionId });
+      res.status(200).send('OK'); // Still return 200 to acknowledge receipt
+      return;
+    }
+
+    const ownership = ownershipDoc.data();
+    const uid = ownership?.uid;
+
+    if (!uid) {
+      logger.warn("No UID in ownership record", { originalTransactionId });
+      res.status(200).send('OK');
+      return;
+    }
+
+    // Update user subscription based on notification type
+    await updateUserSubscriptionFromApple(uid, notificationType, transactionInfo);
+
+    logger.info("Apple webhook processed successfully", { 
+      uid, 
+      notificationType, 
+      originalTransactionId 
+    });
+
+    res.status(200).send('OK');
+  } catch (error) {
+    logger.error("Apple webhook processing error", { 
+      error: String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    res.status(500).send('Internal server error');
+  }
+});
+
+// Google Play Real-time Developer Notifications Webhook
+export const handleGoogleWebhook = onRequest({ maxInstances: 5 }, async (req, res) => {
+  logger.info("Google webhook received", { 
+    method: req.method, 
+    contentType: req.headers['content-type'] 
+  });
+
+  if (req.method !== 'POST') {
+    res.status(405).send('Method not allowed');
+    return;
+  }
+
+  try {
+    // Google sends the notification as a Pub/Sub message
+    const message = req.body.message;
+    if (!message || !message.data) {
+      logger.warn("Invalid Google notification format");
+      res.status(400).send('Invalid notification format');
+      return;
+    }
+
+    // Decode the base64 data
+    const notificationData = JSON.parse(Buffer.from(message.data, 'base64').toString());
+    logger.info("Google notification data", {
+      packageName: notificationData.packageName,
+      subscriptionNotification: !!notificationData.subscriptionNotification,
+      oneTimeProductNotification: !!notificationData.oneTimeProductNotification
+    });
+
+    // Handle subscription notifications
+    if (notificationData.subscriptionNotification) {
+      const subNotification = notificationData.subscriptionNotification;
+      const purchaseToken = subNotification.purchaseToken;
+      const notificationType = subNotification.notificationType;
+
+      logger.info("Google subscription notification", {
+        purchaseToken: purchaseToken?.substring(0, 20) + '...',
+        notificationType,
+        subscriptionId: subNotification.subscriptionId
+      });
+
+      // Find user by purchase token
+      const ownershipKey = `google_sub_${purchaseToken}`;
+      const ownershipDoc = await admin.firestore()
+        .collection('iapOwnership')
+        .doc(ownershipKey)
+        .get();
+
+      if (!ownershipDoc.exists) {
+        logger.warn("No ownership record found for Google subscription", { 
+          purchaseToken: purchaseToken?.substring(0, 20) + '...' 
+        });
+        res.status(200).send('OK');
+        return;
+      }
+
+      const ownership = ownershipDoc.data();
+      const uid = ownership?.uid;
+
+      if (!uid) {
+        logger.warn("No UID in ownership record", { purchaseToken });
+        res.status(200).send('OK');
+        return;
+      }
+
+      // Update user subscription based on notification type
+      await updateUserSubscriptionFromGoogle(uid, notificationType, subNotification);
+
+      logger.info("Google webhook processed successfully", { 
+        uid, 
+        notificationType, 
+        purchaseToken: purchaseToken?.substring(0, 20) + '...' 
+      });
+    }
+
+    res.status(200).send('OK');
+  } catch (error) {
+    logger.error("Google webhook processing error", { 
+      error: String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    res.status(500).send('Internal server error');
+  }
+});
+
+// Helper function to update user subscription from Apple notifications
+async function updateUserSubscriptionFromApple(uid: string, notificationType: string, transactionInfo: any) {
+  const userRef = admin.firestore().collection('users').doc(uid);
+  
+  logger.info("Processing Apple notification", { uid, notificationType });
+
+  switch (notificationType) {
+    case 'DID_CHANGE_RENEWAL_STATUS':
+      // User enabled/disabled auto-renewal
+      const autoRenewStatus = transactionInfo.autoRenewStatus;
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            autoRenewing: autoRenewStatus === 1,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated auto-renewal status", { uid, autoRenewing: autoRenewStatus === 1 });
+      break;
+
+    case 'DID_CANCEL':
+      // User cancelled subscription (but still has access until expiry)
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'cancelled',
+            cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+            autoRenewing: false,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to cancelled", { uid });
+      break;
+
+    case 'DID_RENEW':
+      // Successful renewal
+      const expiresDate = new Date(transactionInfo.expiresDate);
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: true,
+            status: 'active',
+            expiresAt: admin.firestore.Timestamp.fromDate(expiresDate),
+            autoRenewing: true,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          premiumUntil: admin.firestore.Timestamp.fromDate(expiresDate),
+        }
+      }, { merge: true });
+      logger.info("Updated subscription renewal", { uid, expiresAt: expiresDate });
+      break;
+
+    case 'EXPIRED':
+      // Subscription expired
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: false,
+            status: 'expired',
+            expiredAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        },
+        accountStatus: 'Standard Member',
+      }, { merge: true });
+      logger.info("Updated subscription to expired", { uid });
+      break;
+
+    case 'DID_FAIL_TO_RENEW':
+      // Renewal failed (payment issue)
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'payment_failed',
+            paymentFailedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription payment failed", { uid });
+      break;
+
+    default:
+      logger.info("Unhandled Apple notification type", { notificationType });
+  }
+}
+
+// Helper function to update user subscription from Google notifications
+async function updateUserSubscriptionFromGoogle(uid: string, notificationType: number, notification: any) {
+  const userRef = admin.firestore().collection('users').doc(uid);
+  
+  logger.info("Processing Google notification", { uid, notificationType });
+
+  switch (notificationType) {
+    case 1: // SUBSCRIPTION_RECOVERED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: true,
+            status: 'active',
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to recovered", { uid });
+      break;
+
+    case 2: // SUBSCRIPTION_RENEWED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: true,
+            status: 'active',
+            autoRenewing: true,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription renewal", { uid });
+      break;
+
+    case 3: // SUBSCRIPTION_CANCELED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'cancelled',
+            cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+            autoRenewing: false,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to cancelled", { uid });
+      break;
+
+    case 4: // SUBSCRIPTION_PURCHASED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: true,
+            status: 'active',
+            autoRenewing: true,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated new subscription purchase", { uid });
+      break;
+
+    case 5: // SUBSCRIPTION_ON_HOLD
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'on_hold',
+            onHoldAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to on hold", { uid });
+      break;
+
+    case 6: // SUBSCRIPTION_IN_GRACE_PERIOD
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'grace_period',
+            gracePeriodAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to grace period", { uid });
+      break;
+
+    case 7: // SUBSCRIPTION_RESTARTED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: true,
+            status: 'active',
+            autoRenewing: true,
+            restartedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription restart", { uid });
+      break;
+
+    case 8: // SUBSCRIPTION_PRICE_CHANGE_CONFIRMED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            priceChangeConfirmedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription price change confirmed", { uid });
+      break;
+
+    case 9: // SUBSCRIPTION_DEFERRED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'deferred',
+            deferredAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to deferred", { uid });
+      break;
+
+    case 10: // SUBSCRIPTION_PAUSED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            status: 'paused',
+            pausedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription to paused", { uid });
+      break;
+
+    case 11: // SUBSCRIPTION_PAUSE_SCHEDULE_CHANGED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            pauseScheduleChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        }
+      }, { merge: true });
+      logger.info("Updated subscription pause schedule", { uid });
+      break;
+
+    case 12: // SUBSCRIPTION_REVOKED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: false,
+            status: 'revoked',
+            revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        },
+        accountStatus: 'Standard Member',
+      }, { merge: true });
+      logger.info("Updated subscription to revoked", { uid });
+      break;
+
+    case 13: // SUBSCRIPTION_EXPIRED
+      await userRef.set({
+        entitlements: {
+          subscription: {
+            active: false,
+            status: 'expired',
+            expiredAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+          }
+        },
+        accountStatus: 'Standard Member',
+      }, { merge: true });
+      logger.info("Updated subscription to expired", { uid });
+      break;
+
+    default:
+      logger.info("Unhandled Google notification type", { notificationType });
+  }
+}
