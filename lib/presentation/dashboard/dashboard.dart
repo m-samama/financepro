@@ -651,6 +651,8 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
           ),
           unselectedLabelStyle: AppTheme.lightTheme.textTheme.labelMedium,
           isScrollable: true,
+           tabAlignment: TabAlignment.start, // Align tabs to start (left)
+            padding: EdgeInsets.zero,
           tabs: const [
             Tab(text: 'Dashboard'),
             Tab(text: 'Accounts'),
