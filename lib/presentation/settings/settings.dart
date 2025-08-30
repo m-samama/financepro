@@ -501,12 +501,12 @@ class _SettingsState extends State<Settings> {
     return SettingsSectionWidget(
       title: 'Support',
       children: [
-        SettingsItemWidget(
-          icon: 'help',
-          title: 'Help Center',
-          subtitle: 'FAQs and tutorials',
-          onTap: () => _openHelpCenter(),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'help',
+        //   title: 'Help Center',
+        //   subtitle: 'FAQs and tutorials',
+        //   onTap: () => _openHelpCenter(),
+        // ),
         SettingsItemWidget(
           icon: 'contact_support',
           title: 'Contact Support',
