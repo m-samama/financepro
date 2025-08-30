@@ -27,6 +27,12 @@ class ThemeService extends ChangeNotifier {
   
   // Initialize theme from saved preferences
   Future<void> initializeTheme() async {
+    // Force light theme for now - commenting out theme selection
+    _themeMode = ThemeMode.light;
+    notifyListeners();
+    
+    // COMMENTED OUT: Theme selection functionality
+    /*
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedTheme = prefs.getString(_themeKey);
@@ -51,10 +57,16 @@ class ThemeService extends ChangeNotifier {
       _themeMode = ThemeMode.system;
       notifyListeners();
     }
+    */
   }
   
   // Set theme mode and save to preferences
   Future<void> setThemeMode(ThemeMode mode) async {
+    // COMMENTED OUT: Theme switching disabled - always use light theme
+    print('ThemeService: Theme switching disabled - app locked to light theme');
+    return;
+    
+    /*
     print('ThemeService: Setting theme mode to $mode');
     if (_themeMode == mode) {
       print('ThemeService: Theme mode already set to $mode, skipping');
@@ -87,10 +99,16 @@ class ThemeService extends ChangeNotifier {
       // Handle error silently - theme will still work for current session
       print('Error saving theme preference: $e');
     }
+    */
   }
   
   // Set theme mode from string (for UI)
   Future<void> setThemeModeFromString(String themeString) async {
+    // COMMENTED OUT: Theme switching disabled - always use light theme
+    print('ThemeService: Theme switching disabled - app locked to light theme');
+    return;
+    
+    /*
     ThemeMode mode;
     
     switch (themeString.toLowerCase()) {
@@ -107,5 +125,6 @@ class ThemeService extends ChangeNotifier {
     }
     
     await setThemeMode(mode);
+    */
   }
 }
