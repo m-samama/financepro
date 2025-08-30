@@ -788,6 +788,14 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
               fontWeight: FontWeight.w600,
             ),
           ),
+          SizedBox(height: 1.h),
+          Text(
+            'Your First Gift Has Been Unlocked ⤵️',
+            style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+              color: AppTheme.lightTheme.primaryColor,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           SizedBox(height: 2.h),
           
           // Recent Activities
