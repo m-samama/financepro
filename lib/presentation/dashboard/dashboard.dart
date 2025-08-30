@@ -676,28 +676,43 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                     ),
                   ),
                 );
-                // Refresh data after returning from account management
-                if (result != null || mounted) {
-                  _refreshData();
+                // Reset tab to Dashboard and refresh data after returning
+                if (mounted) {
+                  _tabController.animateTo(0);
+                  if (result != null) {
+                    _refreshData();
+                  }
                 }
                 break;
               case 2:
-                Navigator.pushNamed(context, '/rewards');
+                Navigator.pushNamed(context, '/rewards').then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
               case 3:
-                Navigator.pushNamed(context, '/financial-reports');
+                Navigator.pushNamed(context, '/financial-reports').then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
               case 4:
-                Navigator.pushNamed(context, AppRoutes.prosperPal);
+                Navigator.pushNamed(context, AppRoutes.prosperPal).then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
               case 5:
-                Navigator.pushNamed(context, '/settings');
+                Navigator.pushNamed(context, '/settings').then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
               case 6:
-                Navigator.pushNamed(context, '/add-transaction');
+                Navigator.pushNamed(context, '/add-transaction').then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
               case 7:
-                Navigator.pushNamed(context, '/add-learning-center');
+                Navigator.pushNamed(context, '/add-learning-center').then((_) {
+                  if (mounted) _tabController.animateTo(0);
+                });
                 break;
             }
           },
