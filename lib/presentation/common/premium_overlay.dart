@@ -11,6 +11,7 @@ Widget buildPremiumOverlay({
   required VoidCallback onUnlockPressed,
   String? customMessage,
   String? customButtonText,
+  String? customExplanation,
 }) {
   if (isPremium) return child;
 
@@ -61,6 +62,15 @@ Widget buildPremiumOverlay({
                     ),
                   ),
                 ),
+                SizedBox(height: 12),
+                Text(
+                  customExplanation ?? 'Your own data will replace the sample data once you upgrade to Premium.',
+                  style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),
@@ -77,6 +87,7 @@ Widget buildPremiumOverlayWithDialog({
   required BuildContext context,
   String? customMessage,
   String? customButtonText,
+  String? customExplanation,
   String? returnRoute,
 }) {
   return buildPremiumOverlay(
@@ -84,6 +95,7 @@ Widget buildPremiumOverlayWithDialog({
     isPremium: isPremium,
     customMessage: customMessage,
     customButtonText: customButtonText,
+    customExplanation: customExplanation,
     onUnlockPressed: () {
       showPremiumUpgradeDialog(context, returnRoute: returnRoute);
     },

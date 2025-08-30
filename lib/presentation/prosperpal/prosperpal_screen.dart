@@ -127,6 +127,15 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
                     ),
                     child: const Text('Unlock Premium'),
                   ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Your own data will replace the sample data once you upgrade to Premium.',
+                    style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ],
               ),
             ),
