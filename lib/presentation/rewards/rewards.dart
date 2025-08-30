@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
 import '../../widgets/custom_icon_widget.dart';
@@ -121,32 +122,17 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     ],
     "recentActivities": [
       {
-        "action": "Paid off Chase Credit Card",
-        "points": 500,
+        "name": "Financial Literacy Resources",
+        "partner": "U.S. Department of Education",
+        "points": 0,
+        "description": "Free comprehensive guide to financial literacy education resources, curricula, and programs for all ages",
+        "icon": "school",
+        "isAvailable": true,
+        "requiresPremium": false,
+        "url": "https://www.ed.gov/sites/ed/files/2023/03/Y4Y_Financial-Literacy-Resources.pdf",
+        "type": "bonus",
+        "action": "Free Resource Unlocked",
         "date": "Today",
-        "type": "achievement",
-        "category": "debt_payment",
-      },
-      {
-        "action": "Completed monthly budget goal",
-        "points": 50,
-        "date": "Yesterday",
-        "type": "milestone",
-        "category": "budgeting",
-      },
-      {
-        "action": "Made extra loan payment",
-        "points": 100,
-        "date": "3 days ago",
-        "type": "bonus",
-        "category": "debt_payment",
-      },
-      {
-        "action": "Connected bank account via Plaid",
-        "points": 200,
-        "date": "1 week ago",
-        "type": "bonus",
-        "category": "integration",
       },
     ],
   };
@@ -187,6 +173,29 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
 
   void _showPremiumUpgradeDialog() {
     showPremiumUpgradeDialog(context);
+  }
+
+  Future<void> _launchURL(String url) async {
+    try {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open link'),
+            backgroundColor: AppTheme.getErrorColor(),
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error opening link: $e'),
+          backgroundColor: AppTheme.getErrorColor(),
+        ),
+      );
+    }
   }
 
   Widget _buildPremiumFeature(String title, String description) {
@@ -793,55 +802,91 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                   color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
                 ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(
-                      color: _getActivityColor(activity["type"]).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: CustomIconWidget(
-                      iconName: _getActivityIcon(activity["type"]),
-                      color: _getActivityColor(activity["type"]),
-                      size: 20,
-                    ),
-                  ),
-                  SizedBox(width: 3.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activity["action"],
-                          style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+              child: InkWell(
+                onTap: () {
+                  if (activity.containsKey("url")) {
+                    _launchURL(activity["url"]);
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: EdgeInsets.all(3.w),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(2.w),
+                        decoration: BoxDecoration(
+                          color: _getActivityColor(activity["type"]).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: CustomIconWidget(
+                          iconName: activity["icon"],
+                          color: _getActivityColor(activity["type"]),
+                          size: 20,
+                        ),
+                      ),
+                      SizedBox(width: 3.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              activity["name"],
+                              style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              activity["partner"],
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.primaryColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              activity["description"],
+                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            SizedBox(height: 1.h),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.link,
+                                  color: AppTheme.lightTheme.primaryColor,
+                                  size: 16,
+                                ),
+                                SizedBox(width: 1.w),
+                                Text(
+                                  'Tap to open resource',
+                                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                    color: AppTheme.lightTheme.primaryColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                        decoration: BoxDecoration(
+                          color: _getActivityColor(activity["type"]).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Free',
+                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: _getActivityColor(activity["type"]),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Text(
-                          activity["date"],
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
-                    decoration: BoxDecoration(
-                      color: _getActivityColor(activity["type"]).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '+${activity["points"]} pts',
-                      style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                        color: _getActivityColor(activity["type"]),
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           }).toList(),
