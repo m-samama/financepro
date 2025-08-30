@@ -17,12 +17,28 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isSending = false;
+  bool _isPremiumMember = false; // Track premium status
+
+  @override
+  void initState() {
+    super.initState();
+    _isPremiumMember = EntitlementsService.instance.isPremium.value;
+    EntitlementsService.instance.isPremium.addListener(_onEntitlementChanged);
+  }
 
   @override
   void dispose() {
+    EntitlementsService.instance.isPremium.removeListener(_onEntitlementChanged);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onEntitlementChanged() {
+    if (!mounted) return;
+    setState(() {
+      _isPremiumMember = EntitlementsService.instance.isPremium.value;
+    });
   }
 
   Future<void> _send() async {
@@ -61,8 +77,7 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
   }
 
   Widget _buildGatedWrapper({required Widget child}) {
-    final isPremium = EntitlementsService.instance.isPremium.value;
-    if (isPremium) return child;
+    if (_isPremiumMember) return child;
     return Stack(
       children: [
         IgnorePointer(child: child, ignoring: true),
@@ -86,7 +101,7 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
                   ),
                   SizedBox(height: 6),
                   ElevatedButton(
-                    onPressed: () => showPremiumUpgradeDialog(context),
+                    onPressed: () => showPremiumUpgradeDialog(context, returnRoute: AppRoutes.prosperPal),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.amber,
                       foregroundColor: Colors.white,

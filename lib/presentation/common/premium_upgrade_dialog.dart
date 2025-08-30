@@ -3,7 +3,7 @@ import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
 
-Future<void> showPremiumUpgradeDialog(BuildContext context) async {
+Future<void> showPremiumUpgradeDialog(BuildContext context, {String? returnRoute}) async {
   final theme = AppTheme.lightTheme;
   return showDialog(
     context: context,
@@ -51,7 +51,7 @@ Future<void> showPremiumUpgradeDialog(BuildContext context) async {
                   ElevatedButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      Navigator.pushNamed(context, AppRoutes.paywall);
+                      Navigator.pushNamed(context, AppRoutes.paywall, arguments: returnRoute);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.amber,

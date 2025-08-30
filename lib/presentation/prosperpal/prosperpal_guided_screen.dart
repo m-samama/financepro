@@ -135,7 +135,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
                   ),
                   SizedBox(height: 6),
                   ElevatedButton(
-                    onPressed: () => showPremiumUpgradeDialog(context),
+                    onPressed: () => showPremiumUpgradeDialog(context, returnRoute: AppRoutes.prosperPal),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.amber,
                       foregroundColor: Colors.white,

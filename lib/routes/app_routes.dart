@@ -35,7 +35,11 @@ class AppRoutes {
     accountManagement: (context) => AccountManagement(),
     rewards: (context) => Rewards(),
     prosperPal: (context) => ProsperPalEntry(),
-    paywall: (context) => PaywallScreen(),
+    paywall: (context) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      final returnRoute = args is String ? args : null;
+      return PaywallScreen(returnRoute: returnRoute);
+    },
     firebaseTest: (context) => FirebaseTestScreen(),
     referral: (context) => ReferralScreen(),
     //addTransaction: (context) => AddTransaction(),

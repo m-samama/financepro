@@ -4,7 +4,9 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:sizer/sizer.dart';
 
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key});
+  final String? returnRoute; // Route to return to after purchase
+  
+  const PaywallScreen({super.key, this.returnRoute});
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
@@ -25,8 +27,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
         ),
       );
       
-      // Replace paywall with Rewards so user lands there after purchase/restore
-      Navigator.pushReplacementNamed(context, AppRoutes.rewards);
+      // Return to the screen user came from, or default to Rewards
+      final returnRoute = widget.returnRoute ?? AppRoutes.rewards;
+      Navigator.pushReplacementNamed(context, returnRoute);
     }
   }
   @override

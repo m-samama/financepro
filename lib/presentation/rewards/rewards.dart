@@ -992,5 +992,4 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     }
   }
 
-
 }

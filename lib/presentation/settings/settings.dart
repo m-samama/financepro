@@ -240,7 +240,7 @@ class _SettingsState extends State<Settings> {
               subtitle: isPremium ? 'Premium Member - All features unlocked' : 'Standard Member - Upgrade to unlock premium features',
               onTap: isPremium ? null : () async {
                 // Show pre-paywall modal
-                await showPremiumUpgradeDialog(context);
+                await showPremiumUpgradeDialog(context, returnRoute: AppRoutes.settings);
               },
               trailing: isPremium 
                 ? Icon(Icons.check_circle, color: AppTheme.getSuccessColor(), size: 20)
