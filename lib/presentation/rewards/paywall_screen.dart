@@ -29,6 +29,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       
       // Return to the screen user came from, or default to Rewards
       final returnRoute = widget.returnRoute ?? AppRoutes.rewards;
+      
+      // Navigate back to the return route, preserving navigation stack
       Navigator.pushReplacementNamed(context, returnRoute);
     }
   }

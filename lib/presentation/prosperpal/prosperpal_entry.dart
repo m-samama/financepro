@@ -35,6 +35,7 @@ class _ProsperPalEntryState extends State<ProsperPalEntry> {
       print('[ProsperPalEntry] resolved mode = $mode');
       return true;
     }());
+    
     switch (mode) {
       case ChatMode.freeText:
         return const ProsperPalScreen();

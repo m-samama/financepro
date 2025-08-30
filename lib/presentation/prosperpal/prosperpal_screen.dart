@@ -18,6 +18,7 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isSending = false;
   bool _isPremiumMember = false; // Track premium status
+  bool _showSuccessMessage = false; // Show success message after premium purchase
 
   @override
   void initState() {
@@ -36,8 +37,26 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
 
   void _onEntitlementChanged() {
     if (!mounted) return;
+    
+    final newPremiumStatus = EntitlementsService.instance.isPremium.value;
+    final wasPremium = _isPremiumMember;
+    
     setState(() {
-      _isPremiumMember = EntitlementsService.instance.isPremium.value;
+      _isPremiumMember = newPremiumStatus;
+      
+      // Show success message if user just unlocked premium
+      if (!wasPremium && newPremiumStatus) {
+        _showSuccessMessage = true;
+        
+        // Hide success message after 4 seconds
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted) {
+            setState(() {
+              _showSuccessMessage = false;
+            });
+          }
+        });
+      }
     });
   }
 
@@ -124,12 +143,101 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ProsperPal (AI)'),
+        title: Text(_isPremiumMember ? 'ProsperPal (AI)' : 'ProsperPal (AI) - Premium Required'),
         backgroundColor: const Color(0xFF70A1C0),
+        // Explicitly add back button for navigation
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back,
+            color: Colors.white,
+          ),
+          onPressed: () {
+            // Ensure we can navigate back
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              // Fallback: navigate to dashboard if we can't pop
+              Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+            }
+          },
+        ),
+        actions: [
+          // Show premium badge when unlocked
+          if (_isPremiumMember)
+            Container(
+              margin: EdgeInsets.only(right: 4.w),
+              padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.star,
+                    color: Colors.amber,
+                    size: 16,
+                  ),
+                  SizedBox(width: 1.w),
+                  Text(
+                    'Premium',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.amber,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
       body: _buildGatedWrapper(
         child: Column(
           children: [
+            // Success message banner (shown after premium purchase)
+            if (_showSuccessMessage)
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  color: AppTheme.getSuccessColor().withValues(alpha: 0.1),
+                  border: Border(
+                    bottom: BorderSide(color: AppTheme.getSuccessColor().withValues(alpha: 0.3)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle,
+                      color: AppTheme.getSuccessColor(),
+                      size: 20,
+                    ),
+                    SizedBox(width: 2.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '🎉 Premium Unlocked!',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppTheme.getSuccessColor(),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Welcome to ProsperPro Premium!',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.getSuccessColor(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            
             // Mascot header
             Container(
               width: double.infinity,
@@ -177,6 +285,48 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
               ),
             ),
 
+            // Welcome message for new premium users
+            if (_isPremiumMember && _showSuccessMessage)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                padding: EdgeInsets.all(4.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.getSuccessColor().withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.getSuccessColor().withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.celebration,
+                          color: AppTheme.getSuccessColor(),
+                          size: 20,
+                        ),
+                        SizedBox(width: 2.w),
+                        Text(
+                          'Welcome to ProsperPal Premium!',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.getSuccessColor(),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 1.h),
+                    Text(
+                      'You now have full access to ProsperPal AI assistant. Start chatting to get personalized financial insights and guidance!',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.getSuccessColor(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            
             // Messages list
             Expanded(
               child: ListView.builder(
