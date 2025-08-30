@@ -461,7 +461,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             ),
             SizedBox(height: 3.h),
             Text(
-              'Quick Actions 2',
+              'Quick Actions',
               style: AppTheme.lightTheme.textTheme.titleLarge,
             ),
             SizedBox(height: 3.h),
