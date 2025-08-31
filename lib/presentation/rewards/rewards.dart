@@ -17,6 +17,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   bool _isLoading = false;
   bool _isPremiumMember = false; // Driven by EntitlementsService
   bool _isInitialized = false; // Track initialization state
+  bool _isHandlingPurchaseResult = false; // Navigation guard
   
   // Use the new dynamic data system
   RewardsStateManager? _rewardsStateManager;
@@ -81,6 +82,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     // Refresh rewards data when premium status changes
     if (_rewardsStateManager != null) {
       print('Rewards: 🔄 Premium status changed, triggering data refresh...');
+      debugPrint('[Rewards] 📊 Entitlement change detected - refreshing data (NOT navigating)');
       _rewardsStateManager!.refreshData();
       print('Rewards: ✅ Data refresh triggered for premium status change');
     } else {
@@ -113,8 +115,35 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     });
   }
 
-  void _showPremiumUpgradeDialog() {
-    showPremiumUpgradeDialog(context);
+  void _showPremiumUpgradeDialog() async {
+    if (_isHandlingPurchaseResult) {
+      debugPrint('[Rewards] ⚠️ Already handling purchase result - ignoring duplicate call');
+      return;
+    }
+    
+    debugPrint('[Rewards] Opening premium upgrade dialog');
+    _isHandlingPurchaseResult = true;
+    
+    try {
+      final purchased = await showPremiumUpgradeDialog(context);
+      
+      if (purchased == true) {
+        debugPrint('[Rewards] ✅ Purchase completed successfully - refreshing data');
+        // Refresh data to show premium content
+        if (_rewardsStateManager != null) {
+          _rewardsStateManager!.refreshData();
+        }
+        // Update premium status
+        setState(() {
+          _isPremiumMember = EntitlementsService.instance.isPremium.value;
+        });
+      } else {
+        debugPrint('[Rewards] ❌ Purchase was cancelled or failed');
+      }
+    } finally {
+      _isHandlingPurchaseResult = false;
+      debugPrint('[Rewards] 🔓 Purchase result handling complete - guard released');
+    }
   }
 
   Future<void> _launchURL(String url) async {

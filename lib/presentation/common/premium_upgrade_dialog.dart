@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
+import '../rewards/paywall_screen.dart';
 
-Future<void> showPremiumUpgradeDialog(BuildContext context, {String? returnRoute}) async {
+Future<bool?> showPremiumUpgradeDialog(BuildContext context, {String? returnRoute}) async {
   final theme = AppTheme.lightTheme;
   return showDialog(
     context: context,
@@ -49,9 +50,20 @@ Future<void> showPremiumUpgradeDialog(BuildContext context, {String? returnRoute
                   ),
                   const Spacer(),
                   ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
+                      debugPrint('[PremiumDialog] Upgrade Now pressed - returnRoute: $returnRoute');
+                      debugPrint('[PremiumDialog] Closing dialog and navigating to paywall');
                       Navigator.pop(context);
-                      Navigator.pushNamed(context, AppRoutes.paywall, arguments: returnRoute);
+                      
+                      debugPrint('[PremiumDialog] Navigating to paywall and awaiting result');
+                      final purchased = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+                        builder: (context) => PaywallScreen(returnRoute: returnRoute),
+                      ));
+                      
+                      debugPrint('[PremiumDialog] Paywall returned result: $purchased');
+                      
+                      // Return the purchase result to the parent screen
+                      Navigator.pop(context, purchased);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.amber,

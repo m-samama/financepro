@@ -12,6 +12,36 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'routes/app_routes.dart';
 import 'core/navigation.dart';
 
+/// Navigator observer for debugging navigation stack issues
+class LoggingNavigatorObserver extends NavigatorObserver {
+  final List<Route<dynamic>> _stack = [];
+
+  @override
+  void didPush(Route route, Route? previousRoute) {
+    _stack.add(route);
+    debugPrint('[Nav] didPush -> ${route.settings.name ?? route} | stack=${_stack.map((r)=>r.settings.name ?? r).toList()}');
+  }
+
+  @override
+  void didPop(Route route, Route? previousRoute) {
+    _stack.remove(route);
+    debugPrint('[Nav] didPop  -> ${route.settings.name ?? route} | stack=${_stack.map((r)=>r.settings.name ?? r).toList()}');
+  }
+
+  @override
+  void didReplace({Route? newRoute, Route? oldRoute}) {
+    if (oldRoute != null) _stack.remove(oldRoute);
+    if (newRoute != null) _stack.add(newRoute);
+    debugPrint('[Nav] didReplace -> old=${oldRoute?.settings.name} new=${newRoute?.settings.name}');
+  }
+
+  @override
+  void didRemove(Route route, Route? previousRoute) {
+    _stack.remove(route);
+    debugPrint('[Nav] didRemove -> ${route.settings.name}');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -152,6 +182,7 @@ class _MyAppState extends State<MyApp> {
             darkTheme: AppTheme.darkTheme,
             themeMode: _themeService.themeMode,
             navigatorKey: AppNavigator.key,
+            navigatorObservers: [LoggingNavigatorObserver()],
             // 🚨 CRITICAL: NEVER REMOVE OR MODIFY
             builder: (context, child) {
               return MediaQuery(

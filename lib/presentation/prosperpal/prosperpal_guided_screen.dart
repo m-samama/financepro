@@ -64,7 +64,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isPremiumMember ? 'ProsperPal (Guided A.I.)' : 'ProsperPal (Guided A.I.) - Premium Required'),
+        title: Text(_isPremiumMember ? 'ProsperPal (Guided A.I.)' : 'ProsperPal (Guided A.I.)'),
         backgroundColor: const Color(0xFF70A1C0),
         // Explicitly add back button for navigation
         leading: IconButton(
@@ -276,7 +276,7 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
                     'Your own data will replace the sample data once you upgrade to Premium.',
                     style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: FontWeight.w600,
                     ),
                     textAlign: TextAlign.center,
                   ),

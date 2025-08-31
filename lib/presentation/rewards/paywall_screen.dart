@@ -16,7 +16,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _entitlementListener() {
     if (!mounted) return;
     if (EntitlementsService.instance.isPremium.value) {
-      print('🎉 Premium unlocked in paywall screen!');
+      debugPrint('[Paywall] 🎉 Premium unlocked in paywall screen!');
       
       // Show success message
       ScaffoldMessenger.of(context).showSnackBar(
@@ -27,11 +27,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
         ),
       );
       
-      // Return to the screen user came from, or default to Rewards
-      final returnRoute = widget.returnRoute ?? AppRoutes.rewards;
+      debugPrint('[Paywall] ✅ Purchase successful - returning result to parent screen');
+      debugPrint('[Paywall] 🔄 Using Navigator.pop(context, true) instead of pushReplacementNamed');
       
-      // Navigate back to the return route, preserving navigation stack
-      Navigator.pushReplacementNamed(context, returnRoute);
+      // Return result to parent screen instead of pushing new route
+      Navigator.pop(context, true);
     }
   }
   @override
