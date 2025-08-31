@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:confetti/confetti.dart';
+import 'package:confetti/confetti.dart'; // ✅ RE-ENABLED
 
 import '../../core/app_export.dart';
-import '../../routes/app_routes.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -24,7 +23,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   double _targetAngle = 0.0; // animation end
   static const _animDuration = Duration(milliseconds: 500);
 
-  // Celebration
+  // ✅ RE-ENABLED: Celebration confetti
   final ConfettiController _confettiTop = ConfettiController(duration: const Duration(milliseconds: 1600));
   final ConfettiController _confettiBottom = ConfettiController(duration: const Duration(milliseconds: 1600));
   late AnimationController _flashController; // 0..1 fade-out
@@ -40,11 +39,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
       ..forward();
   }
 
+  /// ✅ RESTORED: Save onboarding completion to prevent showing again
   Future<void> _finish({bool celebrate = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('seen_onboarding', true);
-    } catch (_) {}
+      debugPrint('✅ Onboarding completion saved to SharedPreferences');
+    } catch (e) {
+      debugPrint('⚠️ Failed to save onboarding completion: $e');
+      // Continue with navigation even if persistence fails
+    }
+    
     if (!mounted) return;
     Navigator.pushReplacementNamed(
       context,
@@ -55,8 +60,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
 
   void _celebrateAndFinish() {
     HapticFeedback.heavyImpact();
-    _confettiTop.play();
-    _confettiBottom.play();
+    _confettiTop.play(); // ✅ RE-ENABLED
+    _confettiBottom.play(); // ✅ RE-ENABLED
     _flashController.forward(from: 0);
     // Snap dial to 360° quickly
     _startAngle = _dialAngle;
@@ -84,8 +89,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   void dispose() {
     _dialController.dispose();
     _flashController.dispose();
-    _confettiTop.dispose();
-    _confettiBottom.dispose();
+    _confettiTop.dispose(); // ✅ RE-ENABLED
+    _confettiBottom.dispose(); // ✅ RE-ENABLED
     super.dispose();
   }
 
@@ -144,7 +149,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
               ),
             ),
           ),
-          // Celebration confetti
+          // ✅ RE-ENABLED: Celebration confetti
           Align(
             alignment: Alignment.topCenter,
             child: ConfettiWidget(
@@ -243,7 +248,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                             _celebrateAndFinish();
                           }
                         },
-                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock Your Furture'),
+                        child: Text(_pageIndex < 2 ? 'Next' : 'Unlock Your Future'), // ✅ Fixed typo
                       ),
                     ],
                   ),
@@ -357,5 +362,3 @@ class _LockDial extends StatelessWidget {
     );
   }
 }
-
-

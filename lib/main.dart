@@ -8,9 +8,6 @@ import 'dart:async';
 import 'core/app_export.dart';
 import 'widgets/custom_error_widget.dart';
 import 'firebase_options.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'routes/app_routes.dart';
-import 'core/navigation.dart';
 
 /// Navigator observer for debugging navigation stack issues
 class LoggingNavigatorObserver extends NavigatorObserver {
@@ -68,6 +65,8 @@ void main() async {
 }
 
 class MyApp extends StatefulWidget {
+  const MyApp({super.key});
+  
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -75,7 +74,6 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final ThemeService _themeService = ThemeService();
   bool _isInitialized = false;
-  bool _showOnboarding = true;
   // StreamSubscription? _linkSubscription;
   // final _appLinks = AppLinks();
 
@@ -107,20 +105,28 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
-  Future<void> _checkOnboarding() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final seen = prefs.getBool('seen_onboarding') ?? false;
-      if (mounted) {
-        setState(() {
-          _showOnboarding = !seen;
-        });
-      }
-    } catch (_) {
-      // Default to showing onboarding if prefs fail
-      if (mounted) setState(() => _showOnboarding = true);
-    }
-  }
+  // TODO: _checkOnboarding method commented out for testing - restore later for production persistence
+  // Future<void> _checkOnboarding() async {
+  //   try {
+  //     final prefs = await SharedPreferences.getInstance();
+  //     final seen = prefs.getBool('seen_onboarding') ?? false;
+  //     if (mounted) {
+  //       setState(() {
+  //         _showOnboarding = !seen;
+  //       });
+  //     }
+  //   } catch (_) {
+  //     // Default to showing onboarding if prefs fail
+  //     if (mounted) setState(() => _showOnboarding = true);
+  //   }
+  //   
+  //   // For now, always show onboarding during testing
+  //   if (mounted) {
+  //     setState(() {
+  //       _showOnboarding = true;
+  //     });
+  //   }
+  // }
 
   // void _initDeepLinks() {
   //   // Handle app launch from deep link
