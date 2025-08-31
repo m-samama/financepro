@@ -68,7 +68,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   }
 
   void _onEntitlementChanged() {
-g    print('Rewards: _onEntitlementChanged called - mounted: $mounted');
+    print('Rewards: _onEntitlementChanged called - mounted: $mounted');
     if (!mounted) return;
     
     final newPremiumStatus = EntitlementsService.instance.isPremium.value;
