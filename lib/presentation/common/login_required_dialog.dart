@@ -60,6 +60,9 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
     // Start animations
     _fadeController.forward();
     _scaleController.forward();
+    
+    // Track dialog shown for analytics
+    _trackDialogShown();
   }
 
   @override
@@ -67,6 +70,27 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
     _fadeController.dispose();
     _scaleController.dispose();
     super.dispose();
+  }
+
+  /// Track when dialog is displayed for analytics
+  void _trackDialogShown() {
+    debugPrint('Analytics: LoginRequiredDialog shown');
+    // TODO: Replace with actual analytics service call
+    // AnalyticsService.trackEvent('login_required_dialog_shown', {
+    //   'screen': widget.returnRoute ?? 'unknown',
+    //   'timestamp': DateTime.now().toIso8601String(),
+    // });
+  }
+
+  /// Track when user taps login button for analytics
+  void _trackLoginButtonTapped() {
+    debugPrint('Analytics: Login button tapped in LoginRequiredDialog');
+    // TODO: Replace with actual analytics service call
+    // AnalyticsService.trackEvent('login_button_tapped', {
+    //   'screen': widget.returnRoute ?? 'unknown',
+    //   'timestamp': DateTime.now().toIso8601String(),
+    //   'action': 'navigate_to_settings',
+    // });
   }
 
   /// Animate dialog exit before closing
@@ -149,7 +173,7 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
                         const Spacer(),
                         ElevatedButton(
                           onPressed: (_isNavigating || _isDialogClosing) ? null : () {
-                            debugPrint('[LoginRequiredDialog] Login pressed - navigating to auth');
+                            debugPrint('[LoginRequiredDialog] Login pressed - navigating to settings');
                             _handleLoginPressed(context);
                           },
                           style: ElevatedButton.styleFrom(
@@ -169,7 +193,7 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
                                     valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                                   ),
                                 )
-                              : const Text('Login / Sign Up'),
+                              : const Text('Log In to Unlock Premium'),
                         ),
                       ],
                     ),
@@ -239,7 +263,7 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
     }
   }
 
-  /// Handle login button press with proper navigation and navigation guard
+  /// Handle login button press with proper navigation, clean backstack, and analytics
   void _handleLoginPressed(BuildContext context) async {
     if (_isDialogClosing) return;
     
@@ -248,6 +272,9 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
     
     try {
       debugPrint('[LoginRequiredDialog] 🚀 Initiating login flow...');
+      
+      // Track the action for analytics
+      _trackLoginButtonTapped();
       
       // Set loading state
       setState(() {
@@ -272,15 +299,15 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
       // Close the current dialog
       Navigator.pop(context);
       
-      // Navigate to onboarding screen for login/signup
-      // Note: This assumes onboarding handles authentication
-      // If you have a separate login route, update this accordingly
-      Navigator.pushNamed(context, AppRoutes.onboarding);
+      // Clean navigation: pop to dashboard, then push settings
+      // This prevents multiple settings screens from stacking
+      Navigator.popUntil(context, ModalRoute.withName(AppRoutes.dashboard));
+      Navigator.pushNamed(context, AppRoutes.settings);
       
-      debugPrint('[LoginRequiredDialog] ✅ Login navigation initiated');
+      debugPrint('[LoginRequiredDialog] ✅ Login navigation initiated - user taken to settings');
       
     } catch (e) {
-      debugPrint('[LoginRequiredDialog] 💥 Error navigating to login: $e');
+      debugPrint('[LoginRequiredDialog] 💥 Error navigating to settings: $e');
       
       // Reset loading state
       if (mounted) {
@@ -294,7 +321,7 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Unable to open onboarding screen. Please try again.'),
+            content: const Text('Unable to open settings screen. Please try again.'),
             backgroundColor: AppTheme.getErrorColor(),
             duration: const Duration(seconds: 3),
           ),

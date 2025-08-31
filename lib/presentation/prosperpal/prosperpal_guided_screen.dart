@@ -3,8 +3,7 @@ import 'package:sizer/sizer.dart';
 
 import '../../core/app_export.dart';
 import 'prosperpal_analysis_screen.dart';
-import '../common/premium_upgrade_dialog.dart';
-import '../../services/premium_upgrade_service.dart';
+import '../common/premium_overlay.dart';
 
 class ProsperPalGuidedScreen extends StatefulWidget {
   const ProsperPalGuidedScreen({super.key});
@@ -240,58 +239,11 @@ class _ProsperPalGuidedScreenState extends State<ProsperPalGuidedScreen> {
   }
 
   Widget _buildGatedWrapper({required Widget child}) {
-    final isPremium = EntitlementsService.instance.isPremium.value;
-    if (isPremium) return child;
-    return Stack(
-      children: [
-        IgnorePointer(child: child, ignoring: true),
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.35),
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.lock, color: Colors.white, size: 36),
-                  SizedBox(height: 8),
-                  Text(
-                    'Premium Required',
-                    style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 6),
-                  ElevatedButton(
-                                                  onPressed: () async {
-                                await PremiumUpgradeService.initiateUpgrade(
-                                  context,
-                                  returnRoute: AppRoutes.prosperPal,
-                                );
-                              },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('Unlock Premium'),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Your own data will replace the sample data once you upgrade to Premium.',
-                    style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return buildPremiumOverlayWithDialog(
+      child: child,
+      isPremium: _isPremiumMember,
+      context: context,
+      returnRoute: AppRoutes.prosperPal,
     );
   }
 

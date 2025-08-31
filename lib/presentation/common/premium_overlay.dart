@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import '../../core/app_export.dart';
-import 'premium_upgrade_dialog.dart';
+import '../../services/premium_upgrade_service.dart';
 
 /// Global function to create a premium overlay with lock icon and unlock button
 /// This can be reused across different screens that need premium gating
@@ -80,7 +80,7 @@ Widget buildPremiumOverlay({
   );
 }
 
-/// Convenience function that shows the premium upgrade dialog when unlock is pressed
+/// Convenience function that uses PremiumUpgradeService for secure authentication-aware upgrade flow
 Widget buildPremiumOverlayWithDialog({
   required Widget child,
   required bool isPremium,
@@ -97,7 +97,8 @@ Widget buildPremiumOverlayWithDialog({
     customButtonText: customButtonText,
     customExplanation: customExplanation,
     onUnlockPressed: () {
-      showPremiumUpgradeDialog(context, returnRoute: returnRoute);
+      // Use PremiumUpgradeService to handle authentication checks
+      PremiumUpgradeService.initiateUpgrade(context, returnRoute: returnRoute);
     },
   );
 }
