@@ -304,20 +304,20 @@ class _SettingsState extends State<Settings> {
     return SettingsSectionWidget(
       title: 'Notifications',
       children: [
-        SettingsItemWidget(
-          icon: 'notifications',
-          title: 'Payment Reminders',
-          subtitle: paymentReminders ? 'Enabled' : 'Disabled',
-          trailing: Switch(
-            value: paymentReminders,
-            onChanged: (value) {
-              setState(() {
-                paymentReminders = value;
-              });
-            },
-            activeColor: AppTheme.getSuccessColor(),
-          ),
-        ),
+        // SettingsItemWidget(
+        //   icon: 'notifications',
+        //   title: 'Payment Reminders',
+        //   subtitle: paymentReminders ? 'Enabled' : 'Disabled',
+        //   trailing: Switch(
+        //     value: paymentReminders,
+        //     onChanged: (value) {
+        //       setState(() {
+        //         paymentReminders = value;
+        //       });
+        //     },
+        //     activeColor: AppTheme.getSuccessColor(),
+        //   ),
+        // ),
         // SettingsItemWidget(
         //   icon: 'trending_up',
         //   title: 'Budget Alerts',
