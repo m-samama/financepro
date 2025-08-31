@@ -161,39 +161,46 @@ class _LoginRequiredDialogState extends State<LoginRequiredDialog> with TickerPr
                     
                     SizedBox(height: 2.h),
                     
-                    // Action buttons
-                    Row(
+                    // Action buttons - stacked vertically to prevent overflow
+                    Column(
                       children: [
+                        // Primary action button (full width)
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: (_isNavigating || _isDialogClosing) ? null : () {
+                              debugPrint('[LoginRequiredDialog] Login pressed - navigating to settings');
+                              _handleLoginPressed(context);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.orange,
+                              foregroundColor: Colors.white,
+                              padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.6.h),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isNavigating
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                    ),
+                                  )
+                                : const Text('Log In to Unlock Premium'),
+                          ),
+                        ),
+                        
+                        SizedBox(height: 1.h),
+                        
+                        // Secondary action button (centered)
                         TextButton(
                           onPressed: (_isNavigating || _isDialogClosing) ? null : () {
                             _handleMaybeLaterPressed(context);
                           },
                           child: const Text('Maybe Later'),
-                        ),
-                        const Spacer(),
-                        ElevatedButton(
-                          onPressed: (_isNavigating || _isDialogClosing) ? null : () {
-                            debugPrint('[LoginRequiredDialog] Login pressed - navigating to settings');
-                            _handleLoginPressed(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            foregroundColor: Colors.white,
-                            padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.6.h),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: _isNavigating
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                )
-                              : const Text('Log In to Unlock Premium'),
                         ),
                       ],
                     ),
