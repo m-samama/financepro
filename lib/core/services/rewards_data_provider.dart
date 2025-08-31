@@ -95,26 +95,46 @@ class RewardsDataProvider {
 
   /// Determine the appropriate data source
   Future<String> _determineDataSource(bool isPremium) async {
+    print('$_serviceName: _determineDataSource called with isPremium: $isPremium');
+    
     if (isPremium) {
+      print('$_serviceName: User is premium, checking service availability...');
       // Check if user service is actually available
       final isServiceAvailable = await UserRewardsService.isServiceAvailable;
+      print('$_serviceName: Service available check result: $isServiceAvailable');
+      
       if (isServiceAvailable) {
+        print('$_serviceName: ✅ Premium user + service available → returning REAL data source');
         return 'real';
       } else {
-        print('$_serviceName: User is premium but service not available, using mock');
+        print('$_serviceName: ⚠️ Premium user but service not available → falling back to MOCK data');
         return 'mock';
       }
     } else {
+      print('$_serviceName: ❌ User is not premium → returning MOCK data source');
       return 'mock';
     }
   }
 
   /// Update data source and notify listeners
   void _updateDataSource(String newDataSource) {
+    print('$_serviceName: _updateDataSource called with newDataSource: $newDataSource (current: $_currentDataSource)');
+    
     if (_currentDataSource != newDataSource) {
+      print('$_serviceName: 🔄 Data source changing from "$_currentDataSource" to "$newDataSource"');
+      
+      // Clear cache when switching from mock to real data
+      if (_currentDataSource == 'mock' && newDataSource == 'real') {
+        print('$_serviceName: 🧹 Switching from mock to real data - clearing cache');
+        _cachedData = null;
+        _lastCacheTime = null;
+      }
+      
       _currentDataSource = newDataSource;
       _dataSourceStreamController.add(newDataSource);
-      print('$_serviceName: Data source changed to: $newDataSource');
+      print('$_serviceName: ✅ Data source updated and stream notified');
+    } else {
+      print('$_serviceName: ℹ️ Data source unchanged, no update needed');
     }
   }
 
@@ -181,6 +201,14 @@ class RewardsDataProvider {
   /// Clear error message
   void _clearError() {
     _lastError = null;
+  }
+
+  /// Clear cache when premium status changes (to force fresh data source determination)
+  void clearCacheOnPremiumChange() {
+    print('$_serviceName: 🧹 Clearing cache due to premium status change');
+    _cachedData = null;
+    _lastCacheTime = null;
+    print('$_serviceName: ✅ Cache cleared successfully');
   }
 
   /// Get rewards data as a Map (for backward compatibility with existing UI)

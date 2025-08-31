@@ -68,14 +68,23 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   }
 
   void _onEntitlementChanged() {
+g    print('Rewards: _onEntitlementChanged called - mounted: $mounted');
     if (!mounted) return;
+    
+    final newPremiumStatus = EntitlementsService.instance.isPremium.value;
+    print('Rewards: Premium status changed to: $newPremiumStatus (was: $_isPremiumMember)');
+    
     setState(() {
-      _isPremiumMember = EntitlementsService.instance.isPremium.value;
+      _isPremiumMember = newPremiumStatus;
     });
     
     // Refresh rewards data when premium status changes
     if (_rewardsStateManager != null) {
+      print('Rewards: 🔄 Premium status changed, triggering data refresh...');
       _rewardsStateManager!.refreshData();
+      print('Rewards: ✅ Data refresh triggered for premium status change');
+    } else {
+      print('Rewards: ⚠️ Cannot refresh data - rewards state manager is null');
     }
   }
 

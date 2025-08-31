@@ -164,22 +164,33 @@ class UserRewardsService {
   /// Get complete user rewards data
   static Future<RewardsData?> getUserRewardsData() async {
     try {
+      print('$_serviceName: 🔍 getUserRewardsData called - starting data fetch...');
+      
       final userId = await _currentUserId;
       if (userId == null) {
-        print('$_serviceName: No current user ID');
+        print('$_serviceName: ❌ No current user ID - cannot fetch data');
         return null;
       }
+      print('$_serviceName: ✅ User ID found: $userId');
 
       // Get all user data in parallel
+      print('$_serviceName: 📊 Fetching user data in parallel...');
       final achievements = await getUserAchievements();
       final rewards = await getUserRewards();
       final activities = await getUserActivities();
       final totalPoints = await calculateUserTotalPoints();
 
+      print('$_serviceName: 📈 Data fetch results:');
+      print('$_serviceName:   - Achievements: ${achievements.length}');
+      print('$_serviceName:   - Rewards: ${rewards.length}');
+      print('$_serviceName:   - Activities: ${activities.length}');
+      print('$_serviceName:   - Total Points: $totalPoints');
+
       // Check if user is premium
       final isPremium = EntitlementsService.instance.isPremium.value;
+      print('$_serviceName: 💎 Premium status: $isPremium');
 
-      return RewardsData(
+      final rewardsData = RewardsData(
         totalPoints: totalPoints,
         premiumStatus: isPremium,
         achievements: achievements,
@@ -188,8 +199,11 @@ class UserRewardsService {
         lastUpdated: DateTime.now(),
       );
 
+      print('$_serviceName: ✅ Successfully created RewardsData object');
+      return rewardsData;
+
     } catch (e) {
-      print('$_serviceName: Error getting user rewards data: $e');
+      print('$_serviceName: ❌ Error getting user rewards data: $e');
       return null;
     }
   }

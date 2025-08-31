@@ -80,18 +80,25 @@ class RewardsStateManager extends ChangeNotifier {
   /// Load data based on current premium status
   Future<void> _loadData() async {
     try {
+      print('$_serviceName: 📥 _loadData called for premium status: $_isPremium');
       _setLoading(true);
       _clearError();
       
-      print('$_serviceName: Loading data for premium status: $_isPremium');
-      
+      print('$_serviceName: 🚀 Calling data provider getRewardsData with premium status: $_isPremium');
       final data = await _dataProvider.getRewardsData(_isPremium);
-      _updateData(data);
+      
+      if (data != null) {
+        print('$_serviceName: ✅ Data provider returned data successfully');
+        _updateData(data);
+      } else {
+        print('$_serviceName: ⚠️ Data provider returned null data');
+      }
       
       _setLoading(false);
+      print('$_serviceName: ✅ _loadData completed successfully');
       
     } catch (e) {
-      print('$_serviceName: Error loading data: $e');
+      print('$_serviceName: ❌ Error loading data: $e');
       _setError('Failed to load data: $e');
       _setLoading(false);
     }
@@ -100,17 +107,22 @@ class RewardsStateManager extends ChangeNotifier {
   /// Handle premium status changes
   void _onPremiumStatusChanged() {
     final newPremiumStatus = EntitlementsService.instance.isPremium.value;
+    print('$_serviceName: 🔔 _onPremiumStatusChanged called - new status: $newPremiumStatus (current: $_isPremium)');
     
     if (newPremiumStatus != _isPremium) {
-      print('$_serviceName: Premium status changed: $_isPremium -> $newPremiumStatus');
+      print('$_serviceName: 🔄 Premium status changed: $_isPremium → $newPremiumStatus');
       _isPremium = newPremiumStatus;
       
       // Reload data with new premium status - handle async properly
+      print('$_serviceName: 🚀 Premium status changed, triggering data reload...');
       _loadData().catchError((e) {
-        print('$_serviceName: Error reloading data after premium change: $e');
+        print('$_serviceName: ❌ Error reloading data after premium change: $e');
       });
       
+      print('$_serviceName: 📢 Notifying listeners of premium status change');
       notifyListeners();
+    } else {
+      print('$_serviceName: ℹ️ Premium status unchanged, no action needed');
     }
   }
 
@@ -155,18 +167,25 @@ class RewardsStateManager extends ChangeNotifier {
   /// Refresh data (manual refresh)
   Future<void> refreshData() async {
     try {
-      print('$_serviceName: Manual refresh requested');
+      print('$_serviceName: 🔄 Manual refresh requested');
+      print('$_serviceName: 📊 Current state - isPremium: $_isPremium, dataSource: $_dataSource, hasData: $hasData');
+      
       _setLoading(true);
       _clearError();
       
       // Force refresh (bypass cache)
+      print('$_serviceName: 🚀 Calling data provider forceRefreshData with premium status: $_isPremium');
       final data = await _dataProvider.forceRefreshData(_isPremium);
+      print('$_serviceName: ✅ Data provider returned data: ${data != null ? 'success' : 'null'}');
+      
       _updateData(data);
+      print('$_serviceName: ✅ Data updated in state manager');
       
       _setLoading(false);
+      print('$_serviceName: ✅ Refresh completed successfully');
       
     } catch (e) {
-      print('$_serviceName: Error during manual refresh: $e');
+      print('$_serviceName: ❌ Error during manual refresh: $e');
       _setError('Refresh failed: $e');
       _setLoading(false);
     }

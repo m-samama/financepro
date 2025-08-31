@@ -176,7 +176,7 @@ class _SettingsState extends State<Settings> {
               SizedBox(height: 2.h),
               _buildDataManagementSection(),
               SizedBox(height: 2.h),
-              _buildPreferencesSection(),
+              // _buildPreferencesSection(), // Temporarily disabled - theme switching not working
               SizedBox(height: 2.h),
               _buildReferralSection(),
               SizedBox(height: 2.h),
