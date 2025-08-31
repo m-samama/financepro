@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
 import '../common/premium_upgrade_dialog.dart';
+import '../../services/premium_upgrade_service.dart';
 
 class Rewards extends StatefulWidget {
   const Rewards({super.key});
@@ -121,24 +122,39 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
       return;
     }
     
-    debugPrint('[Rewards] Opening premium upgrade dialog');
+    debugPrint('[Rewards] 🚀 Initiating premium upgrade flow via service');
     _isHandlingPurchaseResult = true;
     
     try {
-      final purchased = await showPremiumUpgradeDialog(context);
+      // Use the centralized service for secure upgrade flow
+      await PremiumUpgradeService.initiateUpgrade(
+        context,
+        returnRoute: AppRoutes.rewards,
+      );
       
-      if (purchased == true) {
-        debugPrint('[Rewards] ✅ Purchase completed successfully - refreshing data');
-        // Refresh data to show premium content
+      debugPrint('[Rewards] ✅ Premium upgrade flow completed via service');
+      
+      // Refresh data and update UI if user is now premium
+      if (EntitlementsService.instance.isPremium.value) {
+        debugPrint('[Rewards] 💎 User is now premium - refreshing data');
         if (_rewardsStateManager != null) {
           _rewardsStateManager!.refreshData();
         }
-        // Update premium status
         setState(() {
-          _isPremiumMember = EntitlementsService.instance.isPremium.value;
+          _isPremiumMember = true;
         });
-      } else {
-        debugPrint('[Rewards] ❌ Purchase was cancelled or failed');
+      }
+    } catch (e) {
+      debugPrint('[Rewards] 💥 Error in premium upgrade flow: $e');
+      // Show error message to user
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Unable to start upgrade process. Please try again.'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     } finally {
       _isHandlingPurchaseResult = false;

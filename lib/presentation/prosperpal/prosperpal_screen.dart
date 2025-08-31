@@ -4,6 +4,7 @@ import 'package:sizer/sizer.dart';
 import '../../core/app_export.dart';
 import '../../core/services/ai_chat_service.dart';
 import '../common/premium_upgrade_dialog.dart';
+import '../../services/premium_upgrade_service.dart';
 
 class ProsperPalScreen extends StatefulWidget {
   const ProsperPalScreen({super.key});
@@ -120,7 +121,12 @@ class _ProsperPalScreenState extends State<ProsperPalScreen> {
                   ),
                   SizedBox(height: 6),
                   ElevatedButton(
-                    onPressed: () => showPremiumUpgradeDialog(context, returnRoute: AppRoutes.prosperPal),
+                    onPressed: () async {
+                      await PremiumUpgradeService.initiateUpgrade(
+                        context,
+                        returnRoute: AppRoutes.prosperPal,
+                      );
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.amber,
                       foregroundColor: Colors.white,

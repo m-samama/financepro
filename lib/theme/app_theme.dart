@@ -58,6 +58,11 @@ class AppTheme {
   static const Color shadowLight = Color(0x33000000);
   static const Color shadowDark = Color(0x33000000);
 
+  // Utility methods for getting colors
+  static Color getErrorColor() => errorLight;
+  static Color getSuccessColor() => accentLight;
+  static Color getWarningColor() => warningLight;
+
   /// Light theme optimized for financial applications
   static ThemeData lightTheme = ThemeData(
     brightness: Brightness.light,
@@ -778,12 +783,4 @@ class AppTheme {
     );
   }
 
-  /// Helper method to get success color
-  static Color getSuccessColor() => accentLight;
-
-  /// Helper method to get warning color
-  static Color getWarningColor() => warningLight;
-
-  /// Helper method to get error color
-  static Color getErrorColor() => errorLight;
 }
