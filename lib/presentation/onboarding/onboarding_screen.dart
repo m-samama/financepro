@@ -149,31 +149,47 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
               ),
             ),
           ),
-          // ✅ RE-ENABLED: Celebration confetti
+          // 🚀 HIGH-POWER CONFETTI: Shooting upward with maximum force
           Align(
-            alignment: Alignment.topCenter,
+            alignment: Alignment.bottomCenter,
             child: ConfettiWidget(
               confettiController: _confettiTop,
-              blastDirectionality: BlastDirectionality.explosive,
-              numberOfParticles: 18,
-              colors: const [Colors.white, Color(0xFF70A1C0), Color(0xFFAADDD3)],
-              maxBlastForce: 8,
-              minBlastForce: 3,
-              emissionFrequency: 0.01,
-              gravity: 0.5,
+              blastDirectionality: BlastDirectionality.explosive, // Creates natural fan spread
+              maxBlastForce: 100, // MAXIMUM blast force for highest reach
+              minBlastForce: 50, // High minimum for consistent power
+              emissionFrequency: 0.01, // Dense emission for fuller effect
+              numberOfParticles: 80, // More particles for dramatic impact
+              gravity: 0.1, // Very low gravity = stays airborne longer
+              shouldLoop: false, // Single burst celebration
+              colors: const [
+                Colors.white,
+                Color(0xFF70A1C0), // App blue
+                Color(0xFFAADDD3), // App accent
+                Colors.green,      // Success color
+                Colors.orange,     // Warm accent
+                Colors.pink,       // Celebration color
+              ],
             ),
           ),
           Align(
             alignment: Alignment.bottomCenter,
             child: ConfettiWidget(
               confettiController: _confettiBottom,
-              blastDirectionality: BlastDirectionality.explosive,
-              numberOfParticles: 18,
-              colors: const [Colors.white, Color(0xFF70A1C0), Color(0xFFAADDD3)],
-              maxBlastForce: 8,
-              minBlastForce: 3,
-              emissionFrequency: 0.01,
-              gravity: 0.5,
+              blastDirectionality: BlastDirectionality.explosive, // Creates natural fan spread
+              maxBlastForce: 45, // Slightly different for layered effect
+              minBlastForce: 35,
+              emissionFrequency: 0.015, // Slightly different timing
+              numberOfParticles: 75, // Slightly fewer for variety
+              gravity: 0.1, // Slightly more gravity for variation
+              shouldLoop: false,
+              colors: const [
+                Colors.white,
+                Color(0xFF70A1C0),
+                Color(0xFFAADDD3),
+                Colors.blue,
+                Colors.purple,
+                Colors.yellow,
+              ],
             ),
           ),
           // Screen flash overlay

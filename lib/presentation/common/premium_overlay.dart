@@ -67,7 +67,7 @@ Widget buildPremiumOverlay({
                   customExplanation ?? 'Your own data will replace the sample data once you upgrade to Premium.',
                   style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w600,
                   ),
                   textAlign: TextAlign.center,
                 ),

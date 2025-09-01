@@ -1808,7 +1808,7 @@ class _SettingsState extends State<Settings> {
 
   void _openPrivacyPolicy() async {
     try {
-      final Uri url = Uri.parse('https://beyondconfidentlabs.com/?page_id=1184');
+      final Uri url = Uri.parse('https://beyondconfidentlabs.com/privacy-policy/');
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
