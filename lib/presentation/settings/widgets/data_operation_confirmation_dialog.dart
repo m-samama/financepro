@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import '../../../core/app_export.dart';
+import '../../../core/services/data_management_service.dart';
 
-/// Enhanced confirmation dialog for data clearing
+/// Enhanced confirmation dialog for data operations
 /// Provides crystal-clear information about what will happen
-class DataClearingConfirmationDialog extends StatefulWidget {
-  const DataClearingConfirmationDialog({Key? key}) : super(key: key);
+/// Handles both data clearing and account deletion
+class DataOperationConfirmationDialog extends StatefulWidget {
+  final DataOperationType operationType;
+  
+  const DataOperationConfirmationDialog({
+    Key? key,
+    this.operationType = DataOperationType.clear, // Default to clear for backward compatibility
+  }) : super(key: key);
 
   @override
-  State<DataClearingConfirmationDialog> createState() => _DataClearingConfirmationDialogState();
+  State<DataOperationConfirmationDialog> createState() => _DataOperationConfirmationDialogState();
 }
 
-class _DataClearingConfirmationDialogState extends State<DataClearingConfirmationDialog> {
+class _DataOperationConfirmationDialogState extends State<DataOperationConfirmationDialog> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmTextController = TextEditingController();
   
@@ -103,7 +110,9 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Clear All Data',
+                  widget.operationType == DataOperationType.delete 
+                      ? 'Delete Account' 
+                      : 'Clear All Data',
                   style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppTheme.getErrorColor(),
@@ -111,11 +120,12 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
                 ),
                 SizedBox(height: 0.5.h),
                 Text(
-                  'This action cannot be undone',
+                  widget.operationType == DataOperationType.delete
+                      ? 'This will permanently remove your account'
+                      : 'This action cannot be undone',
                   style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
                     color: AppTheme.getErrorColor().withValues(alpha: 0.8),
-                    fontWeight: FontWeight.w500,
-                  ),
+                    fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -147,7 +157,9 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
           SizedBox(width: 3.w),
           Expanded(
             child: Text(
-              'This will permanently delete ALL your financial data and reset your app to default settings. Your user account will remain but will be reset to Standard Member status.',
+              widget.operationType == DataOperationType.delete
+                  ? 'This will permanently delete ALL your financial data AND completely remove your user account. You will need to create a new account to use the app again. This action cannot be undone.'
+                  : 'This will permanently delete ALL your financial data and reset your app to default settings. Your user account will remain but will be reset to Standard Member status.',
               style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
                 color: AppTheme.getErrorColor(),
                 fontWeight: FontWeight.w500,
@@ -350,12 +362,15 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
             controller: _confirmTextController,
             onChanged: (value) {
               setState(() {
-                _isConfirmTextValid = value == 'CLEAR';
+                final requiredText = widget.operationType == DataOperationType.delete ? 'DELETE' : 'CLEAR';
+                _isConfirmTextValid = value == requiredText;
               });
             },
             decoration: InputDecoration(
-              labelText: 'Type "CLEAR" to confirm',
-              hintText: 'CLEAR',
+              labelText: widget.operationType == DataOperationType.delete 
+                  ? 'Type "DELETE" to confirm' 
+                  : 'Type "CLEAR" to confirm',
+              hintText: widget.operationType == DataOperationType.delete ? 'DELETE' : 'CLEAR',
               prefixIcon: Icon(
                 Icons.delete_forever,
                 color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
@@ -456,12 +471,18 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
             ],
           ),
           SizedBox(height: 2.h),
-          Text(
-            '• You\'ll see a progress dialog showing the clearing process\n'
-            '• All data will be removed from your device and Firebase\n'
-            '• Your app will reset to default settings\n'
-            '• You\'ll remain logged in but as a Standard Member\n'
-            '• You can start fresh with a clean slate',
+                  Text(
+          widget.operationType == DataOperationType.delete
+              ? '• You\'ll see a progress dialog showing the deletion process\n'
+                '• All data will be removed from your device and Firebase\n'
+                '• Your user account will be completely deleted\n'
+                '• You\'ll be logged out and taken to the login screen\n'
+                '• You\'ll need to create a new account to use the app again'
+              : '• You\'ll see a progress dialog showing the clearing process\n'
+                '• All data will be removed from your device and Firebase\n'
+                '• Your app will reset to default settings\n'
+                '• You\'ll remain logged in but as a Standard Member\n'
+                '• You can start fresh with a clean slate',
             style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
               color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
               height: 1.4,
@@ -518,7 +539,9 @@ class _DataClearingConfirmationDialogState extends State<DataClearingConfirmatio
                 disabledBackgroundColor: AppTheme.lightTheme.colorScheme.surfaceVariant,
               ),
               child: Text(
-                'Clear All Data',
+                widget.operationType == DataOperationType.delete 
+                    ? 'Delete Account' 
+                    : 'Clear All Data',
                 style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                   color: _canProceed ? Colors.white : AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,

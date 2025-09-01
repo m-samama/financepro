@@ -1,16 +1,20 @@
-import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
 
-/// World-class comprehensive service for clearing all user data
-/// This service ensures complete data removal and provides detailed progress tracking
-class DataClearingService {
-  static final DataClearingService _instance = DataClearingService._internal();
-  static DataClearingService get instance => _instance;
-  DataClearingService._internal();
+/// Global data management service for both clearing data and deleting accounts
+/// This service handles both operations with shared progress tracking and UI components
+enum DataOperationType {
+  clear,    // Reset app, keep user account
+  delete    // Delete user account completely
+}
+
+class DataManagementService {
+  static final DataManagementService _instance = DataManagementService._internal();
+  static DataManagementService get instance => _instance;
+  DataManagementService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -32,21 +36,24 @@ class DataClearingService {
   ValueListenable<List<String>> get failedOperations => _failedOperations;
   ValueListenable<bool> get isClearing => _isClearing;
 
-  /// Main method to clear all user data comprehensively
-  /// Returns a detailed report of what was cleared and any errors
-  Future<DataClearingReport> clearAllUserData() async {
+  /// Main method to perform data operations (clear or delete)
+  /// Returns a detailed report of what was performed and any errors
+  Future<DataOperationReport> performDataOperation(DataOperationType type) async {
     final startTime = DateTime.now();
-    final report = DataClearingReport();
+    final report = DataOperationReport(operationType: type);
     
     try {
       _setClearingState(true);
       _resetProgress();
-      _updateProgress(0.0, 'Initializing data clearing process...', 'Starting');
       
       final user = _auth.currentUser;
       if (user == null) {
         throw Exception('No authenticated user found');
       }
+
+      // Initialize operation-specific messaging
+      final operationName = type == DataOperationType.clear ? 'data clearing' : 'account deletion';
+      _updateProgress(0.0, 'Initializing $operationName process...', 'Starting');
 
       // Step 1: Clear financial data (25% of progress)
       await _clearFinancialData(user.uid, report);
@@ -66,11 +73,17 @@ class DataClearingService {
 
       // Step 5: Final cleanup and verification (100% of progress)
       await _finalCleanupAndVerification(report);
-      _updateProgress(1.0, 'Data clearing completed successfully', 'Complete');
+      _updateProgress(1.0, '$operationName completed successfully', 'Complete');
 
-      // Step 6: Reset UI state and services (happens during progress)
-      await _resetUIStateAndServices(report);
-      _updateProgress(1.0, 'App reset to default state', 'Complete');
+      // Step 6: Operation-specific final actions
+      if (type == DataOperationType.clear) {
+        await _resetUIStateAndServices(report);
+        _updateProgress(1.0, 'App reset to default state', 'Complete');
+      } else if (type == DataOperationType.delete) {
+        await _deleteUserAccount(user.uid, report);
+        await _clearAllLocalUserData(report); // Clear all local user data
+        _updateProgress(1.0, 'Account deleted successfully', 'Complete');
+      }
 
       // Log analytics event (with error handling)
       try {
@@ -122,7 +135,7 @@ class DataClearingService {
   }
 
   /// Clear all financial data (accounts, transactions, etc.)
-  Future<void> _clearFinancialData(String userId, DataClearingReport report) async {
+  Future<void> _clearFinancialData(String userId, DataOperationReport report) async {
     try {
       _updateProgress(0.05, 'Clearing accounts...', 'Financial Data');
       
@@ -161,7 +174,7 @@ class DataClearingService {
   }
 
   /// Clear accounts collection from Firebase
-  Future<void> _clearAccountsCollection(String userId, DataClearingReport report) async {
+  Future<void> _clearAccountsCollection(String userId, DataOperationReport report) async {
     try {
       final snapshot = await _firestore
           .collection('users')
@@ -185,7 +198,7 @@ class DataClearingService {
   }
 
   /// Clear transactions collection from Firebase
-  Future<void> _clearTransactionsCollection(String userId, DataClearingReport report) async {
+  Future<void> _clearTransactionsCollection(String userId, DataOperationReport report) async {
     try {
       final snapshot = await _firestore
           .collection('users')
@@ -209,7 +222,7 @@ class DataClearingService {
   }
 
   /// Clear form data from local storage
-  Future<void> _clearFormData(DataClearingReport report) async {
+  Future<void> _clearFormData(DataOperationReport report) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('temp_account_form');
@@ -220,7 +233,7 @@ class DataClearingService {
   }
 
   /// Clear user preferences and settings
-  Future<void> _clearUserPreferences(DataClearingReport report) async {
+  Future<void> _clearUserPreferences(DataOperationReport report) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       
@@ -270,7 +283,7 @@ class DataClearingService {
   }
 
   /// Clear referral and rewards data
-  Future<void> _clearReferralAndRewardsData(String userId, DataClearingReport report) async {
+  Future<void> _clearReferralAndRewardsData(String userId, DataOperationReport report) async {
     try {
       // Clear referral progress
       try {
@@ -303,7 +316,7 @@ class DataClearingService {
   }
 
   /// Clear referral progress
-  Future<void> _clearReferralProgress(String userId, DataClearingReport report) async {
+  Future<void> _clearReferralProgress(String userId, DataOperationReport report) async {
     try {
       // Clear referral progress collection
       final snapshot = await _firestore
@@ -325,7 +338,7 @@ class DataClearingService {
   }
 
   /// Clear rewards data
-  Future<void> _clearRewardsData(String userId, DataClearingReport report) async {
+  Future<void> _clearRewardsData(String userId, DataOperationReport report) async {
     try {
       // Clear rewards collection
       final snapshot = await _firestore
@@ -349,7 +362,7 @@ class DataClearingService {
   }
 
   /// Clear other user-specific collections
-  Future<void> _clearUserSpecificCollections(String userId, DataClearingReport report) async {
+  Future<void> _clearUserSpecificCollections(String userId, DataOperationReport report) async {
     try {
       final collectionsToClear = [
         'analytics',
@@ -386,7 +399,7 @@ class DataClearingService {
   }
 
   /// Reset service states
-  Future<void> _resetServiceStates(DataClearingReport report) async {
+  Future<void> _resetServiceStates(DataOperationReport report) async {
     try {
       // Reset entitlements service
       try {
@@ -430,7 +443,7 @@ class DataClearingService {
   }
 
   /// Final cleanup and verification
-  Future<void> _finalCleanupAndVerification(DataClearingReport report) async {
+  Future<void> _finalCleanupAndVerification(DataOperationReport report) async {
     try {
       // Verify local storage is clean
       final prefs = await SharedPreferences.getInstance();
@@ -470,7 +483,7 @@ class DataClearingService {
   }
 
   /// Reset user profile to default state
-  Future<void> _resetUserProfile(String userId, DataClearingReport report) async {
+  Future<void> _resetUserProfile(String userId, DataOperationReport report) async {
     try {
       await _firestore.collection('users').doc(userId).update({
         'avatar': 'default',
@@ -507,7 +520,7 @@ class DataClearingService {
   }
 
   /// Reset UI state and services to default
-  Future<void> _resetUIStateAndServices(DataClearingReport report) async {
+  Future<void> _resetUIStateAndServices(DataOperationReport report) async {
     try {
       // Import services dynamically to avoid circular dependencies
       await _resetEntitlementsService(report);
@@ -522,8 +535,241 @@ class DataClearingService {
     }
   }
 
+  /// Delete user account completely
+  Future<void> _deleteUserAccount(String userId, DataOperationReport report) async {
+    try {
+      // Delete user from Firebase Authentication
+      try {
+        await _auth.currentUser?.delete();
+        report.completedOperations.add('Deleted user from Firebase Authentication');
+      } catch (e) {
+        report.failedOperations.add('Failed to delete user from Authentication: $e');
+      }
+
+      // Delete user document from Firestore
+      try {
+        await _firestore.collection('users').doc(userId).delete();
+        report.completedOperations.add('Deleted user document from Firestore');
+      } catch (e) {
+        report.failedOperations.add('Failed to delete user document: $e');
+      }
+
+      // Clear all user-specific collections
+      await _clearAllUserCollections(userId, report);
+      
+      // Note: We preserve IAP, promoRedemption, and referralCodes collections
+      report.completedOperations.add('Preserved purchase history and referral data');
+      
+    } catch (e) {
+      report.failedOperations.add('Failed to delete user account: $e');
+    }
+  }
+
+  /// Clear all local user data from SharedPreferences and services
+  /// This is called during account deletion to ensure complete cleanup
+  Future<void> _clearAllLocalUserData(DataOperationReport report) async {
+    try {
+      _updateProgress(0.92, 'Clearing local user data...', 'Local Cleanup');
+      
+      // Step 1: Clear all SharedPreferences related to user
+      await _clearAllUserSharedPreferences(report);
+      
+      // Step 2: Reset all service states to default/guest mode
+      await _resetAllServicesToDefault(report);
+      
+      // Step 3: Clear any remaining cached user data
+      await _clearRemainingUserCache(report);
+      
+      report.completedOperations.add('All local user data cleared successfully');
+      
+    } catch (e) {
+      report.failedOperations.add('Failed to clear local user data: $e');
+      rethrow;
+    }
+  }
+
+  /// Clear all SharedPreferences keys related to user authentication and data
+  Future<void> _clearAllUserSharedPreferences(DataOperationReport report) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Define ALL SharedPreferences keys that need to be removed for account deletion
+      final keysToRemove = [
+        // User authentication keys
+        'user_data',
+        'is_logged_in', 
+        'auth_token',
+        'last_entered_email',
+        
+        // App preferences (reset to default)
+        'app_theme_mode',
+        'entitlement_premium',
+        'prosperpal_mode',
+        'onboarding_completed',
+        'first_launch_date',
+        'app_settings',
+        'user_preferences',
+        
+        // Financial data keys
+        'user_accounts',
+        'last_account_id',
+        'user_transactions',
+        'temp_account_form',
+        
+        // Cached data and analytics
+        'cached_data',
+        'analytics_events',
+        'error_logs',
+        'debug_info',
+        
+        // Any other user-specific keys
+        'user_profile',
+        'user_settings',
+        'notification_preferences',
+        'privacy_settings',
+      ];
+
+      // Remove each key and track progress
+      for (int i = 0; i < keysToRemove.length; i++) {
+        final key = keysToRemove[i];
+        try {
+          await prefs.remove(key);
+          report.completedOperations.add('Removed SharedPreferences key: $key');
+        } catch (e) {
+          report.failedOperations.add('Failed to remove SharedPreferences key: $key - $e');
+        }
+        
+        // Update progress within this step
+        final stepProgress = (i + 1) / keysToRemove.length;
+        final overallProgress = 0.92 + (0.03 * stepProgress);
+        _updateProgress(overallProgress, 'Clearing local data... ($key)', 'Local Cleanup');
+      }
+
+      // Set user as logged out
+      await prefs.setBool('is_logged_in', false);
+      report.completedOperations.add('Set user as logged out');
+
+    } catch (e) {
+      throw Exception('Failed to clear SharedPreferences: $e');
+    }
+  }
+
+  /// Reset all services to default/guest mode
+  Future<void> _resetAllServicesToDefault(DataOperationReport report) async {
+    try {
+      // Reset EntitlementsService to Standard Member
+      try {
+        await _resetEntitlementsService(report);
+      } catch (e) {
+        report.failedOperations.add('Failed to reset entitlements: $e');
+      }
+
+      // Reset ReferralService
+      try {
+        await _resetReferralService(report);
+      } catch (e) {
+        report.failedOperations.add('Failed to reset referral service: $e');
+      }
+
+      // Reset ThemeService to default
+      try {
+        await _resetThemeService(report);
+      } catch (e) {
+        report.failedOperations.add('Failed to reset theme service: $e');
+      }
+
+      // Clear cached data from services
+      try {
+        await _clearCachedData(report);
+      } catch (e) {
+        report.failedOperations.add('Failed to clear cached data: $e');
+      }
+
+      report.completedOperations.add('All services reset to default state');
+
+    } catch (e) {
+      throw Exception('Failed to reset services: $e');
+    }
+  }
+
+  /// Clear any remaining cached user data
+  Future<void> _clearRemainingUserCache(DataOperationReport report) async {
+    try {
+      // Clear any remaining form data
+      try {
+        await _clearFormData(report);
+      } catch (e) {
+        report.failedOperations.add('Failed to clear form data: $e');
+      }
+
+      // Clear any remaining referral and rewards data
+      try {
+        // Note: We don't pass userId here since we're clearing local cache only
+        final prefs = await SharedPreferences.getInstance();
+        final referralKeys = [
+          'referral_progress',
+          'referral_code',
+          'rewards_data',
+          'referral_count',
+        ];
+        
+        for (final key in referralKeys) {
+          await prefs.remove(key);
+        }
+        report.completedOperations.add('Cleared local referral and rewards cache');
+      } catch (e) {
+        report.failedOperations.add('Failed to clear referral cache: $e');
+      }
+
+      report.completedOperations.add('Remaining user cache cleared');
+
+    } catch (e) {
+      throw Exception('Failed to clear remaining cache: $e');
+    }
+  }
+
+  /// Clear all user-specific collections (for account deletion)
+  Future<void> _clearAllUserCollections(String userId, DataOperationReport report) async {
+    try {
+      final collectionsToClear = [
+        'accounts',
+        'transactions',
+        'preferences',
+        'analytics',
+        'logs',
+        'cache',
+        'notifications',
+        'referralProgress',
+      ];
+
+      for (final collectionName in collectionsToClear) {
+        try {
+          final snapshot = await _firestore
+              .collection('users')
+              .doc(userId)
+              .collection(collectionName)
+              .get();
+
+          if (snapshot.docs.isNotEmpty) {
+            final batch = _firestore.batch();
+            for (final doc in snapshot.docs) {
+              batch.delete(doc.reference);
+            }
+            await batch.commit();
+            report.completedOperations.add('Cleared $collectionName collection (${snapshot.docs.length} documents)');
+          }
+        } catch (e) {
+          // Ignore errors for collections that don't exist
+          report.completedOperations.add('Collection $collectionName not found or empty');
+        }
+      }
+    } catch (e) {
+      throw Exception('Failed to clear user collections: $e');
+    }
+  }
+
   /// Reset EntitlementsService to Standard Member
-  Future<void> _resetEntitlementsService(DataClearingReport report) async {
+  Future<void> _resetEntitlementsService(DataOperationReport report) async {
     try {
       // Use dynamic import to avoid circular dependency
       final entitlementsService = await _getEntitlementsService();
@@ -537,7 +783,7 @@ class DataClearingService {
   }
 
   /// Reset ReferralService progress
-  Future<void> _resetReferralService(DataClearingReport report) async {
+  Future<void> _resetReferralService(DataOperationReport report) async {
     try {
       // Use dynamic import to avoid circular dependency
       final referralService = await _getReferralService();
@@ -551,7 +797,7 @@ class DataClearingService {
   }
 
   /// Reset ThemeService to default
-  Future<void> _resetThemeService(DataClearingReport report) async {
+  Future<void> _resetThemeService(DataOperationReport report) async {
     try {
       // Use dynamic import to avoid circular dependency
       final themeService = await _getThemeService();
@@ -565,7 +811,7 @@ class DataClearingService {
   }
 
   /// Clear cached data from services
-  Future<void> _clearCachedData(DataClearingReport report) async {
+  Future<void> _clearCachedData(DataOperationReport report) async {
     try {
       // Clear AccountStorageService cache
       final accountStorageService = await _getAccountStorageService();
@@ -665,20 +911,31 @@ class DataClearingService {
     return '$completed/$total operations completed ($successRate% success rate)';
   }
 
-  /// Check if data clearing is currently in progress
+  /// Check if data operation is currently in progress
   bool get isCurrentlyClearing => _isClearing.value;
 
-  /// Cancel the current clearing operation
+  /// Cancel the current operation
   void cancelClearing() {
     if (_isClearing.value) {
       _setClearingState(false);
-      _updateProgress(0.0, 'Data clearing cancelled', 'Cancelled');
+      final operationName = _currentOperation.value.contains('deletion') ? 'account deletion' : 'data clearing';
+      _updateProgress(0.0, '$operationName cancelled', 'Cancelled');
     }
+  }
+
+  // Convenience methods for backward compatibility
+  Future<DataOperationReport> clearAllUserData() async {
+    return performDataOperation(DataOperationType.clear);
+  }
+
+  Future<DataOperationReport> deleteUserAccount() async {
+    return performDataOperation(DataOperationType.delete);
   }
 }
 
-/// Comprehensive report containing details about the data clearing operation
-class DataClearingReport {
+/// Comprehensive report containing details about the data operation
+class DataOperationReport {
+  final DataOperationType operationType;
   bool success = false;
   String? error;
   DateTime? completedAt;
@@ -686,24 +943,30 @@ class DataClearingReport {
   final List<String> completedOperations = [];
   final List<String> failedOperations = [];
 
+  DataOperationReport({required this.operationType});
+
   /// Get a human-readable summary of the operation
   String get summary {
     if (!success) {
-      return 'Data clearing failed: $error';
+      final operationName = operationType == DataOperationType.clear ? 'Data clearing' : 'Account deletion';
+      return '$operationName failed: $error';
     }
     
     final durationStr = duration?.inSeconds.toString() ?? 'unknown';
     final completed = completedOperations.length;
     final failed = failedOperations.length;
     
-    return 'Data clearing completed in ${durationStr}s. '
+    final operationName = operationType == DataOperationType.clear ? 'Data clearing' : 'Account deletion';
+    return '$operationName completed in ${durationStr}s. '
            '$completed operations successful, $failed operations failed.';
   }
 
   /// Get detailed operation log
   String get detailedLog {
     final buffer = StringBuffer();
-    buffer.writeln('=== Data Clearing Report ===');
+    final operationName = operationType == DataOperationType.clear ? 'Data Clearing' : 'Account Deletion';
+    buffer.writeln('=== $operationName Report ===');
+    buffer.writeln('Operation Type: ${operationType.name.toUpperCase()}');
     buffer.writeln('Status: ${success ? 'SUCCESS' : 'FAILED'}');
     buffer.writeln('Duration: ${duration?.inSeconds}s');
     buffer.writeln('Completed: ${completedAt?.toIso8601String()}');

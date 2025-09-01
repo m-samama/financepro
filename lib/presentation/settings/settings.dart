@@ -12,9 +12,9 @@ import './widgets/settings_section_widget.dart';
 import './widgets/user_profile_widget.dart';
 import './widgets/manage_subscription_widget.dart';
 import './widgets/data_clearing_summary_widget.dart';
-import './widgets/data_clearing_confirmation_dialog.dart';
-import './widgets/data_clearing_progress_dialog.dart';
-import '../../core/services/data_clearing_service.dart';
+import './widgets/data_operation_confirmation_dialog.dart';
+import './widgets/data_operation_progress_dialog.dart';
+import '../../core/services/data_management_service.dart';
 
 class Settings extends StatefulWidget {
   const Settings({Key? key}) : super(key: key);
@@ -413,7 +413,7 @@ class _SettingsState extends State<Settings> {
           icon: 'person_remove',
           title: 'Delete Account',
           subtitle: _isUserLoggedIn ? 'Permanently delete your account' : 'Sign in to delete account',
-          onTap: _isUserLoggedIn ? () => _showDeleteAccountDialog() : null,
+          onTap: _isUserLoggedIn ? () => _showEnhancedDeleteAccountDialog() : null,
           isDestructive: true,
           isDisabled: !_isUserLoggedIn,
         ),
@@ -1915,7 +1915,7 @@ class _SettingsState extends State<Settings> {
   Future<void> _showEnhancedClearAllDataDialog() async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => const DataClearingConfirmationDialog(),
+      builder: (context) => const DataOperationConfirmationDialog(),
     );
 
     if (result != null && result['confirmed'] == true) {
@@ -1941,7 +1941,49 @@ class _SettingsState extends State<Settings> {
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (context) => const DataClearingProgressDialog(),
+          builder: (context) => const DataOperationProgressDialog(
+            operationType: DataOperationType.clear,
+          ),
+        );
+      }
+    }
+  }
+
+  // Enhanced delete account method using our new service
+  Future<void> _showEnhancedDeleteAccountDialog() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => const DataOperationConfirmationDialog(
+        operationType: DataOperationType.delete,
+      ),
+    );
+
+    if (result != null && result['confirmed'] == true) {
+      final password = result['password'] as String;
+      
+      // Verify password first
+      final passwordValid = await AuthService.verifyPassword(password);
+      if (!passwordValid) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Invalid password. Please try again.'),
+              backgroundColor: AppTheme.getErrorColor(),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+        return;
+      }
+
+      // Show the progress dialog
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const DataOperationProgressDialog(
+            operationType: DataOperationType.delete,
+          ),
         );
       }
     }

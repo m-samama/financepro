@@ -1,35 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import '../../../core/app_export.dart';
-import '../../../core/services/data_clearing_service.dart';
+import '../../../core/services/data_management_service.dart';
 import '../../../core/services/entitlements_service.dart';
 import '../../../core/services/account_storage_service.dart';
 import '../../../core/services/transaction_service.dart';
 
-/// Beautiful progress dialog that shows real-time data clearing progress
+/// Beautiful progress dialog that shows real-time data operation progress
 /// Features animations, detailed status updates, and completion reporting
-class DataClearingProgressDialog extends StatefulWidget {
-  const DataClearingProgressDialog({Key? key}) : super(key: key);
+/// Handles both data clearing and account deletion operations
+class DataOperationProgressDialog extends StatefulWidget {
+  final DataOperationType operationType;
+  
+  const DataOperationProgressDialog({
+    Key? key,
+    required this.operationType,
+  }) : super(key: key);
 
   @override
-  State<DataClearingProgressDialog> createState() => _DataClearingProgressDialogState();
+  State<DataOperationProgressDialog> createState() => _DataOperationProgressDialogState();
 }
 
-class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
+class _DataOperationProgressDialogState extends State<DataOperationProgressDialog>
     with TickerProviderStateMixin {
   late AnimationController _scaleController;
   late AnimationController _pulseController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _pulseAnimation;
   
-  final DataClearingService _dataClearingService = DataClearingService.instance;
-  DataClearingReport? _report;
+  final DataManagementService _dataManagementService = DataManagementService.instance;
+  DataOperationReport? _report;
 
   @override
   void initState() {
     super.initState();
     _setupAnimations();
-    _startDataClearing();
+    _startDataOperation();
   }
 
   @override
@@ -72,13 +78,16 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
     _pulseController.repeat(reverse: true);
   }
 
-  /// Start the data clearing process
-  Future<void> _startDataClearing() async {
+  /// Start the data operation process
+  Future<void> _startDataOperation() async {
     try {
-      final report = await _dataClearingService.clearAllUserData();
+      // Call the appropriate operation based on the type
+      final report = await _dataManagementService.performDataOperation(widget.operationType);
       
-      // Reset UI state and services during the process
-      await _resetUIStateAndServices();
+      // For clear operations, reset UI state and services
+      if (widget.operationType == DataOperationType.clear) {
+        await _resetUIStateAndServices();
+      }
       
       if (mounted) {
         setState(() {
@@ -90,7 +99,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
         // if (report.success) {
         //   await Future.delayed(const Duration(seconds: 2));
         //   if (mounted) {
-        //     Navigator.of(context).pushNamedAndRemoveUntil(
+        //     Navigator.of(context).pushNamedAndChangeRoute(
         //       '/dashboard',
         //       (route) => false,
         //     );
@@ -100,7 +109,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _report = DataClearingReport()
+          _report = DataOperationReport(operationType: widget.operationType)
             ..success = false
             ..error = e.toString();
         });
@@ -180,10 +189,22 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
 
   /// Build the header section with title and icon
   Widget _buildHeader() {
+    final isDeleteOperation = widget.operationType == DataOperationType.delete;
+    final title = isDeleteOperation ? 'Deleting Account' : 'Clearing All Data';
+    final subtitle = isDeleteOperation 
+        ? 'Please wait while we securely delete your account...'
+        : 'Please wait while we securely remove your data...';
+    final icon = isDeleteOperation ? Icons.person_remove : Icons.cleaning_services_rounded;
+    final iconColor = isDeleteOperation 
+        ? AppTheme.getErrorColor() 
+        : AppTheme.lightTheme.colorScheme.primary;
+    
     return Container(
       padding: EdgeInsets.all(5.w),
       decoration: BoxDecoration(
-        color: AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+        color: isDeleteOperation 
+            ? AppTheme.getErrorColor().withValues(alpha: 0.1)
+            : AppTheme.lightTheme.colorScheme.primaryContainer.withValues(alpha: 0.1),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(20),
           topRight: Radius.circular(20),
@@ -194,14 +215,14 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
           Container(
             padding: EdgeInsets.all(3.w),
             decoration: BoxDecoration(
-              color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+              color: iconColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: ScaleTransition(
               scale: _pulseAnimation,
               child: Icon(
-                Icons.cleaning_services_rounded,
-                color: AppTheme.lightTheme.colorScheme.primary,
+                icon,
+                color: iconColor,
                 size: 28,
               ),
             ),
@@ -212,7 +233,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Clearing All Data',
+                  title,
                   style: AppTheme.lightTheme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppTheme.lightTheme.colorScheme.onSurface,
@@ -220,7 +241,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
                 ),
                 SizedBox(height: 0.5.h),
                 Text(
-                  'Please wait while we securely remove your data...',
+                  subtitle,
                   style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                   ),
@@ -241,7 +262,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
         children: [
           // Progress bar
           ValueListenableBuilder<double>(
-            valueListenable: _dataClearingService.progress,
+            valueListenable: _dataManagementService.progress,
             builder: (context, progress, _) {
               return Column(
                 children: [
@@ -282,7 +303,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
           
           // Current operation
           ValueListenableBuilder<String>(
-            valueListenable: _dataClearingService.currentOperation,
+            valueListenable: _dataManagementService.currentOperation,
             builder: (context, operation, _) {
               if (operation.isEmpty) return const SizedBox.shrink();
               
@@ -322,7 +343,7 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
           
           // Current step
           ValueListenableBuilder<String>(
-            valueListenable: _dataClearingService.currentStep,
+            valueListenable: _dataManagementService.currentStep,
             builder: (context, step, _) {
               if (step.isEmpty) return const SizedBox.shrink();
               
@@ -390,7 +411,13 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
               ),
               SizedBox(width: 3.w),
               Text(
-                isSuccess ? 'Data Clearing Complete!' : 'Data Clearing Failed',
+                isSuccess 
+                    ? (widget.operationType == DataOperationType.delete 
+                        ? 'Account Deletion Complete!' 
+                        : 'Data Clearing Complete!')
+                    : (widget.operationType == DataOperationType.delete 
+                        ? 'Account Deletion Failed' 
+                        : 'Data Clearing Failed'),
                 style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isSuccess ? AppTheme.getSuccessColor() : AppTheme.getErrorColor(),
@@ -401,17 +428,21 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
           
           SizedBox(height: 2.h),
           
-          // Simplified summary - no technical details
+          // Operation-specific messaging
           Text(
             isSuccess 
-                ? 'Your app has been successfully reset! All data has been cleared and you\'ll be taken to the dashboard to start fresh.'
-                : 'There was an issue during the data clearing process. Please try again or contact support if the problem persists.',
+                ? (widget.operationType == DataOperationType.delete
+                    ? 'Your account has been successfully deleted! You will be taken to the login screen to create a new account.'
+                    : 'Your app has been successfully reset! All data has been cleared and you\'ll be taken to the dashboard to start fresh.')
+                : (widget.operationType == DataOperationType.delete
+                    ? 'There was an issue during the account deletion process. Please try again or contact support if the problem persists.'
+                    : 'There was an issue during the data clearing process. Please try again or contact support if the problem persists.'),
             style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
               color: AppTheme.lightTheme.colorScheme.onSurface,
             ),
           ),
           
-          // Only show basic success/failure info, no technical details
+          // Operation-specific success info
           if (isSuccess) ...[
             SizedBox(height: 2.h),
             Container(
@@ -433,7 +464,9 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
                   SizedBox(width: 3.w),
                   Expanded(
                     child: Text(
-                      'Your user account remains active. You can now add new financial information and start fresh.',
+                      widget.operationType == DataOperationType.delete
+                          ? 'Your account has been completely removed. You can create a new account with the same email if needed.'
+                          : 'Your user account remains active. You can now add new financial information and start fresh.',
                       style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                         color: AppTheme.getSuccessColor(),
                         fontWeight: FontWeight.w500,
@@ -459,12 +492,21 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
           child: ElevatedButton(
             onPressed: _report != null ? () {
               if (_report?.success == true) {
-                // Navigate to dashboard and clear navigation stack
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  '/dashboard',
-                  (route) => false,
-                );
+                if (widget.operationType == DataOperationType.delete) {
+                  // For account deletion, navigate to login/signup screen
+                  Navigator.of(context).pop();
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    '/', // Navigate to root (login/signup)
+                    (route) => false,
+                  );
+                } else {
+                  // For data clearing, navigate to dashboard
+                  Navigator.of(context).pop();
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    '/dashboard',
+                    (route) => false,
+                  );
+                }
               } else {
                 // Just close the dialog for failed operations
                 Navigator.of(context).pop();
@@ -472,7 +514,9 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
             } : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: _report?.success == true 
-                  ? AppTheme.getSuccessColor()
+                  ? (widget.operationType == DataOperationType.delete 
+                      ? AppTheme.getErrorColor() 
+                      : AppTheme.getSuccessColor())
                   : AppTheme.lightTheme.colorScheme.primary,
               foregroundColor: Colors.white,
               padding: EdgeInsets.symmetric(vertical: 3.h),
@@ -481,7 +525,9 @@ class _DataClearingProgressDialogState extends State<DataClearingProgressDialog>
               ),
             ),
             child: Text(
-              _report?.success == true ? 'Done' : 'Close',
+              _report?.success == true 
+                  ? (widget.operationType == DataOperationType.delete ? 'Continue' : 'Done')
+                  : 'Close',
               style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
