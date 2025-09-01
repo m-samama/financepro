@@ -11,6 +11,10 @@ import './widgets/settings_item_widget.dart';
 import './widgets/settings_section_widget.dart';
 import './widgets/user_profile_widget.dart';
 import './widgets/manage_subscription_widget.dart';
+import './widgets/data_clearing_summary_widget.dart';
+import './widgets/data_clearing_confirmation_dialog.dart';
+import './widgets/data_clearing_progress_dialog.dart';
+import '../../core/services/data_clearing_service.dart';
 
 class Settings extends StatefulWidget {
   const Settings({Key? key}) : super(key: key);
@@ -386,6 +390,17 @@ class _SettingsState extends State<Settings> {
         //   subtitle: 'Free up storage space',
         //   onTap: () => _showClearCacheDialog(),
         // ),
+        
+        // Enhanced Data Clearing Summary Widget (for logged-in users)
+        if (_isUserLoggedIn) ...[
+          DataClearingSummaryWidget(
+            onLearnMore: () => _showDataClearingInfoDialog(),
+            onClearData: () => _showEnhancedClearAllDataDialog(),
+          ),
+          SizedBox(height: 2.h),
+        ],
+        
+        // Legacy Clear All Data option (kept for backward compatibility)
         SettingsItemWidget(
           icon: 'delete_forever',
           title: 'Clear All Data',
@@ -1896,7 +1911,80 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  // Clear all data method
+  // Enhanced data clearing method using our new service
+  Future<void> _showEnhancedClearAllDataDialog() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => const DataClearingConfirmationDialog(),
+    );
+
+    if (result != null && result['confirmed'] == true) {
+      final password = result['password'] as String;
+      
+      // Verify password first
+      final passwordValid = await AuthService.verifyPassword(password);
+      if (!passwordValid) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Invalid password. Please try again.'),
+              backgroundColor: AppTheme.getErrorColor(),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+        return;
+      }
+
+      // Show the progress dialog
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const DataClearingProgressDialog(),
+        );
+      }
+    }
+  }
+
+  // Reset UI state after data clearing
+  Future<void> _resetUIStateAfterClearing() async {
+    try {
+      // Reset user data to default state
+      setState(() {
+        userData = {
+          "id": userData["id"], // Keep the same user ID
+          "name": userData["name"], // Keep the same name
+          "email": userData["email"], // Keep the same email
+          "avatar": "default", // Reset to default avatar
+          "accountStatus": "Standard Member", // Reset to standard member
+          "lastBackup": "Never", // Reset backup status
+          "appVersion": "2.1.3"
+        };
+      });
+
+      // Reset services
+      try {
+        await EntitlementsService.instance.resetOnLogout();
+      } catch (_) {}
+      
+      try {
+        await AccountStorageService.clearAllAccounts();
+      } catch (_) {}
+      
+      try {
+        await TransactionService.clearAllTransactions();
+      } catch (_) {}
+
+      // Update user data in AuthService
+      await AuthService.updateProfile(userData);
+      
+    } catch (e) {
+      debugPrint('Error resetting UI state: $e');
+    }
+  }
+
+  // Clear all data method (legacy - kept for backward compatibility)
   Future<void> _clearAllData(String password) async {
     try {
       // Show loading indicator
@@ -3116,6 +3204,149 @@ class _SettingsState extends State<Settings> {
             ),
         ],
       ),
+    );
+  }
+
+  // Show data clearing information dialog
+  void _showDataClearingInfoDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.cleaning_services_rounded,
+              color: AppTheme.lightTheme.colorScheme.primary,
+              size: 24,
+            ),
+            SizedBox(width: 2.w),
+            Text('About Data Clearing'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'The Clear All Data feature provides a comprehensive way to reset your app while maintaining your user account.',
+                style: AppTheme.lightTheme.textTheme.bodyMedium,
+              ),
+              SizedBox(height: 3.h),
+              
+              _buildInfoSection(
+                'What Gets Cleared',
+                [
+                  '• All financial accounts (credit cards, loans, bank accounts)',
+                  '• Complete transaction history and balances',
+                  '• App preferences and settings',
+                  '• Referral progress and rewards data',
+                  '• Cached data and temporary files',
+                ],
+                Icons.delete_forever,
+                AppTheme.getErrorColor(),
+              ),
+              
+              SizedBox(height: 2.h),
+              
+              _buildInfoSection(
+                'What Stays Safe',
+                [
+                  '• Your user account and login credentials',
+                  '• App version and basic app data',
+                  '• Firebase authentication tokens',
+                ],
+                Icons.security,
+                AppTheme.getSuccessColor(),
+              ),
+              
+              SizedBox(height: 2.h),
+              
+              _buildInfoSection(
+                'When to Use This',
+                [
+                  '• Starting fresh with a clean slate',
+                  '• Resolving app issues or corruption',
+                  '• Removing old financial data',
+                  '• Testing or development purposes',
+                ],
+                Icons.help_outline,
+                AppTheme.lightTheme.colorScheme.primary,
+              ),
+              
+              SizedBox(height: 2.h),
+              
+              Container(
+                padding: EdgeInsets.all(3.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.getWarningColor().withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.getWarningColor().withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: AppTheme.getWarningColor(),
+                      size: 20,
+                    ),
+                    SizedBox(width: 3.w),
+                    Expanded(
+                      child: Text(
+                        '⚠️ This action cannot be undone. All cleared data will be permanently deleted.',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.getWarningColor(),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Got It'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Build info section for the dialog
+  Widget _buildInfoSection(String title, List<String> items, IconData icon, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            SizedBox(width: 2.w),
+            Text(
+              title,
+              style: AppTheme.lightTheme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.lightTheme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 1.h),
+        ...items.map((item) => Padding(
+          padding: EdgeInsets.only(left: 4.w, bottom: 0.5.h),
+          child: Text(
+            item,
+            style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        )),
+      ],
     );
   }
 
