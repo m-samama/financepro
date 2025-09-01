@@ -400,15 +400,7 @@ class _SettingsState extends State<Settings> {
           SizedBox(height: 2.h),
         ],
         
-        // Legacy Clear All Data option (kept for backward compatibility)
-        SettingsItemWidget(
-          icon: 'delete_forever',
-          title: 'Clear All Data',
-          subtitle: _isUserLoggedIn ? 'Permanently delete all data' : 'Sign in to clear data',
-          onTap: _isUserLoggedIn ? () => _showClearAllDataDialog() : null,
-          isDestructive: true,
-          isDisabled: !_isUserLoggedIn,
-        ),
+
         SettingsItemWidget(
           icon: 'person_remove',
           title: 'Delete Account',
