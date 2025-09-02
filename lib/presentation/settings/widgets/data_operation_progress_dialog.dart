@@ -386,8 +386,8 @@ class _DataOperationProgressDialogState extends State<DataOperationProgressDialo
     final isSuccess = report.success;
     
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: 5.w),
-      padding: EdgeInsets.all(4.w),
+      margin: EdgeInsets.symmetric(horizontal: 4.w),
+      padding: EdgeInsets.all(3.w),
       decoration: BoxDecoration(
         color: isSuccess 
             ? AppTheme.getSuccessColor().withValues(alpha: 0.1)
@@ -429,16 +429,22 @@ class _DataOperationProgressDialogState extends State<DataOperationProgressDialo
           SizedBox(height: 2.h),
           
           // Operation-specific messaging
-          Text(
-            isSuccess 
-                ? (widget.operationType == DataOperationType.delete
-                    ? 'Your account has been successfully deleted! You will be taken to the login screen to create a new account.'
-                    : 'Your app has been successfully reset! All data has been cleared and you\'ll be taken to the dashboard to start fresh.')
-                : (widget.operationType == DataOperationType.delete
-                    ? 'There was an issue during the account deletion process. Please try again or contact support if the problem persists.'
-                    : 'There was an issue during the data clearing process. Please try again or contact support if the problem persists.'),
-            style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
-              color: AppTheme.lightTheme.colorScheme.onSurface,
+          Container(
+            width: double.infinity,
+            child: Text(
+              isSuccess 
+                  ? (widget.operationType == DataOperationType.delete
+                      ? 'Your account has been successfully deleted! You will be taken to the login screen to create a new account.'
+                      : 'Your app has been successfully reset! All data has been cleared and you\'ll be taken to the dashboard to start fresh.')
+                  : (widget.operationType == DataOperationType.delete
+                      ? 'There was an issue during the account deletion process. Please try again or contact support if the problem persists.'
+                      : 'There was an issue during the data clearing process. Please try again or contact support if the problem persists.'),
+              style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.lightTheme.colorScheme.onSurface,
+              ),
+              textAlign: TextAlign.left,
+              overflow: TextOverflow.visible,
+              softWrap: true,
             ),
           ),
           
@@ -471,6 +477,9 @@ class _DataOperationProgressDialogState extends State<DataOperationProgressDialo
                         color: AppTheme.getSuccessColor(),
                         fontWeight: FontWeight.w500,
                       ),
+                      textAlign: TextAlign.left,
+                      overflow: TextOverflow.visible,
+                      softWrap: true,
                     ),
                   ),
                 ],
