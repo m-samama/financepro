@@ -2,118 +2,18 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+// Removed permission_handler import - no longer needed for photo access
 
 class ImagePickerService {
   static final ImagePicker _picker = ImagePicker();
 
-  // Request camera permission
-  static Future<bool> _requestCameraPermission() async {
-    PermissionStatus status = await Permission.camera.status;
-    
-    if (status.isGranted) {
-      return true;
-    }
-    
-    if (status.isDenied) {
-      status = await Permission.camera.request();
-      return status.isGranted;
-    }
-    
-    if (status.isPermanentlyDenied) {
-      // User permanently denied permission, show dialog to open settings
-      return false;
-    }
-    
-    return false;
-  }
-
-  // Request photo library permission
-  static Future<bool> _requestPhotoLibraryPermission() async {
-    PermissionStatus status = await Permission.photos.status;
-    
-    if (status.isGranted) {
-      return true;
-    }
-    
-    if (status.isDenied) {
-      status = await Permission.photos.request();
-      return status.isGranted;
-    }
-    
-    if (status.isPermanentlyDenied) {
-      // User permanently denied permission, show dialog to open settings
-      return false;
-    }
-    
-    return false;
-  }
-
-  // Show permission denied dialog
-  static Future<void> _showPermissionDeniedDialog(BuildContext context, String permissionType) async {
-    return showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text('Permission Required'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.orange,
-                size: 48,
-              ),
-              SizedBox(height: 16),
-              Text(
-                'Camera & Photo Access',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'This app needs $permissionType permission to access your photos and camera. '
-                'Please enable it in your device settings to use this feature.',
-                style: TextStyle(fontSize: 14),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                openAppSettings();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
-              ),
-              child: Text('Open Settings'),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  // Note: No longer need manual permission requests for photo access
+  // Android Photo Picker (API 33+) and image_picker plugin handle permissions automatically
 
   // Take photo using camera
+  // Note: Camera permission is still required and handled by the system
   static Future<File?> takePhoto(BuildContext context) async {
     try {
-      // Request camera permission first
-      bool hasPermission = await _requestCameraPermission();
-      
-      if (!hasPermission) {
-        await _showPermissionDeniedDialog(context, 'camera');
-        return null;
-      }
-      
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 80,
@@ -127,21 +27,24 @@ class ImagePickerService {
       return null;
     } catch (e) {
       print('Error taking photo: $e');
+      // Handle camera permission denial gracefully
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to access camera. Please check permissions.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
       return null;
     }
   }
 
   // Pick image from gallery
+  // Note: Uses Android Photo Picker (API 33+) or system picker (older versions)
+  // No manual permissions required - handled automatically by the plugin
   static Future<File?> pickFromGallery(BuildContext context) async {
     try {
-      // Request photo library permission first
-      bool hasPermission = await _requestPhotoLibraryPermission();
-      
-      if (!hasPermission) {
-        await _showPermissionDeniedDialog(context, 'photo library');
-        return null;
-      }
-      
       final XFile? image = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 80,
@@ -155,11 +58,20 @@ class ImagePickerService {
       return null;
     } catch (e) {
       print('Error picking image from gallery: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to access photos. Please try again.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
       return null;
     }
   }
 
   // Show image source selection dialog
+  // Updated to work with Android Photo Picker
   static Future<File?> showImageSourceDialog(BuildContext context) async {
     return showDialog<File?>(
       context: context,
@@ -172,10 +84,11 @@ class ImagePickerService {
               ListTile(
                 leading: Icon(Icons.camera_alt),
                 title: Text('Camera'),
+                subtitle: Text('Take a new photo'),
                 onTap: () async {
                   Navigator.pop(context);
                   final file = await takePhoto(context);
-                  if (file != null) {
+                  if (file != null && context.mounted) {
                     Navigator.pop(context, file);
                   }
                 },
@@ -183,10 +96,11 @@ class ImagePickerService {
               ListTile(
                 leading: Icon(Icons.photo_library),
                 title: Text('Gallery'),
+                subtitle: Text('Choose from photos'),
                 onTap: () async {
                   Navigator.pop(context);
                   final file = await pickFromGallery(context);
-                  if (file != null) {
+                  if (file != null && context.mounted) {
                     Navigator.pop(context, file);
                   }
                 },
