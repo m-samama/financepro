@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../core/app_export.dart';
+import 'global_rewards_service.dart';
 
 /// Enhanced data provider that switches between mock and real data based on premium status
 /// Includes caching, state management, and better error handling
@@ -67,7 +68,33 @@ class RewardsDataProvider {
       }
 
       // Get fresh data
-      final freshData = await _fetchData(newDataSource);
+      var freshData = await _fetchData(newDataSource);
+
+      // Merge global (non user-specific) activities for everyone
+      try {
+        final globalActivities = GlobalRewardsService.getDefaultGlobalActivities();
+        final existingIds = freshData.recentActivities.map((a) => a.id).toSet();
+        final merged = [
+          ...globalActivities.where((a) => !existingIds.contains(a.id)),
+          ...freshData.recentActivities,
+        ];
+        freshData = freshData.copyWith(recentActivities: merged, lastUpdated: DateTime.now());
+      } catch (_) {
+        // If anything goes wrong merging globals, proceed with freshData unchanged
+      }
+
+      // Remove seeded welcome activity that has no URL and should not be shown
+      try {
+        final filtered = freshData.recentActivities
+            .where((a) => a.id != 'welcome_activity')
+            .toList(growable: false);
+        if (filtered.length != freshData.recentActivities.length) {
+          freshData = freshData.copyWith(
+            recentActivities: filtered,
+            lastUpdated: DateTime.now(),
+          );
+        }
+      } catch (_) {}
       
       // Cache the data
       _cacheData(freshData);
