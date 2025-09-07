@@ -43,7 +43,7 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length});
   
   // Determine if this is a subscription or lifetime product
-  const isSubscription = productId === 'com.prosperpro.premium_monthly' || productId === 'premium_monthly';
+  const isSubscription = productId === '1123456789' || productId === 'premium_monthly';
   logger.info("Product type", {productId, isSubscription});
   
   try {
@@ -457,69 +457,87 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
     "password": process.env.APPLE_SHARED_SECRET || "", // Add shared secret if available
   } as any;
   
-  // Try sandbox first for development, then production
-  const endpoints = [
-    "https://sandbox.itunes.apple.com/verifyReceipt",
-    "https://buy.itunes.apple.com/verifyReceipt",
-  ];
-  
-  for (const url of endpoints) {
+  // Apple guidance: validate production first; if 21007, retry sandbox
+  const productionUrl = "https://buy.itunes.apple.com/verifyReceipt";
+  const sandboxUrl = "https://sandbox.itunes.apple.com/verifyReceipt";
+
+  // Helper to POST and parse
+  async function postTo(url: string) {
     logger.info("Trying Apple endpoint", {url, receiptLength: appStoreReceipt?.length});
-    try {
-      const res = await fetch(url, {
-        method: "POST", 
-        body: JSON.stringify(body), 
-        headers: {"Content-Type": "application/json"},
-        timeout: 10000
-      } as any);
-      
-      logger.info("Apple response", {url, status: res.status, ok: res.ok});
-      
-      if (!res.ok) {
-        logger.warn("Apple endpoint failed", {url, status: res.status});
-        continue;
+    const res = await fetch(url, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: {"Content-Type": "application/json"},
+      timeout: 10000,
+    } as any);
+    logger.info("Apple response", {url, status: res.status, ok: res.ok});
+    if (!res.ok) return { ok: false, json: null as any };
+    const json = await res.json() as any;
+    logger.info("Apple JSON response", {url, status: json.status, hasReceipt: !!json.receipt, environment: json.environment});
+    return { ok: true, json };
+  }
+
+  try {
+    // 1) Try production first
+    const prod = await postTo(productionUrl);
+    if (prod.ok && prod.json) {
+      if (prod.json.status === 21007) {
+        logger.info("Sandbox receipt used in production; retrying sandbox as per Apple guidance");
+        const sand = await postTo(sandboxUrl);
+        if (sand.ok && sand.json && sand.json.status === 0) {
+          try {
+            const items: any[] = sand.json.latest_receipt_info || sand.json.receipt?.in_app || [];
+            logger.info("Apple receipt items (sandbox)", {itemCount: items.length, productId});
+            if (items.length === 0) return {verified: false};
+            const match = items.find((i) => i.product_id === productId);
+            if (!match) return {verified: false};
+            logger.info("Apple match result (sandbox)", {matchProductId: match?.product_id, originalTransactionId: match?.original_transaction_id});
+            return {verified: true, originalTransactionId: match?.original_transaction_id};
+          } catch (e) {
+            logger.error("Apple parsing error (sandbox)", e);
+            return {verified: false};
+          }
+        }
       }
-      
-      const json = await res.json() as any;
-      logger.info("Apple JSON response", {url, status: json.status, hasReceipt: !!json.receipt, environment: json.environment});
-      
-      // Status 21007 means sandbox receipt sent to production - redirect to sandbox
-      if (json.status === 21007) {
-        logger.info("Sandbox receipt detected, continuing to sandbox endpoint");
-        continue;
-      }
-      
-      if (json.status === 0) {
+
+      if (prod.json.status === 0) {
         try {
-          const items: any[] = json.latest_receipt_info || json.receipt?.in_app || [];
-          logger.info("Apple receipt items", {itemCount: items.length, productId});
-          
-          if (items.length === 0) {
-            logger.warn("No purchase items found in receipt");
-            return {verified: false};
-          }
-          
+          const items: any[] = prod.json.latest_receipt_info || prod.json.receipt?.in_app || [];
+          logger.info("Apple receipt items (production)", {itemCount: items.length, productId});
+          if (items.length === 0) return {verified: false};
           const match = items.find((i) => i.product_id === productId);
-          if (!match) {
-            logger.warn("Product not found in receipt", {productId, availableProducts: items.map(i => i.product_id)});
-            return {verified: false};
-          }
-          
-          logger.info("Apple match result", {found: !!match, matchProductId: match?.product_id, originalTransactionId: match?.original_transaction_id});
+          if (!match) return {verified: false};
+          logger.info("Apple match result (production)", {matchProductId: match?.product_id, originalTransactionId: match?.original_transaction_id});
           return {verified: true, originalTransactionId: match?.original_transaction_id};
         } catch (e) {
-          logger.error("Apple parsing error", e);
+          logger.error("Apple parsing error (production)", e);
           return {verified: false};
         }
-      } else {
-        logger.warn("Apple verification failed", {url, status: json.status, statusMessage: getAppleStatusMessage(json.status)});
       }
-    } catch (e) {
-      logger.error("Apple endpoint error", {url, error: e});
+
+      // If we somehow hit sandbox in prod and get 21008, retry production (defensive)
+      if (prod.json.status === 21008) {
+        logger.info("Production receipt used in sandbox (21008) – retrying production once");
+        const prodRetry = await postTo(productionUrl);
+        if (prodRetry.ok && prodRetry.json?.status === 0) {
+          try {
+            const items: any[] = prodRetry.json.latest_receipt_info || prodRetry.json.receipt?.in_app || [];
+            if (items.length === 0) return {verified: false};
+            const match = items.find((i) => i.product_id === productId);
+            if (!match) return {verified: false};
+            return {verified: true, originalTransactionId: match?.original_transaction_id};
+          } catch (e) {
+            logger.error("Apple parsing error (prod retry)", e);
+            return {verified: false};
+          }
+        }
+      }
     }
+  } catch (e) {
+    logger.error("Apple verification flow error", {error: e});
   }
-  
-  logger.warn("Apple verification failed for all endpoints");
+
+  logger.warn("Apple verification failed after production-first flow");
   return {verified: false};
 }
 
