@@ -164,7 +164,7 @@ class _AddAccountDetailsScreenState extends State<AddAccountDetailsScreen> {
                   controller: _accountNameController,
                   decoration: InputDecoration(
                     labelText: 'Account Name',
-                    hintText: 'e.g. Chase Sapphire Preferred',
+                    hintText: 'e.g. Brixton Bank',
                     prefixIcon: CustomIconWidget(
                       iconName: 'credit_card',
                       color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
