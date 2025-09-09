@@ -300,6 +300,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ),
             
             SizedBox(height: 1.h),
+            // Subscription disclaimer
+            Text(
+              'Auto‑renewing. Cancel anytime in Settings → Subscriptions.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+
+            SizedBox(height: 1.h),
             
             TextButton(
               onPressed: () => PurchaseService.instance.restorePurchases(),
@@ -312,6 +322,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
               onPressed: () => PurchaseService.instance.showPromoCodeDialog(context),
               child: const Text('Redeem a Code'),
             ),
+
+            // EULA link moved to Settings page alongside Privacy Policy and Terms of Service
           ],
         );
       },

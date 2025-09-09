@@ -65,6 +65,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                   if (subscriptionData?.showManageOptions() == true)
                     _buildManageSection(theme, subscriptionData!),
                   SizedBox(height: 2.h),
+                  // _buildLegalLinks(theme), // Moved to paywall for visibility pre-purchase
                   // _buildHelpSection(theme), // Commented out until help website is ready
                 ],
               ),
@@ -565,4 +566,47 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
     );
   }
   */
+
+  // Widget _buildLegalLinks(ThemeData theme) {
+  //   return Column(
+  //     crossAxisAlignment: CrossAxisAlignment.start,
+  //     children: [
+  //       Text(
+  //         'Legal',
+  //         style: theme.textTheme.titleMedium?.copyWith(
+  //           fontWeight: FontWeight.w600,
+  //         ),
+  //       ),
+  //       SizedBox(height: 1.h),
+  //       Container(
+  //         decoration: BoxDecoration(
+  //           color: theme.colorScheme.surface,
+  //           borderRadius: BorderRadius.circular(12),
+  //           boxShadow: [
+  //             BoxShadow(
+  //               color: theme.colorScheme.shadow.withValues(alpha: 0.05),
+  //               blurRadius: 4,
+  //               offset: const Offset(0, 1),
+  //             ),
+  //           ],
+  //         ),
+  //         child: Column(
+  //           children: [
+  //             _buildManageItem(
+  //               icon: 'description',
+  //               title: 'Terms of Use (EULA)',
+  //               subtitle: 'Apple Standard EULA',
+  //               onTap: () async {
+  //                 final uri = Uri.parse('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/');
+  //                 if (await canLaunchUrl(uri)) {
+  //                   await launchUrl(uri, mode: LaunchMode.externalApplication);
+  //                 }
+  //               },
+  //             ),
+  //           ],
+  //         ),
+  //       ),
+  //     ],
+  //   );
+  // }
 }

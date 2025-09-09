@@ -610,6 +610,18 @@ class _SettingsState extends State<Settings> {
               ),
             ],
           ),
+          SizedBox(height: 1.h),
+          Center(
+            child: TextButton(
+              onPressed: () => _openAppleEula(),
+              child: Text(
+                'Terms of Use (EULA)',
+                style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                  color: AppTheme.lightTheme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1847,6 +1859,27 @@ class _SettingsState extends State<Settings> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Could not open Terms of Service: $e'),
+            backgroundColor: AppTheme.getErrorColor(),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  void _openAppleEula() async {
+    try {
+      final Uri url = Uri.parse('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Cannot launch URL';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open EULA: $e'),
             backgroundColor: AppTheme.getErrorColor(),
             duration: Duration(seconds: 3),
           ),
