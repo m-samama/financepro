@@ -34,8 +34,12 @@ class AuthService {
         final uid = cred.user!.uid;
         
         // Validate user against Firestore backend
+        print('🔄 Validating user in backend: $uid');
         final validationResult = await _validateUserInBackend(uid, email);
+        print('📋 Validation result: ${validationResult}');
+        
         if (!validationResult['valid']) {
+          print('❌ USER VALIDATION FAILED for $uid: ${validationResult['message']}');
           // Sign out if validation fails
           await fb_auth.FirebaseAuth.instance.signOut();
           return {
@@ -45,6 +49,7 @@ class AuthService {
             'message': validationResult['message'] ?? 'User account is not valid. Please contact support.'
           };
         }
+        print('✅ User validation passed for: $uid');
         
         // Ensure user profile exists in Firestore
         final userDoc = FirebaseFirestore.instance.collection('users').doc(uid);
@@ -227,22 +232,45 @@ class AuthService {
             .createUserWithEmailAndPassword(email: email, password: password);
         final uid = cred.user!.uid;
         
+        print('✅ Firebase Auth user created successfully: $uid');
+        
         // Create user profile in Firestore with enhanced validation fields
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'name': name,
-          'email': email,
-          'avatar': 'default',
-          'accountStatus': 'Standard Member',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'lastLoginAt': FieldValue.serverTimestamp(),
-          'isActive': true,
-          'isSuspended': false,
-          'isBanned': false,
-          'emailVerified': false, // Will be set to true when user verifies email
-          'loginAttempts': 0,
-          'lastLoginAttempt': null,
-        });
+        try {
+          print('🔄 Attempting to create Firestore user document for: $uid');
+          await FirebaseFirestore.instance.collection('users').doc(uid).set({
+            'name': name,
+            'email': email,
+            'avatar': 'default',
+            'accountStatus': 'Standard Member',
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+            'lastLoginAt': FieldValue.serverTimestamp(),
+            'isActive': true,
+            'isSuspended': false,
+            'isBanned': false,
+            'emailVerified': false, // Will be set to true when user verifies email
+            'loginAttempts': 0,
+            'lastLoginAttempt': null,
+          });
+          print('✅ Firestore user document created successfully for: $uid');
+        } catch (firestoreError) {
+          print('❌ FIRESTORE CREATION FAILED for $uid: $firestoreError');
+          print('❌ Error type: ${firestoreError.runtimeType}');
+          print('❌ Error details: ${firestoreError.toString()}');
+          
+          // Don't fall back to dev mode - this should be a hard failure
+          // Clean up the Firebase Auth user since Firestore failed
+          await cred.user!.delete();
+          print('🧹 Cleaned up Firebase Auth user due to Firestore failure');
+          
+          return {
+            'success': false,
+            'error': 'Firestore creation failed',
+            'errorCode': 'FIRESTORE_ERROR',
+            'message': 'Unable to create user profile. Please try again or contact support if the problem persists.',
+            'debugInfo': firestoreError.toString(),
+          };
+        }
         
         final userData = {
           'id': uid,
@@ -518,15 +546,19 @@ class AuthService {
   // Validate user against backend (Firestore)
   static Future<Map<String, dynamic>> _validateUserInBackend(String uid, String email) async {
     try {
+      print('🔍 Checking Firestore document for user: $uid');
       final userDoc = FirebaseFirestore.instance.collection('users').doc(uid);
       final snap = await userDoc.get();
       
       if (!snap.exists) {
+        print('📄 User document does not exist - treating as new user: $uid');
         return {
           'valid': true, // New user, allow creation
           'message': null
         };
       }
+      
+      print('📄 User document exists, validating: $uid');
       
       final userData = snap.data();
       if (userData == null) {
@@ -586,10 +618,13 @@ class AuthService {
         'message': null
       };
     } catch (e) {
-      print('User validation error: $e');
+      print('❌ USER VALIDATION ERROR for $uid: $e');
+      print('❌ Error type: ${e.runtimeType}');
+      print('❌ Error details: ${e.toString()}');
       return {
         'valid': false,
-        'message': 'Unable to validate user account. Please try again.'
+        'message': 'Unable to validate user account. Please try again.',
+        'debugInfo': e.toString(),
       };
     }
   }

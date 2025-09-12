@@ -2,18 +2,51 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // This rule allows anyone with your Firestore database reference to view, edit,
-    // and delete all data in your Firestore database. It is useful for getting
-    // started, but it is configured to expire after 30 days because it
-    // leaves your app open to attackers. At that time, all client
-    // requests to your Firestore database will be denied.
-    //
-    // Make sure to write security rules for your app before that time, or else
-    // all client requests to your Firestore database will be denied until you Update
-    // your rules
+    
+    // Users can only access their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Users can only access their own accounts
+    match /accounts/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Users can only access their own transactions
+    match /transactions/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // IAP ownership documents (for purchase verification)
+    match /iapOwnership/{document} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // Promo code redemptions
+    match /promoRedemptions/{document} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // Referral codes - users can read any code but only write their own
+    match /referralCodes/{document} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+    
+    // Referral progress - users can only access their own progress
+    match /referralProgress/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Test collection for Firebase testing
+    match /test/{document} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // Deny all other access
     match /{document=**} {
-      allow read, write: if request.time < timestamp.date(2025, 9, 20);
+      allow read, write: if false;
     }
   }
 }
