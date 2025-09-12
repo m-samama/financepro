@@ -494,6 +494,46 @@ class UserRewardsService {
     }
   }
 
+  /// Ensure initial achievements exist for the current user (idempotent)
+  /// This method can be called multiple times safely - only creates if achievements don't exist
+  static Future<void> ensureInitialAchievements() async {
+    try {
+      print('$_serviceName: 🔍 ensureInitialAchievements called');
+      
+      final userId = await _currentUserId;
+      if (userId == null) {
+        print('$_serviceName: ❌ No current user ID for ensuring achievements');
+        return;
+      }
+
+      print('$_serviceName: 🔎 Checking if initial achievements already exist for user: $userId');
+      
+      // IDEMPOTENT CHECK: Only create if achievements don't exist
+      final snapshot = await _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        print('$_serviceName: ✅ Initial achievements already exist (${snapshot.docs.length}), skipping creation');
+        return;
+      }
+
+      print('$_serviceName: 📝 No achievements found, creating initial achievements');
+      
+      // Create achievements using existing method
+      await _createInitialAchievements(userId);
+      
+      print('$_serviceName: ✅ Initial achievements ensured successfully');
+      
+    } catch (e) {
+      print('$_serviceName: ❌ Error ensuring initial achievements: $e');
+      print('$_serviceName: ❌ Error type: ${e.runtimeType}');
+      // Don't throw - this is a background operation that shouldn't block the UI
+    }
+  }
+
   /// Get service information
   static String get serviceInfo => '$_serviceName - Provides real user rewards data from Firestore (Phase 4 implementation)';
 }

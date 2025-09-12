@@ -139,6 +139,12 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       premiumGrantedAt: userDoc.data()?.premiumGrantedAt
     });
 
+    // NON-BLOCKING: Attempt to create initial achievements for new premium user
+    // Failure here will NOT affect the premium grant
+    createInitialAchievementsForUser(uid).catch(error => {
+      logger.error("Achievement creation failed but premium was granted", { uid, error: error.message });
+    });
+
     return {success: true, message: "purchase verified"};
   } catch (e) {
     logger.error("Error in iapVerify", {error: e, uid, platform, productId});
@@ -1346,3 +1352,105 @@ export const claimReferralReward = onCall({ maxInstances: 10 }, async (request) 
     return { success: false, message: "claim_error" };
   }
 });
+
+/**
+ * Creates initial achievements for a new premium user (idempotent)
+ * This function can be called multiple times safely - it only creates achievements if none exist
+ */
+async function createInitialAchievementsForUser(uid: string): Promise<void> {
+  try {
+    logger.info("Attempting to create initial achievements for user", { uid });
+
+    // 1. IDEMPOTENT CHECK: Verify achievements don't already exist
+    const achievementsRef = admin.firestore()
+      .collection('users').doc(uid).collection('achievements');
+    
+    const existingAchievements = await achievementsRef.limit(1).get();
+    
+    if (!existingAchievements.empty) {
+      logger.info("Initial achievements already exist, skipping creation", { 
+        uid,
+        existingCount: existingAchievements.size
+      });
+      return; // Exit early - achievements already created
+    }
+
+    logger.info("No existing achievements found, creating initial set", { uid });
+
+    // 2. ATOMIC CREATION: Use batch write to prevent partial failures
+    const batch = admin.firestore().batch();
+    const timestamp = admin.firestore.FieldValue.serverTimestamp();
+    
+    // Create welcome achievement
+    const welcomeAchievement = {
+      name: 'Welcome to ProsperPro',
+      description: 'Started your financial journey',
+      points: 100,
+      icon: 'star',
+      isCompleted: true,
+      completedDate: timestamp,
+      category: 'onboarding',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+
+    batch.set(achievementsRef.doc('welcome_achievement'), welcomeAchievement);
+    
+    // Create profile setup achievement (incomplete)
+    const profileAchievement = {
+      name: 'Profile Complete',
+      description: 'Set up your financial profile',
+      points: 50,
+      icon: 'person',
+      isCompleted: false,
+      progress: 0,
+      category: 'onboarding',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+
+    batch.set(achievementsRef.doc('profile_setup'), profileAchievement);
+    
+    // Create initial activity
+    const activitiesRef = admin.firestore()
+      .collection('users').doc(uid).collection('activities');
+      
+    const initialActivity = {
+      name: 'Welcome to ProsperPro',
+      description: 'Your financial journey begins here!',
+      points: 100,
+      icon: 'star',
+      type: 'onboarding',
+      isAvailable: true,
+      requiresPremium: false,
+      url: null,
+      action: 'Welcome',
+      date: timestamp,
+      createdAt: timestamp,
+      partner: 'ProsperPro',
+    };
+    
+    batch.set(activitiesRef.doc('welcome_activity'), initialActivity);
+
+    // Commit all changes atomically
+    await batch.commit();
+    
+    logger.info("Initial achievements and activity created successfully", { 
+      uid,
+      achievementsCreated: 2,
+      activitiesCreated: 1
+    });
+    
+  } catch (error) {
+    // 3. NON-BLOCKING ERROR HANDLING
+    logger.error("Failed to create initial achievements", { 
+      uid, 
+      error: error.message,
+      stack: error.stack,
+      errorType: error.constructor.name
+    });
+    
+    // DO NOT throw - this should not block premium grant
+    // The error is logged for monitoring but doesn't propagate
+  }
+}

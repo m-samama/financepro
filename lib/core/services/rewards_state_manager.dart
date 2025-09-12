@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../core/app_export.dart';
+import 'user_rewards_service.dart';
 
 /// State manager that coordinates between UI and data provider
 /// Handles premium status changes, data loading, and state updates
@@ -111,6 +112,13 @@ class RewardsStateManager extends ChangeNotifier {
     
     if (newPremiumStatus != _isPremium) {
       print('$_serviceName: 🔄 Premium status changed: $_isPremium → $newPremiumStatus');
+      
+      // If user just became premium, ensure they have initial achievements
+      if (!_isPremium && newPremiumStatus) {
+        print('$_serviceName: 🎉 User just became premium! Ensuring initial achievements...');
+        _ensureInitialAchievementsAsync();
+      }
+      
       _isPremium = newPremiumStatus;
       
       // Reload data with new premium status - handle async properly
@@ -124,6 +132,18 @@ class RewardsStateManager extends ChangeNotifier {
     } else {
       print('$_serviceName: ℹ️ Premium status unchanged, no action needed');
     }
+  }
+
+  /// Non-blocking achievement check for new premium users
+  void _ensureInitialAchievementsAsync() {
+    print('$_serviceName: 🔍 _ensureInitialAchievementsAsync called');
+    
+    UserRewardsService.ensureInitialAchievements().catchError((error) {
+      print('$_serviceName: ❌ Failed to ensure initial achievements: $error');
+      print('$_serviceName: ❌ Error type: ${error.runtimeType}');
+      // Don't block UI - achievements will be created when user opens rewards screen
+      // This is just a proactive attempt to create them immediately
+    });
   }
 
   /// Handle data updates from provider
