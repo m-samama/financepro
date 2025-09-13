@@ -43,7 +43,7 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length});
   
   // Determine if this is a subscription or lifetime product
-  const isSubscription = productId === 'com.prosperpro.premium_monthly_sub' || productId === 'premium_monthly';
+  const isSubscription = productId === 'premium_monthly' || productId === 'premium_monthly';
   logger.info("Product type", {productId, isSubscription});
   
   try {

@@ -63,6 +63,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '304206993164',
     projectId: 'finance-tracker-pro1',
     storageBucket: 'finance-tracker-pro1.firebasestorage.app',
-    iosBundleId: 'com.beyondconfidentlabs.financetracker-pro.app',
+    iosBundleId: 'com.beyondconfidentlabs.prosperpro',
   );
 }
