@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:firebase_core/firebase_core.dart';
-// import 'package:app_links/app_links.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
 import 'core/app_export.dart';
@@ -74,6 +74,7 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final ThemeService _themeService = ThemeService();
   bool _isInitialized = false;
+  bool _showOnboarding = true; // Default to true until we check
   // StreamSubscription? _linkSubscription;
   // final _appLinks = AppLinks();
 
@@ -86,7 +87,7 @@ class _MyAppState extends State<MyApp> {
       SubscriptionService.instance.initialize();
       ReferralService.instance.initialize();
     } catch (_) {}
-    // _checkOnboarding(); // Temporarily disabled while designing onboarding
+    _checkOnboarding(); // ✅ RE-ENABLED: Check if user has seen onboarding
     // _initDeepLinks();
   }
 
@@ -105,28 +106,22 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
-  // TODO: _checkOnboarding method commented out for testing - restore later for production persistence
-  // Future<void> _checkOnboarding() async {
-  //   try {
-  //     final prefs = await SharedPreferences.getInstance();
-  //     final seen = prefs.getBool('seen_onboarding') ?? false;
-  //     if (mounted) {
-  //       setState(() {
-  //         _showOnboarding = !seen;
-  //       });
-  //     }
-  //   } catch (_) {
-  //     // Default to showing onboarding if prefs fail
-  //     if (mounted) setState(() => _showOnboarding = true);
-  //   }
-  //   
-  //   // For now, always show onboarding during testing
-  //   if (mounted) {
-  //     setState(() {
-  //       _showOnboarding = true;
-  //     });
-  //   }
-  // }
+  /// ✅ RESTORED: Check if user has completed onboarding before
+  Future<void> _checkOnboarding() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool('seen_onboarding') ?? false;
+      if (mounted) {
+        setState(() {
+          _showOnboarding = !seen; // Show onboarding if NOT seen before
+        });
+      }
+    } catch (e) {
+      // Default to showing onboarding if prefs fail
+      debugPrint('SharedPreferences error: $e');
+      if (mounted) setState(() => _showOnboarding = true);
+    }
+  }
 
   // void _initDeepLinks() {
   //   // Handle app launch from deep link
@@ -201,9 +196,8 @@ class _MyAppState extends State<MyApp> {
             // 🚨 END CRITICAL SECTION
             debugShowCheckedModeBanner: false,
             routes: AppRoutes.routes,
-            // initialRoute: _showOnboarding ? AppRoutes.onboarding : AppRoutes.dashboard,
-            // Force onboarding to show on every launch during design phase
-            initialRoute: AppRoutes.onboarding,
+            // ✅ FIXED: Show onboarding only if user hasn't seen it before
+            initialRoute: _showOnboarding ? AppRoutes.onboarding : AppRoutes.dashboard,
           );
         },
       );

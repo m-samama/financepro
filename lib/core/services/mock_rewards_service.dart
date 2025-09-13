@@ -208,7 +208,7 @@ class MockRewardsService {
   static Reward? getMockRewardById(String id) {
     try {
       return getMockRewards().firstWhere((reward) => reward.id == id);
-    } catch (e) {
+    } catch (e) { 
       print('$_serviceName: Reward with ID $id not found');
       return null;
     }
