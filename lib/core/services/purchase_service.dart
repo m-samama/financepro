@@ -171,22 +171,34 @@ class PurchaseService {
       return;
     }
     
-    print('🛒 ===== INITIATING NEW PURCHASE =====');
+    print('🛒 ===== INITIATING PURCHASE =====');
     print('🛒 Product: ${product.id}');
     print('🛒 Price: ${product.price}');
     print('🛒 User: ${FirebaseAuth.instance.currentUser?.uid}');
-    if (promoOfferActive.value) {
-      print('🎟️ Promo offer active: code=$_activePromoCode — continue with App Store flow');
-    }
+    print('🛒 Has Promo: ${promoOfferActive.value}');
+    print('🛒 Promo Code: $_activePromoCode');
     
     // Explicitly set this as NOT a restore operation
     _isRestoring = false; 
     _lastPurchaseInitiatedAt = DateTime.now();
-    infoMessage.value = 'Starting purchase...';
     
     try {
       // Create purchase parameter
-      final purchaseParam = PurchaseParam(productDetails: product);
+      PurchaseParam purchaseParam = PurchaseParam(
+        productDetails: product,
+      );
+      
+      // For promotional offers, Apple handles the discount automatically
+      // when the user has an active promotional offer in their account
+      // No special parameters needed - the discount is applied server-side by Apple
+      
+      if (promoOfferActive.value) {
+        infoMessage.value = 'Processing promotional subscription...';
+        print('🎟️ Starting promotional purchase with code: $_activePromoCode');
+      } else {
+        infoMessage.value = 'Starting purchase...';
+        print('🛒 Starting regular purchase');
+      }
       
       print('🛒 Calling buyNonConsumable...');
       final success = await InAppPurchase.instance.buyNonConsumable(purchaseParam: purchaseParam);
@@ -203,7 +215,10 @@ class PurchaseService {
         _awaitingAppStoreSheet = true;
         Future.delayed(const Duration(seconds: 6), () {
           if (_awaitingAppStoreSheet) {
-            infoMessage.value = 'If you don\'t see Apple\'s purchase dialog: ensure you\'re signed into a Sandbox account in Settings → App Store, In‑App Purchases are allowed, and try again.';
+            final message = promoOfferActive.value 
+              ? 'If you don\'t see Apple\'s purchase dialog: ensure your promotional code is valid and you\'re signed into the correct App Store account.'
+              : 'If you don\'t see Apple\'s purchase dialog: ensure you\'re signed into a Sandbox account in Settings → App Store, In‑App Purchases are allowed, and try again.';
+            infoMessage.value = message;
           }
         });
       }
@@ -212,9 +227,6 @@ class PurchaseService {
       _isRestoring = false; // Reset flag
       infoMessage.value = 'Purchase failed. Please try again.';
     }
-    
-    // Start purchase processing state with 5-second cooldown
-    // _startPurchaseProcessing();
   }
 
   Future<void> restorePurchases() async {
@@ -245,33 +257,47 @@ class PurchaseService {
   }
 
   Future<void> redeemCode() async {
-    // Show a custom dialog for code redemption
-    // This approach works on both iOS and Android
-    infoMessage.value = 'Tap the button below to enter your promo code';
-    
-    // TODO: In the future, we can implement a custom dialog here
-    // For now, we'll show a message that guides the user
-    print('🎫 Promo code redemption requested');
+    // This method is deprecated. Use showPromoCodeDialog() instead.
+    infoMessage.value = 'Use the "Enter Promo Code" button to redeem promotional offers.';
+    print('🎫 Promo code redemption requested - use showPromoCodeDialog() instead');
   }
 
-  /// Shows Apple's native promo code redemption sheet
+  /// Shows custom promo code input dialog
   Future<void> showPromoCodeDialog(BuildContext context) async {
-    if (defaultTargetPlatform != TargetPlatform.iOS) {
-      // For non-iOS platforms, show a simple message
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Promo codes are only available on iOS')),
-      );
-      return;
-    }
+    String promoCode = '';
     
-    try {
-      infoMessage.value = 'Opening promo code redemption...';
-      await presentAppleRedemptionSheetIfAvailable();
-      infoMessage.value = 'Promo code redemption completed.';
-    } catch (e) {
-      print('❌ Error presenting Apple redemption sheet: $e');
-      infoMessage.value = 'Unable to open promo code redemption.';
-    }
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Enter Promo Code'),
+          content: TextField(
+            onChanged: (value) => promoCode = value,
+            decoration: const InputDecoration(
+              hintText: 'Enter your promotional code',
+              labelText: 'Promo Code',
+            ),
+            textCapitalization: TextCapitalization.characters,
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                if (promoCode.trim().isNotEmpty) {
+                  _processPromoCode(promoCode.trim(), context);
+                }
+              },
+              child: const Text('Apply Code'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   // Prevent multiple simultaneous promo submissions
@@ -283,24 +309,43 @@ class PurchaseService {
       return; // Ignore re-entries while processing
     }
     _isProcessingPromo = true;
-    infoMessage.value = 'Processing promo code...';
+    infoMessage.value = 'Validating promo code...';
     
     try {
-      // 1) Validate with backend first
+      // Validate with backend to check eligibility
       final result = await _validatePromoCodeWithBackend(code);
       
       if (result['success'] == true) {
-        // Mark promo offer active so UI hints $0.00 and flow continues via App Store
+        // Set promo as active - discount will be applied during normal purchase
         _activePromoCode = code;
         promoOfferActive.value = true;
         
-        // Present Apple's redemption sheet so the $0.00 offer is applied at checkout
-        await presentAppleRedemptionSheetIfAvailable();
-        
-        // Inform user then they should proceed with the Monthly button
         HapticFeedback.mediumImpact();
-        await _showPromoCodeSuccessDialog(context);
-        infoMessage.value = 'Promo applied. Tap Start Monthly to complete at \$0.00.';
+        infoMessage.value = 'Promo code applied! Your first year will be free.';
+        
+        // Show success dialog with clear next steps
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green),
+                SizedBox(width: 8),
+                Text('Promo Applied!'),
+              ],
+            ),
+            content: const Text(
+              'Your promotional code is active. When you subscribe, you\'ll get your first 12 months free!'
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
       } else {
         // Validation failed – show error only
         HapticFeedback.lightImpact();
@@ -311,7 +356,7 @@ class PurchaseService {
     } catch (e) {
       print('❌ Error processing promo code: $e');
       HapticFeedback.lightImpact();
-      await _showPromoCodeErrorDialog(context, 'An error occurred while processing your code. Please try again.');
+      await _showPromoCodeErrorDialog(context, 'Network error. Please try again.');
       infoMessage.value = 'Error processing promo code. Please try again.';
     } finally {
       _isProcessingPromo = false;
@@ -338,43 +383,10 @@ class PurchaseService {
     }
   }
 
-  /// Apply promo code entitlements to user
-  Future<void> _applyPromoCodeEntitlements(String code, Map<String, dynamic> promoData) async {
-    try {
-      // Update user entitlements based on the promo code
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser == null) return;
-      
-      // For MOMENTUM2025, grant 12 months of premium
-      final expiresAt = DateTime.now().add(const Duration(days: 365));
-      
-      await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).set({
-        'entitlements': {
-          'subscription': {
-            'active': true,
-            'plan': 'promotional',
-            'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-            'productId': 'promo_code_$code',
-            'ownershipKey': 'promo_${currentUser.uid}_$code',
-            'verifiedAt': FieldValue.serverTimestamp(),
-            'expiresAt': Timestamp.fromDate(expiresAt),
-            'autoRenewing': false,
-            'promoCode': code,
-          },
-          'premiumUntil': Timestamp.fromDate(expiresAt),
-        },
-        'accountStatus': 'Premium Member',
-        'premiumGrantedAt': FieldValue.serverTimestamp()
-      }, SetOptions(merge: true));
-      
-      // Force refresh entitlements to update UI immediately
-      await EntitlementsService.instance.refreshEntitlements();
-      
-      print('✅ Promo code entitlements applied successfully');
-    } catch (e) {
-      print('❌ Error applying promo code entitlements: $e');
-    }
-  }
+  // REMOVED: _applyPromoCodeEntitlements()
+  // Client-side premium granting is removed. Apple promotional offers
+  // handle premium granting automatically through the normal purchase flow.
+  // Entitlements are granted by the backend after successful promotional purchase.
 
   /// Show success dialog for promo code redemption
   Future<void> _showPromoCodeSuccessDialog(BuildContext context) async {
@@ -514,9 +526,23 @@ class PurchaseService {
         // Force a refresh of the entitlements to ensure UI updates immediately
         await EntitlementsService.instance.refreshEntitlements();
         
+        // Check if this was a promotional purchase
+        final wasPromoTransaction = promoOfferActive.value && _activePromoCode != null;
+        
         if (_isRestoring) {
           infoMessage.value = 'Restore completed. Premium active.';
           TopBanner.showSuccess('Restore completed');
+        } else if (wasPromoTransaction) {
+          // Special handling for promotional purchases
+          infoMessage.value = 'Promotional offer redeemed! 12 months of Premium unlocked.';
+          TopBanner.showSuccess('🎉 Promo Code Redeemed!');
+          TopBanner.showSuccess('🎆 Welcome to 12 months of Premium!');
+          
+          // Clear the promo state after successful redemption
+          promoOfferActive.value = false;
+          _activePromoCode = null;
+          
+          print('🎟️ Promotional purchase completed successfully');
         } else {
           infoMessage.value = 'Purchase successful. Premium unlocked.';
           TopBanner.showSuccess('Premium unlocked');
@@ -528,6 +554,7 @@ class PurchaseService {
         
         // Log the current premium status for debugging
         print('🔍 Current premium status after purchase: ${EntitlementsService.instance.isPremium.value}');
+        print('🔍 Was promotional transaction: $wasPromoTransaction');
       } else {
         // Map server messages to user-friendly text
         switch (message) {
@@ -648,15 +675,22 @@ class PurchaseService {
   //   isProcessingPurchase.value = false;
   // }
 
-  Future<void> presentAppleRedemptionSheetIfAvailable() async {
-    if (defaultTargetPlatform != TargetPlatform.iOS) return;
-    try {
-      final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseStoreKitPlatformAddition>();
-      await addition.presentCodeRedemptionSheet();
-    } catch (e) {
-      print('❌ Unable to present Apple redemption sheet: $e');
-    }
+  // REMOVED: presentAppleRedemptionSheetIfAvailable()
+  // This method was for gift cards, not promotional offers.
+  // Promotional offers work automatically during normal purchase flow.
+  
+  /// Clear promotional offer state
+  void clearPromoOffer() {
+    promoOfferActive.value = false;
+    _activePromoCode = null;
+    print('🎟️ Promotional offer state cleared');
   }
+  
+  /// Get current promotional code
+  String? get activePromoCode => _activePromoCode;
+  
+  /// Check if promotional offer is active
+  bool get hasActivePromo => promoOfferActive.value && _activePromoCode != null;
 
   void dispose() {
     _purchaseSubscription?.cancel();

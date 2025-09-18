@@ -920,7 +920,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                 lineTouchData: LineTouchData(
                   enabled: true,
                   touchTooltipData: LineTouchTooltipData(
-                    tooltipBgColor: AppTheme.lightTheme.colorScheme.surface,
+                    getTooltipColor: (touchedSpot) => AppTheme.lightTheme.colorScheme.surface,
                     tooltipRoundedRadius: 8,
                     tooltipPadding: EdgeInsets.all(8),
                     tooltipMargin: 8,

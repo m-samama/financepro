@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:image_picker/image_picker.dart';
+// import 'package:image_picker/image_picker.dart';  // Temporarily disabled due to Xcode 16 issues
 import 'package:flutter/material.dart';
 // Removed permission_handler import - no longer needed for photo access
 
 class ImagePickerService {
-  static final ImagePicker _picker = ImagePicker();
+  // static final ImagePicker _picker = ImagePicker();  // Temporarily disabled
 
   // Note: No longer need manual permission requests for photo access
   // Android Photo Picker (API 33+) and image_picker plugin handle permissions automatically

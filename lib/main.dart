@@ -41,13 +41,18 @@ class LoggingNavigatorObserver extends NavigatorObserver {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Add a small delay to ensure iOS is fully initialized
+  await Future.delayed(const Duration(milliseconds: 100));
+  
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    debugPrint('✅ Firebase initialized successfully');
   } catch (e) {
     // Proceed without Firebase if not configured yet
-    debugPrint('Firebase init skipped or failed: $e');
+    debugPrint('⚠️ Firebase init skipped or failed: $e');
   }
 
   // 🚨 CRITICAL: Custom error handling - DO NOT REMOVE
@@ -82,13 +87,31 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initializeTheme();
-    try {
-      EntitlementsService.instance.initialize();
-      SubscriptionService.instance.initialize();
-      ReferralService.instance.initialize();
-    } catch (_) {}
+    _initializeServices(); // This is async but we don't await it to avoid blocking UI
     _checkOnboarding(); // ✅ RE-ENABLED: Check if user has seen onboarding
     // _initDeepLinks();
+  }
+  
+  /// Initialize services with error handling and delays
+  Future<void> _initializeServices() async {
+    try {
+      // Add delay to ensure Firebase is ready
+      await Future.delayed(const Duration(milliseconds: 200));
+      
+      debugPrint('🔧 Initializing EntitlementsService...');
+      await EntitlementsService.instance.initialize();
+      
+      debugPrint('🔧 Initializing SubscriptionService...');
+      SubscriptionService.instance.initialize(); // This returns void, not Future
+      
+      debugPrint('🔧 Initializing ReferralService...');
+      ReferralService.instance.initialize(); // This returns void, not Future
+      
+      debugPrint('✅ All services initialized successfully');
+    } catch (e) {
+      debugPrint('⚠️ Service initialization error: $e');
+      // Continue app execution even if services fail to initialize
+    }
   }
 
   @override

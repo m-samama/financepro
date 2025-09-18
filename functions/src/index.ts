@@ -48,11 +48,31 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   
   try {
     let ownershipKey = "";
+    let isPromoTransaction = false;
+    let promoCode = "";
+    
     if (platform === "ios") {
       logger.info("Starting Apple verification", {productId, receiptLength: receipt?.length});
       const apple = await verifyApple(receipt, productId, isSubscription);
       logger.info("Apple verification result", {verified: apple.verified, originalTransactionId: apple.originalTransactionId});
       if (!apple.verified) return {success: false, message: "verification failed"};
+      
+      // Check if user has promo eligibility - if they do, this might be a promotional purchase
+      try {
+        const promoEligibilityDoc = await admin.firestore()
+          .collection('promoEligibility')
+          .doc(`${uid}_MOMENTUM2025`)
+          .get();
+        
+        if (promoEligibilityDoc.exists && !promoEligibilityDoc.data()?.used) {
+          isPromoTransaction = true;
+          promoCode = 'MOMENTUM2025';
+          logger.info("Promotional transaction detected via eligibility", {uid, promoCode, originalTransactionId: apple.originalTransactionId});
+        }
+      } catch (e) {
+        logger.warn("Could not check promo eligibility", {uid, error: String(e)});
+      }
+      
       ownershipKey = isSubscription 
         ? `apple_sub_${apple.originalTransactionId ?? "unknown"}`
         : `apple_${apple.originalTransactionId ?? "unknown"}`;
@@ -88,30 +108,73 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       logger.info("Bound ownership to user", {ownershipKey, uid});
     }
 
+    // Handle promotional transaction tracking
+    if (isPromoTransaction && promoCode) {
+      // Mark promo as used in promoRedemptions collection
+      await admin.firestore()
+        .collection('promoRedemptions')
+        .doc(`${uid}_${promoCode}`)
+        .set({
+          uid,
+          code: promoCode,
+          usedAt: admin.firestore.FieldValue.serverTimestamp(),
+          platform,
+          transactionId: ownershipKey,
+          status: 'redeemed'
+        }, {merge: true});
+      
+      // Remove from eligibility collection
+      await admin.firestore()
+        .collection('promoEligibility')
+        .doc(`${uid}_${promoCode}`)
+        .update({
+          used: true,
+          usedAt: admin.firestore.FieldValue.serverTimestamp(),
+          transactionId: ownershipKey
+        }).catch(() => {
+          // Document might not exist if user went directly to Apple's redemption
+          logger.info("No eligibility record found - direct Apple redemption", {uid, promoCode});
+        });
+      
+      logger.info("Promotional code marked as redeemed", {uid, promoCode, ownershipKey});
+    }
+
     // Update Firestore based on product type
     if (isSubscription) {
       // For subscriptions, set subscription data with expiry
+      // For promotional offers, Apple handles the 12-month free period automatically
       const expiresAt = new Date();
-      expiresAt.setMonth(expiresAt.getMonth() + 1); // Add 1 month
+      if (isPromoTransaction) {
+        // Promotional offer: 12 months free
+        expiresAt.setMonth(expiresAt.getMonth() + 12);
+      } else {
+        // Regular subscription: 1 month
+        expiresAt.setMonth(expiresAt.getMonth() + 1);
+      }
       
       await admin.firestore().collection("users").doc(uid).set({
         entitlements: {
           subscription: {
             active: true,
-            plan: 'monthly',
+            plan: isPromoTransaction ? 'promotional' : 'monthly',
             platform,
             productId,
             ownershipKey,
             verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
             expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
-            autoRenewing: true,
+            autoRenewing: !isPromoTransaction, // Promo offers typically don't auto-renew
+            promoCode: isPromoTransaction ? promoCode : undefined,
           },
           premiumUntil: admin.firestore.Timestamp.fromDate(expiresAt),
         },
         accountStatus: 'Premium Member',
         premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
       }, {merge: true});
-      logger.info("Updated Firestore with monthly subscription", {uid, ownershipKey, expiresAt});
+      
+      const logMessage = isPromoTransaction 
+        ? "Updated Firestore with promotional subscription" 
+        : "Updated Firestore with monthly subscription";
+      logger.info(logMessage, {uid, ownershipKey, expiresAt, isPromoTransaction, promoCode});
     } else {
       // For lifetime products, set permanent premium
       await admin.firestore().collection("users").doc(uid).set({
@@ -547,20 +610,7 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
   return {verified: false};
 }
 
-// Helper to decode Apple status codes
-function getAppleStatusMessage(status: number): string {
-  const messages: Record<number, string> = {
-    21000: "App Store could not read the JSON object you provided",
-    21002: "The data in the receipt-data property was malformed or missing",
-    21003: "The receipt could not be authenticated",
-    21004: "The shared secret you provided does not match the shared secret on file",
-    21005: "The receipt server is not currently available",
-    21006: "This receipt is valid but the subscription has expired",
-    21007: "This receipt is from the sandbox environment",
-    21008: "This receipt is from the production environment",
-  };
-  return messages[status] || `Unknown status: ${status}`;
-}
+// Helper function removed - was not being used
 
 // Google verification (Play Developer API) using service account
 async function verifyGoogle(purchaseToken: string, _productId: string, isSubscription: boolean): Promise<{verified: boolean; purchaseToken?: string}> {
@@ -595,22 +645,19 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
   logger.info("validatePromoCode called", {uid, code, userId, platform});
   
   try {
-    // Validate the promo code
     const promoCode = code.trim().toUpperCase();
     
-    // Check if this is the MOMENTUM2025 code
     if (promoCode === 'MOMENTUM2025') {
-      // Check if user has already used this code
-      const existingRedemption = await admin.firestore()
+      // Check if already redeemed
+      const redemptionDoc = await admin.firestore()
         .collection('promoRedemptions')
         .doc(`${userId}_${promoCode}`)
         .get();
       
-      if (existingRedemption.exists) {
-        logger.warn("User already redeemed this promo code", {userId, code: promoCode});
+      if (redemptionDoc.exists) {
         return {
           success: false,
-          message: "You have already used this promo code. Each code can only be used once per account."
+          message: "This promotional code has already been used on your account."
         };
       }
       
@@ -619,51 +666,43 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
       if (userDoc.exists) {
         const userData = userDoc.data();
         const hasPremium = userData?.entitlements?.premium === true || 
+                          (userData?.entitlements?.subscription?.active === true) ||
                           (userData?.entitlements?.premiumUntil && 
                            userData.entitlements.premiumUntil.toDate() > new Date());
         
         if (hasPremium) {
-          logger.warn("User already has premium", {userId, code: promoCode});
           return {
             success: false,
-            message: "You already have Premium access. This promo code is only for new users."
+            message: "You already have Premium access."
           };
         }
       }
       
-      // Record the redemption
+      // Mark as eligible for promotional offer (don't grant premium yet)
       await admin.firestore()
-        .collection('promoRedemptions')
+        .collection('promoEligibility')
         .doc(`${userId}_${promoCode}`)
         .set({
           userId,
           code: promoCode,
-          redeemedAt: admin.firestore.FieldValue.serverTimestamp(),
+          validatedAt: admin.firestore.FieldValue.serverTimestamp(),
           platform,
-          status: 'active'
+          status: 'eligible',
+          used: false
         });
       
-      logger.info("Promo code validated successfully", {userId, code: promoCode});
+      logger.info("Promo code validated - user eligible for promotional offer", {userId, code: promoCode});
       
       return {
         success: true,
-        message: "Promo code applied successfully!",
-        data: {
-          code: promoCode,
-          discount: "12 months free",
-          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
-        }
-      };
-    } else {
-      logger.warn("Invalid promo code attempted", {userId, code: promoCode});
-      return {
-        success: false,
-        message: "Invalid promo code. Please check your code and try again."
+        message: "Promotional offer validated. Proceed with subscription."
       };
     }
+    
+    return {success: false, message: "Invalid promotional code."};
   } catch (e) {
     logger.error("Error in validatePromoCode", {error: e, uid, code});
-    return {success: false, message: "An error occurred while validating your promo code. Please try again."};
+    return {success: false, message: "Validation error. Please try again."};
   }
 });
 
@@ -1443,11 +1482,14 @@ async function createInitialAchievementsForUser(uid: string): Promise<void> {
     
   } catch (error) {
     // 3. NON-BLOCKING ERROR HANDLING
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    const errorType = error instanceof Error ? error.constructor.name : typeof error;
     logger.error("Failed to create initial achievements", { 
       uid, 
-      error: error.message,
-      stack: error.stack,
-      errorType: error.constructor.name
+      error: errorMessage,
+      stack: errorStack,
+      errorType: errorType
     });
     
     // DO NOT throw - this should not block premium grant

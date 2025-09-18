@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+// import 'package:image_picker/image_picker.dart';  // Temporarily disabled due to Xcode 16 issues
 import 'package:sizer/sizer.dart';
 
 import '../../../core/app_export.dart';
@@ -259,7 +259,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late TextEditingController emailController;
   late String selectedAvatar;
   bool _isProcessing = false;
-  final ImagePicker _picker = ImagePicker();
+  // final ImagePicker _picker = ImagePicker();  // Temporarily disabled
 
   @override
   void initState() {
@@ -276,7 +276,10 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     super.dispose();
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _pickImage(/* ImageSource source */) async {
+    // Temporarily disabled due to image_picker Xcode 16 compatibility issues
+    return;
+    /*
     try {
       // Pick image first (don't show blocking overlay while system picker is open)
       final XFile? picked = await _picker.pickImage(
@@ -311,6 +314,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         _showErrorSnackBar('Failed to pick image: $e');
       }
     }
+    */ // End of temporary disable
   }
 
   void _showErrorSnackBar(String message) {
@@ -349,7 +353,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   subtitle: Text('Use camera to take a new photo'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.camera);
+                    _pickImage(/* ImageSource.camera */);
                   },
                 ),
                 ListTile(
@@ -369,7 +373,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   subtitle: Text('Select photo from your gallery'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.gallery);
+                    _pickImage(/* ImageSource.gallery */);
                   },
                 ),
                 Divider(),
