@@ -18,7 +18,7 @@ class PurchaseService {
   PurchaseService._internal();
   static final PurchaseService instance = PurchaseService._internal();
 
-  static const String iosMonthlyId = 'premium_monthly_pro';
+  static const String iosMonthlyId = 'premium_monthly';
   static const String androidMonthlyId = 'premium_monthly';
 
   final ValueNotifier<bool> storeAvailable = ValueNotifier<bool>(false);
@@ -366,11 +366,16 @@ class PurchaseService {
   /// Validate promo code with backend
   Future<Map<String, dynamic>> _validatePromoCodeWithBackend(String code) async {
     try {
+      // Generate correlation ID for tracking
+      final correlationId = 'promo_${DateTime.now().millisecondsSinceEpoch}_${code.hashCode.abs()}';
+      print('🎟️ Validating promo with correlationId: $correlationId');
+      
       final callable = FirebaseFunctions.instance.httpsCallable('validatePromoCode');
       final result = await callable.call({
         'code': code,
         'userId': FirebaseAuth.instance.currentUser?.uid,
         'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+        'correlationId': correlationId,
       });
       
       return Map<String, dynamic>.from(result.data as Map);
@@ -498,6 +503,10 @@ class PurchaseService {
     print('🔍 Purchase classification - Status: ${p.status}, _isRestoring: $_isRestoring, recentPurchaseInitiated: ${_recentPurchaseInitiated()}, Reclassified restore: $restoredButLikelyNewPurchase, Treating as restore: $isActualRestore');
 
     try {
+      // Generate correlation ID for tracking
+      final correlationId = 'purchase_${DateTime.now().millisecondsSinceEpoch}_${p.productID.hashCode.abs()}';
+      print('🔍 Verifying purchase with correlationId: $correlationId');
+      
       // Call cloud function to verify the purchase
       final callable = FirebaseFunctions.instance.httpsCallable('iapVerify');
       final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
@@ -508,6 +517,7 @@ class PurchaseService {
         'platform': platform,
         'productId': p.productID,
         'isRestore': isActualRestore,
+        'correlationId': correlationId,
       });
 
       // Expecting { success: bool, message: string }
@@ -521,10 +531,15 @@ class PurchaseService {
         // Ensure any local override is cleared; rely on Firestore entitlement flip
         await EntitlementsService.instance.clearDebugOverride();
         
-        print('✅ Debug override cleared, waiting for Firestore update...');
+        print('✅ Debug override cleared, waiting for Firestore propagation...');
+        
+        // Add small delay to allow Firestore write propagation
+        await Future.delayed(const Duration(milliseconds: 1500));
         
         // Force a refresh of the entitlements to ensure UI updates immediately
         await EntitlementsService.instance.refreshEntitlements();
+        
+        print('🔍 Entitlements refreshed with correlationId: $correlationId');
         
         // Check if this was a promotional purchase
         final wasPromoTransaction = promoOfferActive.value && _activePromoCode != null;

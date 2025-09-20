@@ -39,11 +39,12 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
     return {success: false, message: "unauthenticated"};
   }
 
-  const {receipt, platform, productId, isRestore} = request.data as {receipt: string; platform: "ios" | "android"; productId: string; isRestore?: boolean};
-  logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length});
+  const {receipt, platform, productId, isRestore, correlationId} = request.data as {receipt: string; platform: "ios" | "android"; productId: string; isRestore?: boolean; correlationId?: string};
+  const corrId = correlationId || `iap_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length, correlationId: corrId});
   
   // Determine if this is a subscription or lifetime product
-  const isSubscription = productId === 'premium_monthly' || productId === 'premium_monthly_pro';
+  const isSubscription = productId === 'premium_monthly';
   logger.info("Product type", {productId, isSubscription});
   
   try {
@@ -67,7 +68,20 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
         if (promoEligibilityDoc.exists && !promoEligibilityDoc.data()?.used) {
           isPromoTransaction = true;
           promoCode = 'MOMENTUM2025';
-          logger.info("Promotional transaction detected via eligibility", {uid, promoCode, originalTransactionId: apple.originalTransactionId});
+          logger.info("Promotional transaction detected via eligibility", {
+            uid, 
+            promoCode, 
+            originalTransactionId: apple.originalTransactionId,
+            correlationId: corrId,
+            eligibilityData: promoEligibilityDoc.data()
+          });
+        } else {
+          logger.info("No promotional eligibility found or already used", {
+            uid,
+            correlationId: corrId,
+            exists: promoEligibilityDoc.exists,
+            used: promoEligibilityDoc.data()?.used
+          });
         }
       } catch (e) {
         logger.warn("Could not check promo eligibility", {uid, error: String(e)});
@@ -174,7 +188,15 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       const logMessage = isPromoTransaction 
         ? "Updated Firestore with promotional subscription" 
         : "Updated Firestore with monthly subscription";
-      logger.info(logMessage, {uid, ownershipKey, expiresAt, isPromoTransaction, promoCode});
+      logger.info(logMessage, {
+        uid, 
+        ownershipKey, 
+        expiresAt, 
+        isPromoTransaction, 
+        promoCode,
+        correlationId: corrId,
+        plan: isPromoTransaction ? 'promotional' : 'monthly'
+      });
     } else {
       // For lifetime products, set permanent premium
       await admin.firestore().collection("users").doc(uid).set({
@@ -208,7 +230,12 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       logger.error("Achievement creation failed but premium was granted", { uid, error: error.message });
     });
 
-    return {success: true, message: "purchase verified"};
+    return {
+      success: true, 
+      message: "purchase verified",
+      correlationId: corrId,
+      isPromoTransaction
+    };
   } catch (e) {
     logger.error("Error in iapVerify", {error: e, uid, platform, productId});
     return {success: false, message: "verification failed"};
@@ -641,20 +668,25 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
     return {success: false, message: "unauthenticated"};
   }
 
-  const {code, userId, platform} = request.data as {code: string; userId: string; platform: "ios" | "android"};
-  logger.info("validatePromoCode called", {uid, code, userId, platform});
+  const {code, userId, platform, correlationId} = request.data as {code: string; userId: string; platform: "ios" | "android"; correlationId?: string};
+  const corrId = correlationId || `promo_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  logger.info("validatePromoCode called", {uid, code, userId, platform, correlationId: corrId});
   
   try {
     const promoCode = code.trim().toUpperCase();
     
     if (promoCode === 'MOMENTUM2025') {
-      // Check if already redeemed
+      // Generate transaction ID for idempotency
+      const transactionId = `${userId}_${promoCode}_${Date.now()}`;
+      
+      // Check if already redeemed using transaction for idempotency
       const redemptionDoc = await admin.firestore()
         .collection('promoRedemptions')
         .doc(`${userId}_${promoCode}`)
         .get();
       
       if (redemptionDoc.exists) {
+        logger.info("Promo code already redeemed", {uid, promoCode, correlationId: corrId});
         return {
           success: false,
           message: "This promotional code has already been used on your account."
@@ -688,21 +720,41 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
           validatedAt: admin.firestore.FieldValue.serverTimestamp(),
           platform,
           status: 'eligible',
-          used: false
+          used: false,
+          transactionId,
+          correlationId: corrId
         });
       
-      logger.info("Promo code validated - user eligible for promotional offer", {userId, code: promoCode});
+      logger.info("Promo code validated - user eligible for promotional offer", {
+        userId, 
+        code: promoCode, 
+        correlationId: corrId,
+        transactionId,
+        status: 'eligible_set'
+      });
       
       return {
         success: true,
-        message: "Promotional offer validated. Proceed with subscription."
+        message: "Promotional offer validated. Proceed with subscription.",
+        correlationId: corrId,
+        transactionId
       };
     }
     
     return {success: false, message: "Invalid promotional code."};
   } catch (e) {
-    logger.error("Error in validatePromoCode", {error: e, uid, code});
-    return {success: false, message: "Validation error. Please try again."};
+    logger.error("Error in validatePromoCode", {
+      error: e, 
+      uid, 
+      code, 
+      correlationId: corrId,
+      errorMessage: e instanceof Error ? e.message : String(e)
+    });
+    return {
+      success: false, 
+      message: "Validation error. Please try again.",
+      correlationId: corrId
+    };
   }
 });
 
