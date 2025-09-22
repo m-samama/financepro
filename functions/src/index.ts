@@ -14,6 +14,19 @@ import * as admin from "firebase-admin";
 import {GoogleAuth} from "google-auth-library";
 import * as logger from "firebase-functions/logger";
 
+/**
+ * Structured logging helper for Cloud Logging metrics
+ * Creates logs that can be easily parsed for monitoring and alerting
+ */
+function logMetric(metricName: string, data: Record<string, any>) {
+  const logEntry = {
+    metric: metricName,
+    timestamp: new Date().toISOString(),
+    ...data
+  };
+  logger.info(`METRIC: ${metricName}`, logEntry);
+}
+
 // Start writing functions
 // https://firebase.google.com/docs/functions/typescript
 
@@ -31,6 +44,38 @@ import * as logger from "firebase-functions/logger";
 
 if (!admin.apps.length) {
   admin.initializeApp();
+}
+
+/**
+ * Retry helper with exponential backoff
+ * Used for transient failures in achievement creation
+ */
+async function retryWithBackoff<T>(
+  fn: () => Promise<T>, 
+  attempts = 3, 
+  baseMs = 500,
+  correlationId?: string
+): Promise<T> {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try { 
+      return await fn(); 
+    } catch (e) {
+      lastErr = e;
+      const delay = baseMs * Math.pow(2, i);
+      logger.warn("Retry attempt failed, backing off", {
+        correlationId,
+        attempt: i + 1,
+        maxAttempts: attempts,
+        delayMs: delay,
+        error: e instanceof Error ? e.message : String(e)
+      });
+      if (i < attempts - 1) { // Don't delay on last attempt
+        await new Promise(res => setTimeout(res, delay));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
@@ -74,6 +119,15 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
             originalTransactionId: apple.originalTransactionId,
             correlationId: corrId,
             eligibilityData: promoEligibilityDoc.data()
+          });
+          
+          // Log metric for promotional transaction detection
+          logMetric('promo_transaction_detected', {
+            correlationId: corrId,
+            uid,
+            promoCode,
+            originalTransactionId: apple.originalTransactionId,
+            platform
           });
         } else {
           logger.info("No promotional eligibility found or already used", {
@@ -224,10 +278,33 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       premiumGrantedAt: userDoc.data()?.premiumGrantedAt
     });
 
-    // NON-BLOCKING: Attempt to create initial achievements for new premium user
+    // NON-BLOCKING: Attempt to create initial achievements for new premium user with retry
     // Failure here will NOT affect the premium grant
-    createInitialAchievementsForUser(uid).catch(error => {
-      logger.error("Achievement creation failed but premium was granted", { uid, error: error.message });
+    // Pass correlation ID and transaction ID for complete traceability
+    const achievementTransactionId = `${ownershipKey}_achievements`;
+    retryWithBackoff(
+      () => createInitialAchievementsForUser(uid, achievementTransactionId, corrId),
+      3, // 3 attempts
+      1000, // Start with 1 second delay
+      corrId
+    ).catch(error => {
+      logger.error("Achievement creation failed after retries but premium was granted", { 
+        uid, 
+        correlationId: corrId,
+        transactionId: achievementTransactionId,
+        error: error.message,
+        event: 'iapVerify:achievement_creation_final_failure'
+      });
+    });
+
+    // Log metric for successful premium grant
+    logMetric('premium_grant_success', {
+      correlationId: corrId,
+      uid,
+      platform,
+      productId,
+      isPromoTransaction,
+      ownershipKey
     });
 
     return {
@@ -733,6 +810,15 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
         status: 'eligible_set'
       });
       
+      // Log metric for monitoring
+      logMetric('promo_validation_success', {
+        correlationId: corrId,
+        uid: userId,
+        promoCode,
+        transactionId,
+        platform
+      });
+      
       return {
         success: true,
         message: "Promotional offer validated. Proceed with subscription.",
@@ -741,6 +827,13 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
       };
     }
     
+    // Log metric for invalid promo code
+    logMetric('promo_validation_invalid', {
+      correlationId: corrId,
+      uid,
+      code,
+      platform
+    });
     return {success: false, message: "Invalid promotional code."};
   } catch (e) {
     logger.error("Error in validatePromoCode", {
@@ -750,6 +843,16 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
       correlationId: corrId,
       errorMessage: e instanceof Error ? e.message : String(e)
     });
+    
+    // Log metric for promo validation errors
+    logMetric('promo_validation_error', {
+      correlationId: corrId,
+      uid,
+      code,
+      platform,
+      error: e instanceof Error ? e.message : String(e)
+    });
+    
     return {
       success: false, 
       message: "Validation error. Please try again.",
@@ -1445,106 +1548,213 @@ export const claimReferralReward = onCall({ maxInstances: 10 }, async (request) 
 });
 
 /**
- * Creates initial achievements for a new premium user (idempotent)
- * This function can be called multiple times safely - it only creates achievements if none exist
+ * Creates initial achievements for a new premium user (idempotent + transactional)
+ * Uses promoTransactions gating to prevent duplicate creation under any circumstances
  */
-async function createInitialAchievementsForUser(uid: string): Promise<void> {
+async function createInitialAchievementsForUser(uid: string, transactionId?: string, correlationId?: string): Promise<void> {
+  const corrId = correlationId || `achievement_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  const txId = transactionId || `welcome_${uid}_${Date.now()}`;
+  
   try {
-    logger.info("Attempting to create initial achievements for user", { uid });
+    logger.info("Attempting to create initial achievements for user", { 
+      uid, 
+      transactionId: txId, 
+      correlationId: corrId,
+      event: 'createAchievements:start'
+    });
 
-    // 1. IDEMPOTENT CHECK: Verify achievements don't already exist
-    const achievementsRef = admin.firestore()
-      .collection('users').doc(uid).collection('achievements');
-    
-    const existingAchievements = await achievementsRef.limit(1).get();
-    
-    if (!existingAchievements.empty) {
-      logger.info("Initial achievements already exist, skipping creation", { 
-        uid,
-        existingCount: existingAchievements.size
+    const db = admin.firestore();
+    const promoTxRef = db.collection('promoTransactions').doc(txId);
+    const achievementsRef = db.collection('users').doc(uid).collection('achievements');
+    const activitiesRef = db.collection('users').doc(uid).collection('activities');
+
+    // Use transaction for atomic idempotency check and creation
+    await db.runTransaction(async (transaction) => {
+      // 1. IDEMPOTENT CHECK: Verify not already processed
+      const txSnap = await transaction.get(promoTxRef);
+      if (txSnap.exists && txSnap.data()?.welcomeGiftsApplied) {
+        logger.info("Welcome gifts already applied, skipping creation", { 
+          uid,
+          transactionId: txId,
+          correlationId: corrId,
+          event: 'createAchievements:already_applied',
+          appliedAt: txSnap.data()?.welcomeAppliedAt
+        });
+        return; // Idempotent exit
+      }
+
+      // 2. DOUBLE-CHECK: Verify achievements don't already exist
+      const existingAchievements = await transaction.get(achievementsRef.limit(1));
+      if (!existingAchievements.empty) {
+        logger.info("Achievements already exist, marking transaction as complete", { 
+          uid,
+          transactionId: txId,
+          correlationId: corrId,
+          event: 'createAchievements:already_exist',
+          existingCount: existingAchievements.size
+        });
+        
+        // Mark transaction as complete to prevent future attempts
+        transaction.set(promoTxRef, {
+          welcomeGiftsApplied: true,
+          welcomeAppliedAt: admin.firestore.FieldValue.serverTimestamp(),
+          status: 'completed_existing',
+          correlationId: corrId
+        }, { merge: true });
+        return;
+      }
+
+      logger.info("Creating initial achievements and activities", { 
+        uid, 
+        transactionId: txId, 
+        correlationId: corrId,
+        event: 'createAchievements:creating'
       });
-      return; // Exit early - achievements already created
-    }
 
-    logger.info("No existing achievements found, creating initial set", { uid });
-
-    // 2. ATOMIC CREATION: Use batch write to prevent partial failures
-    const batch = admin.firestore().batch();
-    const timestamp = admin.firestore.FieldValue.serverTimestamp();
-    
-    // Create welcome achievement
-    const welcomeAchievement = {
-      name: 'Welcome to ProsperPro',
-      description: 'Started your financial journey',
-      points: 100,
-      icon: 'star',
-      isCompleted: true,
-      completedDate: timestamp,
-      category: 'onboarding',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    };
-
-    batch.set(achievementsRef.doc('welcome_achievement'), welcomeAchievement);
-    
-    // Create profile setup achievement (incomplete)
-    const profileAchievement = {
-      name: 'Profile Complete',
-      description: 'Set up your financial profile',
-      points: 50,
-      icon: 'person',
-      isCompleted: false,
-      progress: 0,
-      category: 'onboarding',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    };
-
-    batch.set(achievementsRef.doc('profile_setup'), profileAchievement);
-    
-    // Create initial activity
-    const activitiesRef = admin.firestore()
-      .collection('users').doc(uid).collection('activities');
+      const timestamp = admin.firestore.FieldValue.serverTimestamp();
       
-    const initialActivity = {
-      name: 'Welcome to ProsperPro',
-      description: 'Your financial journey begins here!',
-      points: 100,
-      icon: 'star',
-      type: 'onboarding',
-      isAvailable: true,
-      requiresPremium: false,
-      url: null,
-      action: 'Welcome',
-      date: timestamp,
-      createdAt: timestamp,
-      partner: 'ProsperPro',
-    };
-    
-    batch.set(activitiesRef.doc('welcome_activity'), initialActivity);
+      // 3. CREATE WELCOME ACHIEVEMENT
+      const welcomeAchievement = {
+        name: 'Welcome to ProsperPro',
+        description: 'Started your financial journey',
+        points: 100,
+        icon: 'star',
+        isCompleted: true,
+        completedDate: timestamp,
+        category: 'onboarding',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        promoSource: txId,
+        correlationId: corrId,
+      };
+      transaction.set(achievementsRef.doc('welcome_achievement'), welcomeAchievement);
+      
+      // 4. CREATE PROFILE SETUP ACHIEVEMENT
+      const profileAchievement = {
+        name: 'Profile Complete',
+        description: 'Set up your financial profile',
+        points: 50,
+        icon: 'person',
+        isCompleted: false,
+        progress: 0,
+        category: 'onboarding',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        promoSource: txId,
+        correlationId: corrId,
+      };
+      transaction.set(achievementsRef.doc('profile_setup'), profileAchievement);
+      
+      // 5. CREATE PREMIUM WELCOME ACHIEVEMENT
+      const premiumWelcomeAchievement = {
+        name: 'Premium Member Welcome',
+        description: 'Welcome gifts unlocked - enjoy Premium features!',
+        points: 150,
+        icon: 'diamond',
+        isCompleted: true,
+        completedDate: timestamp,
+        category: 'premium',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        promoSource: txId,
+        correlationId: corrId,
+      };
+      transaction.set(achievementsRef.doc('premium_welcome'), premiumWelcomeAchievement);
+      
+      // 6. CREATE INITIAL ACTIVITY
+      const initialActivity = {
+        name: 'Welcome to ProsperPro',
+        description: 'Your financial journey begins here!',
+        points: 100,
+        icon: 'star',
+        type: 'onboarding',
+        isAvailable: true,
+        requiresPremium: false,
+        url: null,
+        action: 'Welcome',
+        date: timestamp,
+        createdAt: timestamp,
+        partner: 'ProsperPro',
+        promoSource: txId,
+        correlationId: corrId,
+      };
+      transaction.set(activitiesRef.doc('welcome_activity'), initialActivity);
 
-    // Commit all changes atomically
-    await batch.commit();
+      // 7. MARK TRANSACTION AS COMPLETED (IDEMPOTENCY MARKER)
+      transaction.set(promoTxRef, {
+        welcomeGiftsApplied: true,
+        welcomeAppliedAt: timestamp,
+        status: 'completed',
+        uid,
+        achievementsCreated: 3,
+        activitiesCreated: 1,
+        correlationId: corrId,
+        createdAt: timestamp
+      }, { merge: true });
+    });
     
     logger.info("Initial achievements and activity created successfully", { 
       uid,
-      achievementsCreated: 2,
+      transactionId: txId,
+      correlationId: corrId,
+      event: 'createAchievements:success',
+      achievementsCreated: 3,
+      activitiesCreated: 1
+    });
+    
+    // Log metric for successful welcome gift creation
+    logMetric('welcome_creation_success', {
+      correlationId: corrId,
+      uid,
+      transactionId: txId,
+      achievementsCreated: 3,
       activitiesCreated: 1
     });
     
   } catch (error) {
-    // 3. NON-BLOCKING ERROR HANDLING
+    // Enhanced error handling with retry tracking
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
     const errorType = error instanceof Error ? error.constructor.name : typeof error;
+    
     logger.error("Failed to create initial achievements", { 
       uid, 
+      transactionId: txId,
+      correlationId: corrId,
+      event: 'createAchievements:error',
       error: errorMessage,
       stack: errorStack,
       errorType: errorType
     });
+
+    // Log metric for welcome gift creation failures
+    logMetric('welcome_creation_failure', {
+      correlationId: corrId,
+      uid,
+      transactionId: txId,
+      error: errorMessage,
+      errorType: errorType
+    });
+
+    // Track failure for retry logic
+    try {
+      await admin.firestore().collection('promoTransactions').doc(txId).set({
+        welcomeCreationStatus: 'error',
+        welcomeCreationErrorAt: admin.firestore.FieldValue.serverTimestamp(),
+        welcomeRetryCount: admin.firestore.FieldValue.increment(1),
+        lastError: errorMessage,
+        correlationId: corrId
+      }, { merge: true });
+    } catch (trackingError) {
+      logger.error("Failed to track achievement creation error", {
+        uid,
+        transactionId: txId,
+        correlationId: corrId,
+        trackingError: String(trackingError)
+      });
+    }
     
     // DO NOT throw - this should not block premium grant
-    // The error is logged for monitoring but doesn't propagate
+    // The error is logged and tracked for monitoring/retry
   }
 }

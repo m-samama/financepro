@@ -12,9 +12,25 @@ service cloud.firestore {
             request.resource.data.entitlements == resource.data.entitlements);
     }
     
-    // Users can access their own subcollections (achievements, activities, redeemedRewards, etc.)
+    // Users can access their own subcollections (activities, redeemedRewards, etc.)
+    // BUT achievements are server-only writes
     match /users/{userId}/{subcollection}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId 
+        && subcollection != 'achievements'; // Block client writes to achievements
+    }
+    
+    // Achievements subcollection - server-only writes
+    match /users/{userId}/achievements/{achievementId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false; // Only Admin SDK can write achievements
+    }
+    
+    // Activities subcollection - server-only writes for system activities
+    match /users/{userId}/activities/{activityId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId
+        && !('promoSource' in request.resource.data); // Block writes to promo-generated activities
     }
     
     // Users can only access their own accounts
@@ -41,6 +57,13 @@ service cloud.firestore {
     // Promo eligibility (server-only writes) 
     match /promoEligibility/{document} {
       allow read: if request.auth != null;
+      allow write: if false; // Server-only via Admin SDK
+    }
+    
+    // Promo transactions (server-only writes)
+    match /promoTransactions/{transactionId} {
+      allow read: if request.auth != null && 
+        (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.allowedUsers);
       allow write: if false; // Server-only via Admin SDK
     }
     
