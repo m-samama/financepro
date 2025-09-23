@@ -1806,7 +1806,7 @@ class _SettingsState extends State<Settings> {
 
   void _rateApp() async {
     try {
-      final Uri url = Uri.parse('https://apps.apple.com/us/app/wlthywise/id6502352605');
+      final Uri url = Uri.parse('https://apps.apple.com/by/app/prosperpr0/id6752525814');
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
