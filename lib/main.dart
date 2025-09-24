@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
 import 'core/app_export.dart';
+import 'core/services/app_orientation_manager.dart';
 import 'widgets/custom_error_widget.dart';
 import 'firebase_options.dart';
 
@@ -61,9 +61,9 @@ void main() async {
       errorDetails: details,
     );
   };
-  // 🚨 CRITICAL: Device orientation lock - DO NOT REMOVE
+  // 🔒 SECURITY: Set secure default orientation for financial app
   Future.wait([
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])
+    AppOrientationManager.setDefaultOrientation()
   ]).then((value) {
     runApp(MyApp());
   });
@@ -76,7 +76,7 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final ThemeService _themeService = ThemeService();
   bool _isInitialized = false;
   bool _showOnboarding = true; // Default to true until we check
@@ -86,6 +86,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initializeTheme();
     _initializeServices(); // This is async but we don't await it to avoid blocking UI
     _checkOnboarding(); // ✅ RE-ENABLED: Check if user has seen onboarding
@@ -116,8 +117,30 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // _linkSubscription?.cancel();
     super.dispose();
+  }
+
+  /// Monitor app lifecycle changes for security
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        // App came to foreground - ensure secure orientation
+        AppOrientationManager.setDefaultOrientation();
+        break;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        // App going to background - maintain security
+        break;
+      case AppLifecycleState.inactive:
+        // App is inactive - keep current orientation settings
+        break;
+      case AppLifecycleState.hidden:
+        // App is hidden - maintain security posture
+        break;
+    }
   }
 
   Future<void> _initializeTheme() async {
