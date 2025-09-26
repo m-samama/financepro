@@ -495,7 +495,7 @@ class UserRewardsService {
   }
 
   /// Ensure initial achievements exist for the current user (idempotent)
-  /// This method can be called multiple times safely - only creates if achievements don't exist
+  /// This method can be called multiple times safely - only creates if initial achievements don't exist
   static Future<void> ensureInitialAchievements() async {
     try {
       print('$_serviceName: 🔍 ensureInitialAchievements called');
@@ -508,21 +508,27 @@ class UserRewardsService {
 
       print('$_serviceName: 🔎 Checking if initial achievements already exist for user: $userId');
       
-      // IDEMPOTENT CHECK: Only create if achievements don't exist
-      final snapshot = await _usersCollection
+      // IDEMPOTENT CHECK: Check for specific initial achievements, not just any achievements
+      final welcomeAchievementDoc = await _usersCollection
           .doc(userId)
           .collection('achievements')
-          .limit(1)
+          .doc('welcome_achievement')
+          .get();
+          
+      final profileSetupDoc = await _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .doc('profile_setup')
           .get();
 
-      if (snapshot.docs.isNotEmpty) {
-        print('$_serviceName: ✅ Initial achievements already exist (${snapshot.docs.length}), skipping creation');
+      if (welcomeAchievementDoc.exists && profileSetupDoc.exists) {
+        print('$_serviceName: ✅ Initial achievements already exist, skipping creation');
         return;
       }
 
-      print('$_serviceName: 📝 No achievements found, creating initial achievements');
+      print('$_serviceName: 📝 Initial achievements missing, creating them');
       
-      // Create achievements using existing method
+      // Create initial achievements (this will create both welcome and profile achievements)
       await _createInitialAchievements(userId);
       
       print('$_serviceName: ✅ Initial achievements ensured successfully');
@@ -531,6 +537,184 @@ class UserRewardsService {
       print('$_serviceName: ❌ Error ensuring initial achievements: $e');
       print('$_serviceName: ❌ Error type: ${e.runtimeType}');
       // Don't throw - this is a background operation that shouldn't block the UI
+    }
+  }
+
+  /// Update profile completion progress based on user data
+  static Future<void> updateProfileCompletion() async {
+    try {
+      final userId = await _currentUserId;
+      if (userId == null) {
+        print('$_serviceName: No current user ID for profile completion update');
+        return;
+      }
+
+      // Get current user profile data
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .get();
+      
+      if (!userDoc.exists) {
+        print('$_serviceName: User document does not exist');
+        return;
+      }
+
+      final userData = userDoc.data() ?? {};
+      
+      // Calculate profile completion percentage
+      int completionScore = 0;
+      final requiredFields = ['name', 'email', 'avatar'];
+      final optionalFields = ['accountStatus'];
+      
+      // Check required fields (each worth 30%)
+      for (final field in requiredFields) {
+        if (userData[field] != null && userData[field].toString().isNotEmpty && userData[field] != 'default') {
+          completionScore += 30;
+        }
+      }
+      
+      // Check if user has added at least one account (worth 10%)
+      try {
+        final accountsSnapshot = await FirebaseFirestore.instance
+            .collection('accounts')
+            .doc(userId)
+            .collection('userAccounts')
+            .limit(1)
+            .get();
+        if (accountsSnapshot.docs.isNotEmpty) {
+          completionScore += 10;
+        }
+      } catch (_) {}
+
+      // Cap at 100%
+      completionScore = completionScore.clamp(0, 100);
+      
+      print('$_serviceName: Profile completion calculated: $completionScore%');
+
+      // Update the profile_setup achievement
+      final achievementRef = _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .doc('profile_setup');
+      
+      final achievementDoc = await achievementRef.get();
+      if (achievementDoc.exists) {
+        final isCompleted = completionScore >= 100;
+        final updateData = {
+          'progress': completionScore,
+          'isCompleted': isCompleted,
+          'updatedAt': DateTime.now().toIso8601String(),
+        };
+        
+        if (isCompleted && !achievementDoc.data()!['isCompleted']) {
+          updateData['completedDate'] = DateTime.now().toIso8601String();
+          
+          // Track the achievement completion activity
+          await trackUserActivity(
+            type: 'achievement',
+            name: 'Profile Complete',
+            description: 'Achievement unlocked: Set up your financial profile',
+            points: 50,
+          );
+        }
+        
+        await achievementRef.update(updateData);
+        print('$_serviceName: Profile completion achievement updated: $completionScore% (completed: $isCompleted)');
+      }
+      
+    } catch (e) {
+      print('$_serviceName: Error updating profile completion: $e');
+    }
+  }
+
+  /// Force create welcome gift achievement for testing
+  static Future<void> forceCreateWelcomeGift() async {
+    try {
+      print('$_serviceName: 🎁 Force creating welcome gift achievement');
+      
+      final userId = await _currentUserId;
+      if (userId == null) {
+        print('$_serviceName: ❌ No current user ID for creating welcome gift');
+        return;
+      }
+
+      // Create welcome achievement directly
+      final welcomeAchievement = Achievement(
+        id: 'welcome_achievement',
+        name: 'Welcome to ProsperPro',
+        description: 'Started your financial journey',
+        points: 100,
+        icon: 'star',
+        isCompleted: true,
+        completedDate: DateTime.now(),
+        category: 'onboarding',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      // Save to Firestore
+      await _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .doc('welcome_achievement')
+          .set(welcomeAchievement.toMap());
+
+      print('$_serviceName: ✅ Welcome gift achievement created successfully');
+      
+    } catch (e) {
+      print('$_serviceName: ❌ Error creating welcome gift: $e');
+    }
+  }
+
+  /// Public method to ensure welcome gift is created for premium users
+  static Future<bool> ensureWelcomeGiftForPremiumUser() async {
+    try {
+      print('$_serviceName: 🎁 ensureWelcomeGiftForPremiumUser called');
+      
+      final userId = await _currentUserId;
+      if (userId == null) {
+        print('$_serviceName: ❌ No current user ID for welcome gift');
+        return false;
+      }
+
+      // Check if welcome achievement already exists
+      final welcomeDoc = await _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .doc('welcome_achievement')
+          .get();
+
+      if (welcomeDoc.exists) {
+        print('$_serviceName: ✅ Welcome achievement already exists');
+        return true;
+      }
+
+      // Create welcome achievement
+      final welcomeAchievement = Achievement(
+        id: 'welcome_achievement',
+        name: 'Welcome to ProsperPro',
+        description: 'Started your financial journey',
+        points: 100,
+        icon: 'star',
+        isCompleted: true,
+        completedDate: DateTime.now(),
+        progress: 100,
+        category: 'welcome',
+        createdAt: DateTime.now(),
+      );
+
+      await _usersCollection
+          .doc(userId)
+          .collection('achievements')
+          .doc('welcome_achievement')
+          .set(welcomeAchievement.toMap());
+
+      print('$_serviceName: ✅ Welcome achievement created successfully');
+      return true;
+    } catch (e) {
+      print('$_serviceName: ❌ Error creating welcome gift: $e');
+      return false;
     }
   }
 

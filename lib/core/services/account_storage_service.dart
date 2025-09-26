@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'user_rewards_service.dart';
 
 class AccountStorageService {
   static const String _accountsKey = 'user_accounts';
@@ -82,6 +83,13 @@ class AccountStorageService {
           );
           
           print('Account synced to Firebase successfully');
+          
+          // Update profile completion achievement since user added an account
+          try {
+            await UserRewardsService.updateProfileCompletion();
+          } catch (e) {
+            print('Could not update profile completion achievement: $e');
+          }
         }
       } catch (e) {
         print('Firebase sync failed, saved locally: $e');

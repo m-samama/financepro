@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'rewards_state_manager.dart';
+import 'user_rewards_service.dart';
 
 /// Centralized entitlement state (e.g., Premium) with offline cache and live Firestore sync.
 class EntitlementsService {
@@ -16,6 +18,7 @@ class EntitlementsService {
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSubscription;
   bool _debugOverride = false;
+  bool _wasPremiumBefore = false; // Track previous premium status
 
   Future<void> initialize() async {
     print('🔧 EntitlementsService.initialize() called');
@@ -83,10 +86,56 @@ class EntitlementsService {
       print('🔍 PremiumUntil check: $premiumUntil, premiumFromUntil=$premiumFromUntil');
       
       _setPremium(premium);
+      
+      // Ensure RewardsStateManager is initialized to handle premium changes
+      _ensureRewardsStateManagerInitialized();
+      
+      // Also directly ensure achievements are created when user becomes premium
+      if (premium && !_wasPremiumBefore) {
+        _ensureAchievementsForNewPremiumUser();
+      }
+      _wasPremiumBefore = premium;
     }, onError: (error) {
       print('❌ Error in entitlements listener: $error');
       // Keep last known value on errors
     });
+  }
+
+  /// Ensure RewardsStateManager is initialized to handle premium status changes
+  void _ensureRewardsStateManagerInitialized() {
+    try {
+      final rewardsStateManager = RewardsStateManager.instance;
+      // Initialize if not already done
+      rewardsStateManager.initialize().catchError((e) {
+        print('❌ Error initializing RewardsStateManager: $e');
+      });
+    } catch (e) {
+      print('❌ Error ensuring RewardsStateManager initialization: $e');
+    }
+  }
+
+  /// Directly ensure achievements are created for new premium users
+  void _ensureAchievementsForNewPremiumUser() {
+    print('🎁 User just became premium! Directly ensuring achievements...');
+    try {
+      // Try both methods to ensure achievements are created
+      UserRewardsService.ensureInitialAchievements().catchError((error) {
+        print('❌ Error ensuring initial achievements: $error');
+      });
+      
+      // Also try the direct welcome gift method
+      UserRewardsService.ensureWelcomeGiftForPremiumUser().then((success) {
+        if (success) {
+          print('✅ Welcome gift created successfully');
+        } else {
+          print('❌ Failed to create welcome gift');
+        }
+      }).catchError((error) {
+        print('❌ Error creating welcome gift: $error');
+      });
+    } catch (e) {
+      print('❌ Error ensuring achievements for new premium user: $e');
+    }
   }
 
   Future<void> _setPremium(bool value) async {

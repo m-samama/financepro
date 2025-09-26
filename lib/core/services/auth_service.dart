@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'user_rewards_service.dart';
 
 class AuthService {
   static const String _userKey = 'user_data';
@@ -198,6 +199,13 @@ class AuthService {
             'avatar': updatedUserData['avatar'],
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
+          
+          // Update profile completion achievement
+          try {
+            await UserRewardsService.updateProfileCompletion();
+          } catch (e) {
+            print('Could not update profile completion achievement: $e');
+          }
         }
       } catch (_) {}
       return true;

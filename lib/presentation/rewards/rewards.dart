@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -19,6 +20,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   bool _isPremiumMember = false; // Driven by EntitlementsService
   bool _isInitialized = false; // Track initialization state
   bool _isHandlingPurchaseResult = false; // Navigation guard
+  bool _showPremiumWelcomeBanner = false; // Show premium welcome notification
   
   // Use the new dynamic data system
   RewardsStateManager? _rewardsStateManager;
@@ -75,6 +77,21 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     
     final newPremiumStatus = EntitlementsService.instance.isPremium.value;
     print('Rewards: Premium status changed to: $newPremiumStatus (was: $_isPremiumMember)');
+    
+    // Show welcome banner if user just became premium
+    if (!_isPremiumMember && newPremiumStatus) {
+      setState(() {
+        _showPremiumWelcomeBanner = true;
+      });
+      // Auto-hide banner after 5 seconds
+      Future.delayed(const Duration(seconds: 5), () {
+        if (mounted) {
+          setState(() {
+            _showPremiumWelcomeBanner = false;
+          });
+        }
+      });
+    }
     
     setState(() {
       _isPremiumMember = newPremiumStatus;
@@ -250,6 +267,59 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
           ),
         ),
         actions: [
+          // Debug buttons for testing welcome gift creation
+          if (kDebugMode) ...[
+            IconButton(
+              onPressed: () async {
+                try {
+                  await UserRewardsService.forceCreateWelcomeGift();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Welcome gift created!'),
+                      backgroundColor: AppTheme.getSuccessColor(),
+                    ),
+                  );
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error creating welcome gift: $e'),
+                      backgroundColor: AppTheme.getErrorColor(),
+                    ),
+                  );
+                }
+              },
+              icon: CustomIconWidget(
+                iconName: 'star',
+                color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+                size: 24,
+              ),
+            ),
+            IconButton(
+              onPressed: () async {
+                try {
+                  final success = await UserRewardsService.ensureWelcomeGiftForPremiumUser();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(success ? 'Welcome gift ensured!' : 'Welcome gift already exists'),
+                      backgroundColor: success ? AppTheme.getSuccessColor() : Colors.orange,
+                    ),
+                  );
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error: $e'),
+                      backgroundColor: AppTheme.getErrorColor(),
+                    ),
+                  );
+                }
+              },
+              icon: CustomIconWidget(
+                iconName: 'gift',
+                color: AppTheme.lightTheme.appBarTheme.foregroundColor!,
+                size: 24,
+              ),
+            ),
+          ],
           IconButton(
             onPressed: _refreshData,
             icon: CustomIconWidget(
@@ -277,23 +347,78 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
         ),
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _refreshData,
-          color: AppTheme.lightTheme.primaryColor,
-          child: _isLoading
-              ? Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.lightTheme.primaryColor,
+        child: Column(
+          children: [
+            // Premium Welcome Banner
+            if (_showPremiumWelcomeBanner)
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppTheme.getSuccessColor(),
+                      AppTheme.getSuccessColor().withValues(alpha: 0.8),
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                   ),
-                )
-              : TabBarView(
-                  controller: _tabController,
+                ),
+                child: Row(
                   children: [
-                    _buildGatedWrapper(child: _buildAchievementsTab()),
-                    _buildGatedWrapper(child: _buildRewardsTab()),
-                    _buildActivityTab(),
+                    Icon(
+                      Icons.celebration,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                    SizedBox(width: 3.w),
+                    Expanded(
+                      child: Text(
+                        'Premium unlocked! Welcome to ProsperPro Premium!',
+                        style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        setState(() {
+                          _showPremiumWelcomeBanner = false;
+                        });
+                      },
+                      icon: Icon(
+                        Icons.close,
+                        color: Colors.white.withValues(alpha: 0.8),
+                        size: 20,
+                      ),
+                    ),
                   ],
                 ),
+              ),
+            
+            // Main Content
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refreshData,
+                color: AppTheme.lightTheme.primaryColor,
+                child: _isLoading
+                    ? Center(
+                        child: CircularProgressIndicator(
+                          color: AppTheme.lightTheme.primaryColor,
+                        ),
+                      )
+                    : TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildGatedWrapper(child: _buildAchievementsTab()),
+                          _buildGatedWrapper(child: _buildRewardsTab()),
+                          _buildActivityTab(),
+                        ],
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );
