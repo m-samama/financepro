@@ -3,90 +3,188 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // =============================================================================
+    // PHASE 1: SECURE COLLECTION DESIGN WITH ADMIN-ONLY WRITES
+    // =============================================================================
+    
+    // Helper function to check if user has admin privileges
+    function isAdmin() {
+      return request.auth != null && 
+             request.auth.token.admin == true;
+    }
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user owns the resource
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // =============================================================================
+    // GLOBAL CONTENT COLLECTIONS (ADMIN-ONLY WRITES, READ-ONLY FOR USERS)
+    // =============================================================================
+    
+    // Global rewards collection - immutable metadata with versioning
+    match /global/rewards/{rewardId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Global achievements collection - immutable metadata with versioning
+    match /global/achievements/{achievementId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Global activities collection - immutable metadata with versioning
+    match /global/activities/{activityId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Global configuration for cache invalidation and versioning
+    match /global_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // =============================================================================
+    // ASSIGNMENT COLLECTIONS (ADMIN-ONLY WRITES, READ-ONLY FOR USERS)
+    // =============================================================================
+    
+    // Individual user assignments - server-only writes
+    match /assignments/{assignmentId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    
+    // User-specific assignments subcollection
+    match /users/{userId}/assignments/{assignmentId} {
+      allow read: if isOwner(userId);
+      allow write: if isAdmin();
+    }
+    
+    // =============================================================================
+    // ADMIN AUDIT SYSTEM (ADMIN-ONLY ACCESS)
+    // =============================================================================
+    
+    // Admin audit logs - only admins can read/write
+    match /admin_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // =============================================================================
+    // USER-SPECIFIC COLLECTIONS (USER-OWNED)
+    // =============================================================================
+    
     // Users can only access their own user document
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId);
       // Allow write to user doc but restrict entitlement fields to server-only
-      allow write: if request.auth != null && request.auth.uid == userId
+      allow write: if isOwner(userId)
         && (!('entitlements' in request.resource.data) || 
             request.resource.data.entitlements == resource.data.entitlements);
     }
     
-    // Users can access their own subcollections (activities, redeemedRewards, etc.)
-    // BUT achievements are server-only writes
-    match /users/{userId}/{subcollection}/{document=**} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null && request.auth.uid == userId 
-        && subcollection != 'achievements'; // Block client writes to achievements
+    // User-earned achievements (server-only writes, user can read)
+    match /users/{userId}/earned/{earnedId} {
+      allow read: if isOwner(userId);
+      allow write: if isAdmin();
     }
     
-    // Achievements subcollection - server-only writes
-    match /users/{userId}/achievements/{achievementId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if false; // Only Admin SDK can write achievements
-    }
-    
-    // Activities subcollection - server-only writes for system activities
+    // User activities (server-only writes for system activities, user can read)
     match /users/{userId}/activities/{activityId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null && request.auth.uid == userId
-        && !('promoSource' in request.resource.data); // Block writes to promo-generated activities
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId)
+        && !('promoSource' in request.resource.data) // Block writes to promo-generated activities
+        || isAdmin();
     }
     
-    // Users can only access their own accounts
+    // User accounts - users can manage their own
     match /accounts/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
     }
     
-    // Users can only access their own transactions
+    // User transactions - users can manage their own
     match /transactions/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
     }
+    
+    // =============================================================================
+    // SYSTEM COLLECTIONS (SERVER-ONLY WRITES)
+    // =============================================================================
     
     // IAP ownership documents (for purchase verification)
     match /iapOwnership/{document} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isAuthenticated();
     }
     
     // Promo code redemptions (server-only writes)
     match /promoRedemptions/{document} {
-      allow read: if request.auth != null;
-      allow write: if false; // Server-only via Admin SDK
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
     
     // Promo eligibility (server-only writes) 
     match /promoEligibility/{document} {
-      allow read: if request.auth != null;
-      allow write: if false; // Server-only via Admin SDK
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
     
     // Promo transactions (server-only writes)
     match /promoTransactions/{transactionId} {
-      allow read: if request.auth != null && 
-        (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.allowedUsers);
-      allow write: if false; // Server-only via Admin SDK
+      allow read: if isAuthenticated() && 
+                     (resource.data.uid == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
     }
+    
+    // =============================================================================
+    // REFERRAL SYSTEM (USER-OWNED WITH RESTRICTIONS)
+    // =============================================================================
     
     // Referral codes - users can read any code but only write their own
     match /referralCodes/{document} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
     
     // Referral progress - users can only access their own progress
     match /referralProgress/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
     }
     
-    // Global rewards collection (read-only for authenticated users)
+    // =============================================================================
+    // LEGACY COLLECTIONS (GRADUAL MIGRATION)
+    // =============================================================================
+    
+    // Legacy rewards collection (read-only for authenticated users)
     match /rewards/{document} {
-      allow read: if request.auth != null;
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
+    
+    // Legacy achievements subcollection - server-only writes
+    match /users/{userId}/achievements/{achievementId} {
+      allow read: if isOwner(userId);
+      allow write: if isAdmin();
+    }
+    
+    // =============================================================================
+    // TESTING & DEVELOPMENT
+    // =============================================================================
     
     // Test collection for Firebase testing
     match /test/{document} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isAuthenticated();
     }
+    
+    // =============================================================================
+    // SECURITY: DENY ALL OTHER ACCESS
+    // =============================================================================
     
     // Deny all other access
     match /{document=**} {
