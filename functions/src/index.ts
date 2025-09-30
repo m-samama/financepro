@@ -89,7 +89,7 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length, correlationId: corrId});
   
   // Determine if this is a subscription or lifetime product
-  const isSubscription = productId === 'premium_monthly_pro';
+  const isSubscription = productId === 'premium_monthly_pro2';
   logger.info("Product type", {productId, isSubscription});
   
   try {
@@ -105,14 +105,28 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       
       // Check if user has promo eligibility - if they do, this might be a promotional purchase
       try {
-        const promoEligibilityDoc = await admin.firestore()
+        // Check for both MOMENTUM2025 and GOLDENYEAR promo codes
+        const promoEligibilityDocMomentum = await admin.firestore()
           .collection('promoEligibility')
           .doc(`${uid}_MOMENTUM2025`)
           .get();
         
-        if (promoEligibilityDoc.exists && !promoEligibilityDoc.data()?.used) {
-          isPromoTransaction = true;
+        const promoEligibilityDocGolden = await admin.firestore()
+          .collection('promoEligibility')
+          .doc(`${uid}_GOLDENYEAR`)
+          .get();
+        
+        let promoEligibilityDoc = null;
+        if (promoEligibilityDocMomentum.exists && !promoEligibilityDocMomentum.data()?.used) {
+          promoEligibilityDoc = promoEligibilityDocMomentum;
           promoCode = 'MOMENTUM2025';
+        } else if (promoEligibilityDocGolden.exists && !promoEligibilityDocGolden.data()?.used) {
+          promoEligibilityDoc = promoEligibilityDocGolden;
+          promoCode = 'GOLDENYEAR';
+        }
+        
+        if (promoEligibilityDoc) {
+          isPromoTransaction = true;
           logger.info("Promotional transaction detected via eligibility", {
             uid, 
             promoCode, 
@@ -133,8 +147,10 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
           logger.info("No promotional eligibility found or already used", {
             uid,
             correlationId: corrId,
-            exists: promoEligibilityDoc.exists,
-            used: promoEligibilityDoc.data()?.used
+            momentumExists: promoEligibilityDocMomentum.exists,
+            momentumUsed: promoEligibilityDocMomentum.data()?.used,
+            goldenExists: promoEligibilityDocGolden.exists,
+            goldenUsed: promoEligibilityDocGolden.data()?.used
           });
         }
       } catch (e) {
@@ -752,7 +768,7 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
   try {
     const promoCode = code.trim().toUpperCase();
     
-    if (promoCode === 'MOMENTUM2025') {
+    if (promoCode === 'MOMENTUM2025' || promoCode === 'GOLDENYEAR') {
       // Generate transaction ID for idempotency
       const transactionId = `${userId}_${promoCode}_${Date.now()}`;
       
