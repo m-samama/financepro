@@ -18,7 +18,7 @@ class PurchaseService {
   PurchaseService._internal();
   static final PurchaseService instance = PurchaseService._internal();
 
-  static const String iosMonthlyId = 'premium_monthly_pro2';
+  static const String iosMonthlyId = 'premium_monthly_pr0';
   static const String androidMonthlyId = 'premium_monthly';
 
   final ValueNotifier<bool> storeAvailable = ValueNotifier<bool>(false);
