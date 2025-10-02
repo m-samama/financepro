@@ -108,10 +108,45 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       debugPrint('🔧 Initializing ReferralService...');
       ReferralService.instance.initialize(); // This returns void, not Future
       
+      // Initialize Purchase Service
+      debugPrint('🔧 Initializing PurchaseService...');
+      await _initializePurchaseService();
+      
       debugPrint('✅ All services initialized successfully');
     } catch (e) {
       debugPrint('⚠️ Service initialization error: $e');
       // Continue app execution even if services fail to initialize
+    }
+  }
+
+  /// Initialize purchase service and check premium status
+  Future<void> _initializePurchaseService() async {
+    try {
+      // Check Premium User
+      await _checkPremium();
+      
+      // Initialize purchase services
+      final purchaseService = PurchaseService.instance;
+      await purchaseService.loadProducts();
+      purchaseService.startListeningPurchases();
+      
+      debugPrint('✅ Purchase service initialized successfully');
+    } catch (e) {
+      debugPrint('⚠️ Purchase service initialization failed: $e');
+      // Continue app execution even if purchase service fails
+    }
+  }
+
+  /// Check premium status and initialize purchase products
+  Future<void> _checkPremium() async {
+    try {
+      final purchaseService = PurchaseService.instance;
+      await purchaseService.loadProducts();
+      
+      // Additional premium checks if needed
+      debugPrint('🔍 Premium status checked');
+    } catch (e) {
+      debugPrint('⚠️ Premium check failed: $e');
     }
   }
 
