@@ -18,8 +18,23 @@ class PurchaseService {
   PurchaseService._internal();
   static final PurchaseService instance = PurchaseService._internal();
 
-  static const String iosMonthlyId = 'premium_monthly_pr0';
+  // Support multiple iOS monthly subscription product IDs
+  static const List<String> iosMonthlyIds = [
+    'premium_monthly',
+    'premium_monthly_pr0',
+    'premium_monthly_pro',
+    'premium_monthly_pro2',
+  ];
   static const String androidMonthlyId = 'premium_monthly';
+  
+  // Helper method to get the primary iOS monthly ID (first in list)
+  static String get iosMonthlyId => iosMonthlyIds.first;
+  
+  // Helper method to get all supported iOS monthly IDs
+  static List<String> get supportedIosMonthlyIds => iosMonthlyIds;
+  
+  // Helper method to check if a product ID is a supported iOS monthly subscription
+  static bool isSupportedIosMonthlyId(String productId) => iosMonthlyIds.contains(productId);
 
   final ValueNotifier<bool> storeAvailable = ValueNotifier<bool>(false);
   final ValueNotifier<ProductDetails?> premiumProductMonthly = ValueNotifier<ProductDetails?>(null);
@@ -59,7 +74,7 @@ class PurchaseService {
     // Any pending transactions will surface via purchaseStream; we only act on restores when explicitly requested
 
     final Set<String> ids = {
-      defaultTargetPlatform == TargetPlatform.iOS ? iosMonthlyId : androidMonthlyId,
+      if (defaultTargetPlatform == TargetPlatform.iOS) ...iosMonthlyIds else androidMonthlyId,
     };
     try {
       final response = await InAppPurchase.instance.queryProductDetails(ids);
@@ -70,13 +85,28 @@ class PurchaseService {
       }
         
       ProductDetails? foundMonthly;
-      final monthlyId = defaultTargetPlatform == TargetPlatform.iOS ? iosMonthlyId : androidMonthlyId;
-
-      for (final p in response.productDetails) {
-        if (p.id == monthlyId) {
-          foundMonthly = p;
+      
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // For iOS, find the first available product from our list
+        for (final productId in iosMonthlyIds) {
+          for (final p in response.productDetails) {
+            if (p.id == productId) {
+              foundMonthly = p;
+              break;
+            }
+          }
+          if (foundMonthly != null) break; // Use the first available product
+        }
+      } else {
+        // For Android, use the single monthly ID
+        for (final p in response.productDetails) {
+          if (p.id == androidMonthlyId) {
+            foundMonthly = p;
+            break;
+          }
         }
       }
+      
       premiumProductMonthly.value = foundMonthly;
         
       print('📱 Monthly product: ${premiumProductMonthly.value?.id}, price: ${premiumProductMonthly.value?.price}');

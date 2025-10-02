@@ -89,7 +89,9 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
   logger.info("iapVerify called", {uid, platform, productId, isRestore, receiptLength: receipt?.length, correlationId: corrId});
   
   // Determine if this is a subscription or lifetime product
-  const isSubscription = productId === 'premium_monthly_pr0';
+  // Support multiple iOS monthly subscription product IDs
+  const iosMonthlyIds = ['premium_monthly_pr0', 'premium_monthly_pro', 'premium_monthly_pro2', 'premium_monthly'];
+  const isSubscription = iosMonthlyIds.includes(productId);
   logger.info("Product type", {productId, isSubscription});
   
   try {
