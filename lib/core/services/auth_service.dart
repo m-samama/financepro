@@ -83,7 +83,7 @@ class AuthService {
           'avatar': data['avatar'] ?? 'default',
           'accountStatus': data['accountStatus'] ?? 'Standard Member',
           'lastBackup': 'Never',
-          'appVersion': '2.1.3',
+          'appVersion': '2.2.1',
         };
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_userKey, json.encode(userData));
@@ -114,7 +114,7 @@ class AuthService {
           "avatar": "default",
           "accountStatus": "Standard Member",
           "lastBackup": "Never",
-          "appVersion": "2.1.3",
+          "appVersion": "2.2.1",
         };
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_userKey, json.encode(userData));
@@ -287,7 +287,7 @@ class AuthService {
           'avatar': 'default',
           'accountStatus': 'Standard Member',
           'lastBackup': 'Never',
-          'appVersion': '2.1.3',
+          'appVersion': '2.2.1',
         };
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_userKey, json.encode(userData));
@@ -316,7 +316,7 @@ class AuthService {
           "avatar": "default",
           "accountStatus": "Standard Member",
           "lastBackup": "Never",
-          "appVersion": "2.1.3"
+          "appVersion": "2.2.1"
         };
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_userKey, json.encode(userData));

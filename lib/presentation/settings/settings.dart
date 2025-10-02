@@ -47,7 +47,7 @@ class _SettingsState extends State<Settings> {
     "avatar": "default", // Start with default avatar
     "accountStatus": "Standard Member",
     "lastBackup": "Never",
-    "appVersion": "2.1.3"
+    "appVersion": "2.2.1"
   };
 
   final List<Map<String, dynamic>> mockUserData = [
@@ -59,7 +59,7 @@ class _SettingsState extends State<Settings> {
           "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
       "accountStatus": "Premium Member",
       "lastBackup": "2024-01-15 14:30:00",
-      "appVersion": "2.1.3"
+      "appVersion": "2.2.1"
     }
   ];
 
@@ -2026,7 +2026,7 @@ class _SettingsState extends State<Settings> {
           "avatar": "default", // Reset to default avatar
           "accountStatus": "Standard Member", // Reset to standard member
           "lastBackup": "Never", // Reset backup status
-          "appVersion": "2.1.3"
+          "appVersion": "2.2.1"
         };
       });
 
@@ -2098,7 +2098,7 @@ class _SettingsState extends State<Settings> {
           "avatar": "default", // Reset to default avatar
           "accountStatus": "Standard Member", // Reset to standard member
           "lastBackup": "Never", // Reset backup status
-          "appVersion": "2.1.3"
+          "appVersion": "2.2.1"
         };
       });
       
@@ -2186,7 +2186,7 @@ class _SettingsState extends State<Settings> {
           "avatar": "default",
           "accountStatus": "Standard Member",
           "lastBackup": "Never",
-          "appVersion": "2.1.3"
+          "appVersion": "2.2.1"
         };
       });
       
@@ -3808,7 +3808,7 @@ class _SettingsState extends State<Settings> {
             "avatar": "default",
             "accountStatus": "Standard Member",
             "lastBackup": "Never",
-            "appVersion": "2.1.3"
+            "appVersion": "2.2.1"
           };
         });
         
