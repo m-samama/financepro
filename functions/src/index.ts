@@ -107,10 +107,15 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       
       // Check if user has promo eligibility - if they do, this might be a promotional purchase
       try {
-        // Check for both MOMENTUM2025 and GOLDENYEAR promo codes
+        // Check for all promo codes: MOMENTUM2025, LIMITLESS2025, and GOLDENYEAR
         const promoEligibilityDocMomentum = await admin.firestore()
           .collection('promoEligibility')
           .doc(`${uid}_MOMENTUM2025`)
+          .get();
+        
+        const promoEligibilityDocLimitless = await admin.firestore()
+          .collection('promoEligibility')
+          .doc(`${uid}_LIMITLESS2025`)
           .get();
         
         const promoEligibilityDocGolden = await admin.firestore()
@@ -122,6 +127,9 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
         if (promoEligibilityDocMomentum.exists && !promoEligibilityDocMomentum.data()?.used) {
           promoEligibilityDoc = promoEligibilityDocMomentum;
           promoCode = 'MOMENTUM2025';
+        } else if (promoEligibilityDocLimitless.exists && !promoEligibilityDocLimitless.data()?.used) {
+          promoEligibilityDoc = promoEligibilityDocLimitless;
+          promoCode = 'LIMITLESS2025';
         } else if (promoEligibilityDocGolden.exists && !promoEligibilityDocGolden.data()?.used) {
           promoEligibilityDoc = promoEligibilityDocGolden;
           promoCode = 'GOLDENYEAR';
@@ -770,7 +778,7 @@ export const validatePromoCode = onCall({ maxInstances: 10 }, async (request) =>
   try {
     const promoCode = code.trim().toUpperCase();
     
-    if (promoCode === 'MOMENTUM2025' || promoCode === 'GOLDENYEAR') {
+    if (promoCode === 'MOMENTUM2025' || promoCode === 'LIMITLESS2025' || promoCode === 'GOLDENYEAR') {
       // Generate transaction ID for idempotency
       const transactionId = `${userId}_${promoCode}_${Date.now()}`;
       

@@ -1,16 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'entitlements_service.dart';
-import '../navigation.dart';
 import '../../widgets/top_banner.dart';
 
 /// Minimal purchase scaffolding for product discovery (no purchase flow yet).
@@ -20,12 +16,30 @@ class PurchaseService {
 
   // Support multiple iOS monthly subscription product IDs
   static const List<String> iosMonthlyIds = [
-    'premium_monthly',
+    
     'premium_monthly_pr0',
+    'premium_monthly',
     'premium_monthly_pro',
     'premium_monthly_pro2',
   ];
   static const String androidMonthlyId = 'premium_monthly';
+  
+  // Map promo codes to their specific product IDs
+  // This ensures the correct product is selected when a promo is active
+  static const Map<String, String> promoToProductMap = {
+    'GOLDENYEAR': 'premium_monthly_pr0',
+    'MOMENTUM2025': 'premium_monthly',      // Weekly subscription ($5.99/week)
+    'LIMITLESS2025': 'premium_monthly',     // Weekly subscription ($5.99/week)
+        // Monthly subscription ($5.99/month)
+  };
+  
+  // Reverse map for checking which promo a product supports
+  // Note: premium_monthly supports multiple promo codes
+  static const Map<String, String> productToPromoMap = {
+    'premium_monthly_pr0': 'GOLDENYEAR',
+    'premium_monthly': 'MOMENTUM2025',      // Default promo for weekly (LIMITLESS2025 also works)
+    
+  };
   
   // Helper method to get the primary iOS monthly ID (first in list)
   static String get iosMonthlyId => iosMonthlyIds.first;
@@ -81,35 +95,86 @@ class PurchaseService {
       notFoundIds.value = response.notFoundIDs.toList(growable: false);
       if (response.productDetails.isEmpty) {
         premiumProductMonthly.value = null;
+        print('❌ No products found from store');
         return;
       }
+      
+      print('🔍 Product selection debug:');
+      print('  - Active promo: $_activePromoCode');
+      print('  - Promo active flag: ${promoOfferActive.value}');
+      print('  - Available products: ${response.productDetails.map((p) => p.id).toList()}');
         
       ProductDetails? foundMonthly;
       
       if (defaultTargetPlatform == TargetPlatform.iOS) {
-        // For iOS, find the first available product from our list
-        for (final productId in iosMonthlyIds) {
-          for (final p in response.productDetails) {
-            if (p.id == productId) {
-              foundMonthly = p;
+        // Check if user has an active promo code that maps to a specific product
+        String? targetProductId;
+        
+        if (_activePromoCode != null && promoToProductMap.containsKey(_activePromoCode)) {
+          // User has active promo - prioritize matching product
+          targetProductId = promoToProductMap[_activePromoCode];
+          print('🎟️ Active promo: $_activePromoCode → Prioritizing product: $targetProductId');
+        }
+        
+        // If we have a target product from promo, try it first
+        if (targetProductId != null) {
+          try {
+            foundMonthly = response.productDetails.firstWhere(
+              (p) => p.id == targetProductId,
+            );
+            print('✅ Selected promo-matched product: ${foundMonthly.id}');
+          } catch (e) {
+            print('⚠️ Promo product $targetProductId not found, falling back to priority list');
+            foundMonthly = null;
+          }
+        }
+        
+        // Fallback to priority order if no promo or promo product not found
+        if (foundMonthly == null) {
+          print('🔄 Using default priority order for product selection');
+          for (final productId in iosMonthlyIds) {
+            try {
+              foundMonthly = response.productDetails.firstWhere(
+                (p) => p.id == productId,
+              );
+              print('📦 Selected product from priority list: ${foundMonthly.id}');
               break;
+            } catch (e) {
+              // Product not found, continue to next
+              continue;
             }
           }
-          if (foundMonthly != null) break; // Use the first available product
         }
       } else {
         // For Android, use the single monthly ID
-        for (final p in response.productDetails) {
-          if (p.id == androidMonthlyId) {
-            foundMonthly = p;
-            break;
-          }
+        try {
+          foundMonthly = response.productDetails.firstWhere(
+            (p) => p.id == androidMonthlyId,
+          );
+          print('📦 Selected Android product: ${foundMonthly.id}');
+        } catch (e) {
+          print('❌ Android product $androidMonthlyId not found');
         }
       }
       
       premiumProductMonthly.value = foundMonthly;
+      
+      if (foundMonthly != null) {
+        print('📱 Monthly product loaded: ${foundMonthly.id}');
+        print('💰 Price: ${foundMonthly.price}');
         
-      print('📱 Monthly product: ${premiumProductMonthly.value?.id}, price: ${premiumProductMonthly.value?.price}');
+        // Log if product matches expected promo
+        if (_activePromoCode != null && promoToProductMap.containsKey(_activePromoCode)) {
+          final expectedProduct = promoToProductMap[_activePromoCode];
+          if (foundMonthly.id == expectedProduct) {
+            print('✅ Product matches promo: $_activePromoCode → ${foundMonthly.id}');
+          } else {
+            print('⚠️ WARNING: Product mismatch! Expected $expectedProduct for promo $_activePromoCode, got ${foundMonthly.id}');
+          }
+        }
+      } else {
+        print('❌ No monthly product available');
+      }
     } catch (e) {
       print('❌ Failed to load products: $e');
       // Keep UI in a recoverable state
@@ -207,6 +272,31 @@ class PurchaseService {
     print('🛒 User: ${FirebaseAuth.instance.currentUser?.uid}');
     print('🛒 Has Promo: ${promoOfferActive.value}');
     print('🛒 Promo Code: $_activePromoCode');
+    
+    // ✅ CRITICAL: Validate that product matches active promo
+    if (promoOfferActive.value && _activePromoCode != null) {
+      final expectedProduct = promoToProductMap[_activePromoCode];
+      
+      if (expectedProduct != null && product.id != expectedProduct) {
+        print('❌ ERROR: Promo $_activePromoCode requires $expectedProduct but attempting to buy ${product.id}');
+        infoMessage.value = 'Product mismatch detected. Reloading...';
+        
+        // Attempt to reload correct product
+        await loadProducts();
+        
+        // Check if correct product is now loaded
+        if (premiumProductMonthly.value?.id == expectedProduct) {
+          print('✅ Correct product reloaded: ${premiumProductMonthly.value!.id}');
+          infoMessage.value = 'Please try purchasing again.';
+        } else {
+          print('❌ Failed to load correct product for promo');
+          infoMessage.value = 'Unable to load promotional product. Please try again.';
+        }
+        return;
+      }
+      
+      print('✅ Product ${product.id} matches promo $_activePromoCode');
+    }
     
     // Explicitly set this as NOT a restore operation
     _isRestoring = false; 
@@ -349,6 +439,24 @@ class PurchaseService {
         // Set promo as active - discount will be applied during normal purchase
         _activePromoCode = code;
         promoOfferActive.value = true;
+        
+        // ✅ CRITICAL: Reload products to get the correct one for this promo
+        print('🔄 Reloading products for promo: $code');
+        await loadProducts();
+        
+        // Verify we loaded the correct product
+        if (premiumProductMonthly.value != null) {
+          final expectedProduct = promoToProductMap[code];
+          final loadedProduct = premiumProductMonthly.value!.id;
+          
+          if (loadedProduct == expectedProduct) {
+            print('✅ Correct product loaded for promo: $loadedProduct');
+          } else {
+            print('⚠️ WARNING: Expected $expectedProduct for promo $code, but loaded $loadedProduct');
+          }
+        } else {
+          print('❌ ERROR: No product loaded after promo validation');
+        }
         
         HapticFeedback.mediumImpact();
         infoMessage.value = 'Promo code applied! Your first year will be free.';
