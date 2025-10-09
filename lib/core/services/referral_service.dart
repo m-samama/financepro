@@ -69,9 +69,14 @@ class ReferralService {
   // Get or create referral code for current user
   Future<String?> getReferralCode() async {
     final user = _auth.currentUser;
-    if (user == null) return null;
+    if (user == null) {
+      debugPrint('ReferralService: No authenticated user found');
+      return null;
+    }
 
     try {
+      debugPrint('ReferralService: Getting referral code for user: ${user.uid}');
+      
       // Check if user already has a referral code
       final existingCode = await _firestore
           .collection('referralCodes')
@@ -81,9 +86,13 @@ class ReferralService {
           .get();
 
       if (existingCode.docs.isNotEmpty) {
-        return existingCode.docs.first.id;
+        final code = existingCode.docs.first.id;
+        debugPrint('ReferralService: Found existing code: $code');
+        return code;
       }
 
+      debugPrint('ReferralService: No existing code, generating new one...');
+      
       // Generate new code
       String newCode;
       bool codeExists = true;
@@ -97,8 +106,10 @@ class ReferralService {
       } while (codeExists && attempts < 10);
 
       if (codeExists) {
-        throw Exception('Unable to generate unique referral code');
+        throw Exception('Unable to generate unique referral code after 10 attempts');
       }
+
+      debugPrint('ReferralService: Generated new code: $newCode');
 
       // Save new referral code
       final referralCode = ReferralCode(
@@ -119,6 +130,7 @@ class ReferralService {
           .doc(newCode)
           .set(referralCode.toFirestore());
 
+      debugPrint('ReferralService: Saved referral code to Firestore');
       return newCode;
     } catch (e) {
       debugPrint('ReferralService: Error getting referral code: $e');
@@ -132,14 +144,14 @@ class ReferralService {
       final referralCode = await getReferralCode();
       if (referralCode == null) return null;
 
-      // Create a direct URL with UTM parameters
-      // In production, you'd use your app's landing page URL
-      final baseUrl = 'https://financetrackerpro.app'; // Replace with your landing page
+      // Use App Store URL as base
+      final baseUrl = 'https://apps.apple.com/by/app/prosperpr0/id6752525814';
       final utm = {
         'utm_source': 'app_referral',
         'utm_medium': 'social',
         'utm_campaign': 'user_referral',
         'utm_content': _auth.currentUser?.uid ?? 'unknown',
+        'utm_term': 'prosper_pro',
         'ref': referralCode, // Our referral code parameter
       };
 
@@ -149,8 +161,6 @@ class ReferralService {
 
       final fullUrl = '$baseUrl?$queryString';
 
-      // For now, return the URL directly
-      // In production, you might want to use a URL shortener service
       return fullUrl;
     } catch (e) {
       debugPrint('ReferralService: Error generating referral link: $e');
@@ -158,24 +168,50 @@ class ReferralService {
     }
   }
 
-  // Share referral link
+  // Track share event (called from UI after successful share)
+  Future<void> trackShareEvent() async {
+    try {
+      await _trackReferralEvent('link_shared');
+      debugPrint('ReferralService: Share event tracked successfully');
+    } catch (e) {
+      debugPrint('ReferralService: Error tracking share event: $e');
+    }
+  }
+
+  // Legacy method - kept for backwards compatibility
+  // Prefer calling generateReferralLink() and handling share in UI for better iPad support
   Future<void> shareReferralLink() async {
     try {
-      final link = await generateReferralLink();
-      if (link == null) {
-        throw Exception('Unable to generate referral link');
+      // Check if user is authenticated first
+      final user = _auth.currentUser;
+      if (user == null) {
+        debugPrint('ReferralService: User not authenticated');
+        throw Exception('Please sign in to share your referral link');
       }
 
-      final user = _auth.currentUser;
-      final userName = user?.displayName ?? 'A friend';
+      debugPrint('ReferralService: Generating referral link...');
+      final link = await generateReferralLink();
+      
+      if (link == null) {
+        debugPrint('ReferralService: Failed to generate link');
+        throw Exception('Unable to generate referral link. Please try again.');
+      }
 
+      debugPrint('ReferralService: Link generated successfully: $link');
+      final userName = user.displayName ?? 'A friend';
+
+      debugPrint('ReferralService: Opening share dialog...');
+      
+      // Use standard share method (works on both iPhone and iPad)
       await Share.share(
-        '$userName invited you to join FinanceTracker Pro! '
+        '$userName invited you to join ProsperPro! '
         'Take control of your finances and we both get Premium features. '
         'Download now: $link',
-        subject: 'Join me on FinanceTracker Pro!',
+        subject: 'Join me on ProsperPro!',
       );
 
+      debugPrint('ReferralService: Share dialog completed');
+      
       // Track sharing event (optional analytics)
       await _trackReferralEvent('link_shared');
 
@@ -451,9 +487,96 @@ class ReferralService {
 
   // Track referral events (for analytics)
   Future<void> _trackReferralEvent(String eventName, [Map<String, dynamic>? parameters]) async {
-    // Implement your analytics tracking here
-    // For example, Firebase Analytics, Mixpanel, etc.
-    debugPrint('ReferralService: Event tracked - $eventName: $parameters');
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    try {
+      // Store the event in Firebase for tracking
+      await _firestore.collection('referralEvents').add({
+        'userId': user.uid,
+        'eventName': eventName,
+        'parameters': parameters ?? {},
+        'timestamp': Timestamp.fromDate(DateTime.now()),
+        'userAgent': 'mobile_app',
+      });
+
+      // If it's a share event, update the share counter
+      if (eventName == 'link_shared') {
+        await _updateShareCounter(user.uid);
+      }
+
+      debugPrint('ReferralService: Event tracked - $eventName: $parameters');
+    } catch (e) {
+      debugPrint('ReferralService: Error tracking event: $e');
+    }
+  }
+
+  // Track share counts and grant rewards
+  Future<void> _updateShareCounter(String userId) async {
+    final shareRef = _firestore.collection('referralShares').doc(userId);
+    
+    await _firestore.runTransaction((transaction) async {
+      final shareDoc = await transaction.get(shareRef);
+      
+      int currentShares = 0;
+      if (shareDoc.exists) {
+        currentShares = shareDoc.data()?['shareCount'] ?? 0;
+      }
+      
+      final newShareCount = currentShares + 1;
+      
+      transaction.set(shareRef, {
+        'userId': userId,
+        'shareCount': newShareCount,
+        'lastSharedAt': Timestamp.fromDate(DateTime.now()),
+        'updatedAt': Timestamp.fromDate(DateTime.now()),
+      });
+    });
+
+    // Check if user has reached 3 shares and grant reward (outside transaction)
+    final updatedShareDoc = await shareRef.get();
+    final shareCount = updatedShareDoc.data()?['shareCount'] ?? 0;
+    
+    if (shareCount >= 3) {
+      await _grantShareReward(userId);
+    }
+  }
+
+  // Grant reward for sharing 3 times
+  Future<void> _grantShareReward(String userId) async {
+    try {
+      // Check if reward already granted
+      final rewardDoc = await _firestore.collection('referralRewards').doc(userId).get();
+      if (rewardDoc.exists) {
+        debugPrint('ReferralService: Share reward already granted');
+        return; // Already granted
+      }
+
+      // Create a bonus referral activity for the share reward
+      final bonusActivity = ReferralActivity(
+        id: 'share_reward_$userId',
+        referredUserId: 'share_reward',
+        referredUserEmail: 'Share Reward',
+        signupDate: DateTime.now(),
+        status: ReferralStatus.completed,
+        userDisplayName: 'Thank you for sharing 3 times! 🎉',
+      );
+
+      // Update referral progress with the bonus
+      await _updateReferralProgressWithBonus(userId, bonusActivity);
+
+      // Mark reward as granted
+      await _firestore.collection('referralRewards').doc(userId).set({
+        'userId': userId,
+        'rewardType': 'share_bonus',
+        'grantedAt': Timestamp.fromDate(DateTime.now()),
+        'shareCount': 3,
+      });
+
+      debugPrint('ReferralService: Share reward granted for 3 shares');
+    } catch (e) {
+      debugPrint('ReferralService: Error granting share reward: $e');
+    }
   }
 
   // Handle incoming referral link (from web or app-to-app)

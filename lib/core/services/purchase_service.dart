@@ -162,6 +162,12 @@ class PurchaseService {
       if (foundMonthly != null) {
         print('📱 Monthly product loaded: ${foundMonthly.id}');
         print('💰 Price: ${foundMonthly.price}');
+
+        if (foundMonthly is ProductDetails) {
+  final iosDetails = foundMonthly as ProductDetails;
+  print('🔎 iOS product details: ${iosDetails.id} - ${iosDetails.price}');
+}
+
         
         // Log if product matches expected promo
         if (_activePromoCode != null && promoToProductMap.containsKey(_activePromoCode)) {
@@ -844,6 +850,13 @@ class PurchaseService {
   
   /// Check if promotional offer is active
   bool get hasActivePromo => promoOfferActive.value && _activePromoCode != null;
+
+  /// Show native code redemption sheet (iOS only)
+  Future<void> showNativeCodeRedemptionSheet(BuildContext context) async {
+    // Use the custom dialog for all platforms since presentCodeRedemptionSheet
+    // is not available in the current in_app_purchase package version
+    await showPromoCodeDialog(context);
+  }
 
   void dispose() {
     _purchaseSubscription?.cancel();

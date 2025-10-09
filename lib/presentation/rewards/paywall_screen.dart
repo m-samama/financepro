@@ -319,8 +319,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             SizedBox(height: 1.h),
             
             TextButton(
-              onPressed: () => PurchaseService.instance.showPromoCodeDialog(context),
-              child: const Text('Redeem a Code'),
+              onPressed: () => PurchaseService.instance.showNativeCodeRedemptionSheet(context),
+              child: const Text('🎟️ Redeem a Code'),
             ),
 
             // EULA link moved to Settings page alongside Privacy Policy and Terms of Service

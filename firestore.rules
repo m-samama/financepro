@@ -149,11 +149,28 @@ service cloud.firestore {
     // Referral codes - users can read any code but only write their own
     match /referralCodes/{document} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
     
     // Referral progress - users can only access their own progress
     match /referralProgress/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    // Referral events - users can only write their own events
+    match /referralEvents/{eventId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Referral shares counter - users can only access their own shares
+    match /referralShares/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    // Referral rewards - users can only read their own rewards
+    match /referralRewards/{userId} {
       allow read, write: if isOwner(userId);
     }
     

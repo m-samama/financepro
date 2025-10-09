@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:sizer/sizer.dart';
 import 'package:confetti/confetti.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:share_plus/share_plus.dart';
 import 'dart:math';
 import 'dart:async';
 
@@ -792,7 +795,50 @@ class _ReferralScreenState extends State<ReferralScreen>
     });
 
     try {
-      await ReferralService.instance.shareReferralLink();
+      debugPrint('=== Starting referral link share ===');
+      
+      // Check user authentication first
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        debugPrint('ERROR: User not authenticated');
+        throw Exception('Please sign in to share your referral link');
+      }
+      debugPrint('User authenticated: ${user.uid}');
+      
+      // Generate the link
+      debugPrint('Generating referral link...');
+      final link = await ReferralService.instance.generateReferralLink();
+      debugPrint('Link generated: $link');
+      
+      if (link == null) {
+        throw Exception('Unable to generate referral link. Please try again.');
+      }
+
+      final userName = user.displayName ?? 'A friend';
+      
+      // Share with proper context for iPad support
+      debugPrint('Opening share dialog...');
+      final box = context.findRenderObject() as RenderBox?;
+      
+      try {
+        await Share.share(
+          '$userName invited you to join ProsperPro! '
+          'Take control of your finances and we both get Premium features. '
+          'Download now: $link',
+          subject: 'Join me on ProsperPro!',
+          sharePositionOrigin: box != null ? box.localToGlobal(Offset.zero) & box.size : null,
+        );
+        debugPrint('Share dialog completed successfully');
+      } catch (shareError) {
+        debugPrint('ERROR in Share.share(): $shareError');
+        debugPrint('shareError type: ${shareError.runtimeType}');
+        rethrow;
+      }
+      
+      // Track the share event
+      debugPrint('Tracking share event...');
+      await ReferralService.instance.trackShareEvent();
+      debugPrint('Share event tracked');
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -810,11 +856,13 @@ class _ReferralScreenState extends State<ReferralScreen>
           }
         });
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('ERROR sharing referral link: $e');
+      debugPrint('Stack trace: $stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to share referral link. Please try again.'),
+            content: Text('Failed to share: ${e.toString().replaceAll('Exception: ', '')}'),
             backgroundColor: Colors.red,
           ),
         );
