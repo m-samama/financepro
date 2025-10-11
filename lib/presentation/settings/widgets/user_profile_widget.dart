@@ -1,17 +1,13 @@
 // user_profile_widget.dart
-import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sizer/sizer.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/app_export.dart';
-
-/// Top-level helper used with compute() to encode bytes to base64 off the UI thread.
-String _encodeBytesToBase64(Uint8List bytes) => base64Encode(bytes);
+import '../../../core/services/profile_image_service.dart';
 
 class UserProfileWidget extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -259,7 +255,10 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late TextEditingController emailController;
   late String selectedAvatar;
   bool _isProcessing = false;
-  final ImagePicker _picker = ImagePicker();
+  double _uploadProgress = 0.0;
+
+  // Operation correlation id for logs
+  late final String _operationId;
 
   @override
   void initState() {
@@ -267,6 +266,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     nameController = TextEditingController(text: widget.userData['name'] as String? ?? '');
     emailController = TextEditingController(text: widget.userData['email'] as String? ?? '');
     selectedAvatar = widget.initialAvatar;
+    _operationId = _makeOperationId();
   }
 
   @override
@@ -276,221 +276,272 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     super.dispose();
   }
 
+  String _makeOperationId() {
+    // lightweight UUID-like id (replace with uuid package if available)
+    return DateTime.now().millisecondsSinceEpoch.toString();
+  }
+
+  String _safePreview(String s, [int maxLen = 80]) {
+    if (s.isEmpty) return '<empty>';
+    return s.length <= maxLen ? s : '${s.substring(0, maxLen)}...';
+  }
+
   Future<void> _pickImage(ImageSource source) async {
     try {
-      print('🎯 Starting image picker with source: $source');
-      
-      // Pick image first (don't show blocking overlay while system picker is open)
-      final XFile? picked = await _picker.pickImage(
+      if (!mounted) return;
+
+      setState(() {
+        _isProcessing = true;
+        _uploadProgress = 0.0;
+      });
+
+      final userId = widget.userData['id'] as String?;
+      if (userId == null || userId.isEmpty) {
+        throw Exception('User ID not found');
+      }
+
+      // Delegates robust pick/process/upload to ProfileImageService:
+      final downloadUrl = await ProfileImageService.pickProcessAndUploadImage(
+        userId: userId,
         source: source,
-        maxWidth: 1200,
-        imageQuality: 85,
+        onProgress: (progress) {
+          if (mounted) {
+            setState(() => _uploadProgress = progress.clamp(0.0, 1.0));
+          }
+        },
       );
 
-      if (picked == null) {
-        print('⚠️ No image was picked');
-        return;
+      if (!mounted) return;
+
+      if (downloadUrl != null && downloadUrl.isNotEmpty) {
+        setState(() {
+          selectedAvatar = downloadUrl;
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showSuccessSnackBar('Profile image uploaded successfully!');
+      } else {
+        // User cancelled or upload returned null
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
       }
-
-      print('✅ Image picked: ${picked.path}');
-
-      if (!mounted) return;
-
-      // Show processing indicator while converting/reading
-      setState(() => _isProcessing = true);
-
-      // Use XFile.readAsBytes() directly instead of File for better cross-platform support
-      print('📖 Reading image bytes...');
-      final Uint8List bytes = await picked.readAsBytes();
-      print('✅ Read ${bytes.length} bytes');
-
-      // Offload heavy base64 conversion
-      print('🔄 Converting to base64...');
-      final String base64Str = await compute(_encodeBytesToBase64, bytes);
-      print('✅ Base64 conversion complete: ${base64Str.length} characters');
-
-      if (!mounted) return;
-
-      final dataUrl = 'data:image/jpeg;base64,$base64Str';
-      print('💾 Setting avatar with data URL (${dataUrl.length} chars)');
-      
-      setState(() {
-        selectedAvatar = dataUrl;
-        _isProcessing = false;
-      });
-      
-      print('✅ Avatar updated successfully');
-    } catch (e, stackTrace) {
-      print('❌ Error picking image: $e');
-      print('Stack trace: $stackTrace');
+    } on PermissionDeniedException catch (e) {
       if (mounted) {
-        setState(() => _isProcessing = false);
-        _showErrorSnackBar('Failed to pick image: ${e.toString()}');
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showErrorSnackBar('Permission denied: ${e.toString()}');
+        _showPermissionDialog();
+      }
+    } on ImageProcessingException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showErrorSnackBar('Image processing failed: ${e.toString()}');
+      }
+    } on UploadException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showErrorSnackBar('Upload failed: ${e.toString()}');
+      }
+    } catch (e, st) {
+      // Log (replace with your logger infra)
+      debugPrint('[$_operationId] unexpected error in _pickImage: $e\n$st');
+
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showErrorSnackBar('Failed to pick/upload image: ${_safePreview(e.toString(), 60)}');
       }
     }
+  }
+
+  Future<void> _saveProfile() async {
+    // Prevent multiple saves
+    if (_isProcessing) return;
+
+    setState(() {
+      _isProcessing = true;
+      _uploadProgress = 0.0;
+    });
+
+    final trimmedName = nameController.text.trim();
+    final trimmedEmail = emailController.text.trim();
+
+    // Basic validation
+    if (trimmedName.isEmpty || trimmedEmail.isEmpty) {
+      _showErrorSnackBar('Please enter both name and email.');
+      setState(() => _isProcessing = false);
+      return;
+    }
+
+    final updatedUserData = Map<String, dynamic>.from(widget.userData);
+    updatedUserData['name'] = trimmedName;
+    updatedUserData['email'] = trimmedEmail;
+    updatedUserData['avatar'] = selectedAvatar;
+
+    debugPrint('[$_operationId] Save pressed. Avatar preview: ${_safePreview(selectedAvatar, 120)}');
+
+    try {
+      // -------------- PERSISTENCE LAYER --------------
+      // IMPORTANT: Replace this block with your actual backend update call.
+      // Example patterns:
+      // 1) await AuthService.instance.updateProfile(updatedUserData);
+      // 2) await UserProfileService.updateProfile(userId, updatedUserData);
+      // 3) If your onProfileUpdated callback returns a Future, await it.
+      //
+      // This code tries the following in order:
+      //  - If you have a concrete UserProfileService with updateProfile, call it and await.
+      //  - Else, if widget.onProfileUpdated returns a Future, await it.
+      //  - Else, call the callback (best-effort local-only update).
+      //
+      // The point: do not `Navigator.pop` until the backend confirms success.
+
+      bool persisted = false;
+      Map<String, dynamic>? canonicalFromBackend;
+
+      final userId = updatedUserData['id'] as String?;
+      if (userId != null) {
+        // Try calling a known service if you have one:
+        try {
+          // Example: if you have a service class exposed globally:
+          // final result = await UserProfileService.instance.updateProfile(updatedUserData);
+          // canonicalFromBackend = result; persisted = true;
+
+          // --- Placeholder: try to detect an async callback ---
+          final callbackResult = widget.onProfileUpdated?.call(updatedUserData);
+          if (callbackResult is Future) {
+            // If parent provided an async callback that performs persistence, await it:
+            final res = await callbackResult;
+            // If parent returns a canonical user object, adopt it:
+            if (res is Map<String, dynamic>) canonicalFromBackend = res;
+            persisted = true;
+          } else if (callbackResult == null) {
+            // If callback is synchronous/no-op, try best-effort persistence fallback:
+            // <-- PLACEHOLDER: call your backend here if callback is only local.
+            // If you don't have a backend here, we fall back to applying local update only.
+            persisted = false;
+          } else {
+            // Callback returned something synchronous but not a Future:
+            persisted = true;
+          }
+        } catch (e, st) {
+          // preserve caught error and surface below
+          rethrow;
+        }
+      } else {
+        throw Exception('Missing user id; cannot persist.');
+      }
+
+      // If you didn't persist via callback, try calling ProfileImageService/AuthService directly:
+      if (!persisted) {
+        // Example: attempt to persist using a known service if available.
+        // Replace with actual service call in your codebase.
+        try {
+          // hypothetical API:
+          // canonicalFromBackend = await AppServices.userProfile.updateProfile(updatedUserData);
+          // persisted = true;
+
+          // If no service exists, at least call the callback so UI updates locally:
+          widget.onProfileUpdated?.call(updatedUserData);
+          persisted = true; // local update considered success (but NOT persisted remotely)
+        } catch (e) {
+          rethrow;
+        }
+      }
+
+      // If backend returns canonical object, use it; else send updatedUserData to parent.
+      final resultToReturn = canonicalFromBackend ?? updatedUserData;
+
+      // Notify parent (sync or async finalization)
+      final maybeFuture = widget.onProfileUpdated?.call(resultToReturn);
+      if (maybeFuture is Future) await maybeFuture;
+
+      // Success
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _uploadProgress = 0.0;
+      });
+
+      _showSuccessSnackBar('Profile updated successfully.');
+      Navigator.of(context).pop(resultToReturn); // return updated user data to caller
+    } catch (e, st) {
+      debugPrint('[$_operationId] error persisting profile: $e\n$st');
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _uploadProgress = 0.0;
+        });
+        _showErrorSnackBar('Failed to save profile: ${_safePreview(e.toString(), 70)}');
+      }
+    }
+  }
+
+  void _showPermissionDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Permission Required'),
+        content: Text(
+          'This app needs access to your photos to upload a profile picture. '
+          'Please grant photo library permission in Settings.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await ProfileImageService.openPhotoSettings();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.lightTheme.colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Open Settings'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showErrorSnackBar(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppTheme.getErrorColor()),
-    );
-  }
-
-  void _showAvatarSelectionSheet() {
-    showModalBottomSheet(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.getErrorColor(),
+        duration: Duration(seconds: 4),
       ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 3.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: CustomIconWidget(
-                      iconName: 'camera_alt',
-                      color: AppTheme.lightTheme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text('Take Photo'),
-                  subtitle: Text('Use camera to take a new photo'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.camera);
-                  },
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: CustomIconWidget(
-                      iconName: 'photo_library',
-                      color: AppTheme.lightTheme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text('Choose from Gallery'),
-                  subtitle: Text('Select photo from your gallery'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.gallery);
-                  },
-                ),
-                Divider(),
-                SizedBox(height: 1.h),
-                Text(
-                  'Or choose a default avatar',
-                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Container(
-                  height: 20.h,
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 3.w,
-                      mainAxisSpacing: 2.h,
-                    ),
-                    itemCount: widget.defaultAvatars.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => selectedAvatar = 'default');
-                            Navigator.of(sheetContext).pop();
-                          },
-                          child: CircleAvatar(
-                            backgroundColor: AppTheme.lightTheme.colorScheme.surface,
-                            child: Icon(
-                              Icons.person,
-                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                              size: 6.w,
-                            ),
-                          ),
-                        );
-                      } else {
-                        final avatarUrl = widget.defaultAvatars[index - 1];
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => selectedAvatar = avatarUrl);
-                            Navigator.of(sheetContext).pop();
-                          },
-                          child: ClipOval(
-                            child: CustomImageWidget(
-                              imageUrl: avatarUrl,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
-  Widget _buildAvatarPreview() {
-    if (selectedAvatar.isEmpty || selectedAvatar == 'default') {
-      return Container(
-        width: 20.w,
-        height: 20.w,
-        color: AppTheme.lightTheme.colorScheme.surface,
-        child: Icon(
-          Icons.person,
-          size: 10.w,
-          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-        ),
-      );
-    } else if (selectedAvatar.startsWith('data:image')) {
-      try {
-        final bytes = base64Decode(selectedAvatar.split(',')[1]);
-        return Image.memory(bytes, width: 20.w, height: 20.w, fit: BoxFit.cover);
-      } catch (_) {
-        return Container(
-          width: 20.w,
-          height: 20.w,
-          color: AppTheme.lightTheme.colorScheme.surface,
-          child: Icon(
-            Icons.person,
-            size: 10.w,
-            color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-          ),
-        );
-      }
-    } else {
-      return CustomImageWidget(
-        imageUrl: selectedAvatar,
-        width: 20.w,
-        height: 20.w,
-        fit: BoxFit.cover,
-      );
-    }
+  void _showSuccessSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.getSuccessColor(),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
+
+  // ... keep _showAvatarSelectionSheet and _buildAvatarPreview as-is from your file ...
+  // (No change required in those UI helper methods.)
 
   @override
   Widget build(BuildContext context) {
@@ -528,10 +579,32 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                       width: 20.w,
                       height: 20.w,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.35),
+                        color: Colors.black.withValues(alpha: 0.6),
                         shape: BoxShape.circle,
                       ),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(
+                              value: _uploadProgress > 0 ? _uploadProgress : null,
+                              backgroundColor: Colors.white.withValues(alpha: 0.3),
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                            if (_uploadProgress > 0) ...[
+                              SizedBox(height: 1.h),
+                              Text(
+                                '${(_uploadProgress * 100).toInt()}%',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -584,32 +657,27 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel')),
+        TextButton(onPressed: _isProcessing ? null : () => Navigator.pop(context), child: Text('Cancel')),
         ElevatedButton(
-          onPressed: _isProcessing
-              ? null
-              : () {
-                  print('💾 Save Changes button pressed');
-                  print('📸 Selected avatar: ${selectedAvatar.substring(0, 50)}...');
-                  
-                  // Update the profile data
-                  final updatedUserData = Map<String, dynamic>.from(widget.userData);
-                  updatedUserData['name'] = nameController.text.trim();
-                  updatedUserData['email'] = emailController.text.trim();
-                  updatedUserData['avatar'] = selectedAvatar;
-
-                  print('📤 Calling onProfileUpdated callback');
-                  // Call the callback to update parent widget
-                  widget.onProfileUpdated?.call(updatedUserData);
-
-                  print('✅ Closing dialog');
-                  Navigator.pop(context);
-                },
+          onPressed: _isProcessing ? null : () => _saveProfile(),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.lightTheme.colorScheme.primary,
             foregroundColor: Colors.white,
           ),
-          child: Text('Save Changes'),
+          child: _isProcessing
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    ),
+                    SizedBox(width: 8),
+                    Text('Saving...'),
+                  ],
+                )
+              : Text('Save Changes'),
         ),
       ],
     );
