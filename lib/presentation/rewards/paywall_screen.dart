@@ -233,7 +233,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Weekly Premium',
+                                  'Monthly Premium',
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),

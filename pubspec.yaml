@@ -15,7 +15,7 @@ dependencies:
   sizer: ^3.1.3
   fl_chart: ^0.68.0
   google_fonts: ^6.1.0
-  # image_picker: 1.0.7  # Temporarily disabled due to Xcode 16 compatibility issues
+  image_picker: 1.0.7
   permission_handler: ^12.0.1
   url_launcher: ^6.2.5
   # app_links: ^3.5.0
@@ -39,8 +39,12 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-# dependency_overrides:
-  # image_picker_ios: 0.8.9+1  # Temporarily disabled
+dependency_overrides:
+  image_picker_ios:
+    git:
+      url: https://github.com/flutter/packages.git
+      path: packages/image_picker/image_picker_ios
+      ref: main
 flutter: 
   uses-material-design: true
   assets: 

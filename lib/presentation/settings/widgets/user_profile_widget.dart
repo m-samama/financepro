@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-// import 'package:image_picker/image_picker.dart';  // Temporarily disabled due to Xcode 16 issues
+import 'package:image_picker/image_picker.dart';
 import 'package:sizer/sizer.dart';
 
 import '../../../core/app_export.dart';
@@ -259,7 +259,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late TextEditingController emailController;
   late String selectedAvatar;
   bool _isProcessing = false;
-  // final ImagePicker _picker = ImagePicker();  // Temporarily disabled
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -276,11 +276,10 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     super.dispose();
   }
 
-  Future<void> _pickImage(/* ImageSource source */) async {
-    // Temporarily disabled due to image_picker Xcode 16 compatibility issues
-    return;
-    /*
+  Future<void> _pickImage(ImageSource source) async {
     try {
+      print('🎯 Starting image picker with source: $source');
+      
       // Pick image first (don't show blocking overlay while system picker is open)
       final XFile? picked = await _picker.pickImage(
         source: source,
@@ -288,33 +287,47 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         imageQuality: 85,
       );
 
-      if (picked == null) return;
+      if (picked == null) {
+        print('⚠️ No image was picked');
+        return;
+      }
+
+      print('✅ Image picked: ${picked.path}');
 
       if (!mounted) return;
 
       // Show processing indicator while converting/reading
       setState(() => _isProcessing = true);
 
-      final File file = File(picked.path);
-      final Uint8List bytes = await file.readAsBytes();
+      // Use XFile.readAsBytes() directly instead of File for better cross-platform support
+      print('📖 Reading image bytes...');
+      final Uint8List bytes = await picked.readAsBytes();
+      print('✅ Read ${bytes.length} bytes');
 
       // Offload heavy base64 conversion
-      final String base64Str =
-          await compute(_encodeBytesToBase64, bytes);
+      print('🔄 Converting to base64...');
+      final String base64Str = await compute(_encodeBytesToBase64, bytes);
+      print('✅ Base64 conversion complete: ${base64Str.length} characters');
 
       if (!mounted) return;
 
+      final dataUrl = 'data:image/jpeg;base64,$base64Str';
+      print('💾 Setting avatar with data URL (${dataUrl.length} chars)');
+      
       setState(() {
-        selectedAvatar = 'data:image/jpeg;base64,$base64Str';
+        selectedAvatar = dataUrl;
         _isProcessing = false;
       });
-    } catch (e) {
+      
+      print('✅ Avatar updated successfully');
+    } catch (e, stackTrace) {
+      print('❌ Error picking image: $e');
+      print('Stack trace: $stackTrace');
       if (mounted) {
         setState(() => _isProcessing = false);
-        _showErrorSnackBar('Failed to pick image: $e');
+        _showErrorSnackBar('Failed to pick image: ${e.toString()}');
       }
     }
-    */ // End of temporary disable
   }
 
   void _showErrorSnackBar(String message) {
@@ -353,7 +366,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   subtitle: Text('Use camera to take a new photo'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _pickImage(/* ImageSource.camera */);
+                    _pickImage(ImageSource.camera);
                   },
                 ),
                 ListTile(
@@ -373,7 +386,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   subtitle: Text('Select photo from your gallery'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _pickImage(/* ImageSource.gallery */);
+                    _pickImage(ImageSource.gallery);
                   },
                 ),
                 Divider(),
@@ -576,15 +589,20 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
           onPressed: _isProcessing
               ? null
               : () {
+                  print('💾 Save Changes button pressed');
+                  print('📸 Selected avatar: ${selectedAvatar.substring(0, 50)}...');
+                  
                   // Update the profile data
                   final updatedUserData = Map<String, dynamic>.from(widget.userData);
                   updatedUserData['name'] = nameController.text.trim();
                   updatedUserData['email'] = emailController.text.trim();
                   updatedUserData['avatar'] = selectedAvatar;
 
+                  print('📤 Calling onProfileUpdated callback');
                   // Call the callback to update parent widget
                   widget.onProfileUpdated?.call(updatedUserData);
 
+                  print('✅ Closing dialog');
                   Navigator.pop(context);
                 },
           style: ElevatedButton.styleFrom(
