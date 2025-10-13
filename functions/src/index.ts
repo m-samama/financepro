@@ -1784,3 +1784,388 @@ async function createInitialAchievementsForUser(uid: string, transactionId?: str
     // The error is logged and tracked for monitoring/retry
   }
 }
+
+/**
+ * App Store Server Notifications Webhook (v2)
+ * Handles real-time subscription events from Apple with idempotent processing
+ * 
+ * Configuration Required:
+ * 1. Set up webhook URL in App Store Connect → Apps → Your App → General → App Information
+ * 2. Add this endpoint URL: https://<region>-<project>.cloudfunctions.net/appStoreWebhook
+ * 3. Apple will send POST requests with signed notifications
+ * 
+ * Security: Apple signs all notifications - verify signature before processing
+ * Idempotency: Uses transactionId as deduplication key
+ */
+export const appStoreWebhook = onRequest({ 
+  maxInstances: 10,
+  cors: false, // Only accept requests from Apple
+  timeoutSeconds: 60
+}, async (request, response) => {
+  const correlationId = `asn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  
+  // Only accept POST requests
+  if (request.method !== 'POST') {
+    logger.warn("Invalid request method", { method: request.method, correlationId });
+    response.status(405).send('Method Not Allowed');
+    return;
+  }
+
+  try {
+    const notificationPayload = request.body;
+    
+    // Log incoming notification (without sensitive data)
+    logger.info("App Store notification received", {
+      correlationId,
+      notificationType: notificationPayload?.notificationType,
+      subtype: notificationPayload?.subtype,
+      timestamp: new Date().toISOString()
+    });
+
+    // Extract notification data
+    const { signedPayload } = notificationPayload;
+    
+    if (!signedPayload) {
+      logger.warn("Missing signedPayload", { correlationId });
+      response.status(400).send('Invalid payload');
+      return;
+    }
+
+    // TODO: SECURITY CRITICAL - Verify Apple's signature before processing
+    // Use Apple's public key to verify the JWT signature
+    // For now, we'll decode the payload (in production, MUST verify signature first)
+    // See: https://developer.apple.com/documentation/appstoreservernotifications/responding_to_app_store_server_notifications
+    
+    const decodedPayload = decodeJWT(signedPayload);
+    
+    if (!decodedPayload || !decodedPayload.data) {
+      logger.error("Failed to decode notification payload", { correlationId });
+      response.status(400).send('Invalid JWT');
+      return;
+    }
+
+    const { notificationType, subtype, data } = decodedPayload;
+    const transactionInfo = data?.signedTransactionInfo ? decodeJWT(data.signedTransactionInfo) : null;
+    
+    if (!transactionInfo) {
+      logger.warn("Missing transaction info", { correlationId, notificationType });
+      response.status(200).send('OK'); // Return 200 to prevent Apple retries
+      return;
+    }
+
+    const transactionId = transactionInfo.transactionId || transactionInfo.originalTransactionId;
+    const productId = transactionInfo.productId;
+    
+    logger.info("Processing transaction", {
+      correlationId,
+      transactionId,
+      productId,
+      notificationType,
+      subtype
+    });
+
+    // IDEMPOTENCY CHECK: Have we already processed this transaction?
+    const processedTxRef = admin.firestore().collection('processedTransactions').doc(transactionId);
+    const processedTx = await processedTxRef.get();
+    
+    if (processedTx.exists) {
+      const processedData = processedTx.data();
+      logger.info("Transaction already processed (idempotent)", {
+        correlationId,
+        transactionId,
+        previousProcessingTime: processedData?.processedAt,
+        previousNotificationType: processedData?.notificationType
+      });
+      
+      // Return 200 to acknowledge - already processed
+      response.status(200).send('OK');
+      return;
+    }
+
+    // Process the notification based on type
+    await processAppStoreNotification({
+      transactionId,
+      productId,
+      notificationType,
+      subtype,
+      transactionInfo,
+      correlationId
+    });
+
+    // Mark as processed (idempotency marker)
+    await processedTxRef.set({
+      transactionId,
+      productId,
+      notificationType,
+      subtype,
+      processedAt: admin.firestore.FieldValue.serverTimestamp(),
+      correlationId,
+      rawPayload: decodedPayload // Store decoded payload for debugging
+    });
+
+    logger.info("Notification processed successfully", {
+      correlationId,
+      transactionId,
+      notificationType
+    });
+
+    // Log success metric
+    logMetric('appstore_notification_processed', {
+      correlationId,
+      transactionId,
+      notificationType,
+      subtype
+    });
+
+    response.status(200).send('OK');
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    
+    logger.error("Error processing App Store notification", {
+      correlationId,
+      error: errorMessage,
+      stack: errorStack
+    });
+
+    // Log failure metric
+    logMetric('appstore_notification_error', {
+      correlationId,
+      error: errorMessage
+    });
+
+    // Return 200 to prevent Apple from retrying (we've logged the error for manual review)
+    // If you want Apple to retry, return 500 instead
+    response.status(200).send('Error logged');
+  }
+});
+
+/**
+ * Process App Store notification and update user entitlements
+ * Handles subscription lifecycle events with proper entitlement management
+ */
+async function processAppStoreNotification(params: {
+  transactionId: string;
+  productId: string;
+  notificationType: string;
+  subtype?: string;
+  transactionInfo: any;
+  correlationId: string;
+}): Promise<void> {
+  const { transactionId, productId, notificationType, subtype, transactionInfo, correlationId } = params;
+  
+  // Find the user by matching the transaction
+  // We need to query users collection for a matching purchase record
+  // This assumes you store originalTransactionId in user entitlements
+  const originalTransactionId = transactionInfo.originalTransactionId || transactionId;
+  
+  // Query for user with this transaction
+  const usersSnapshot = await admin.firestore()
+    .collection('users')
+    .where('entitlements.originalTransactionId', '==', originalTransactionId)
+    .limit(1)
+    .get();
+
+  if (usersSnapshot.empty) {
+    logger.warn("No user found for transaction", {
+      correlationId,
+      transactionId,
+      originalTransactionId,
+      notificationType
+    });
+    
+    // This might be a new subscription - log for manual review
+    logMetric('appstore_orphan_notification', {
+      correlationId,
+      transactionId,
+      notificationType,
+      productId
+    });
+    
+    return;
+  }
+
+  const userDoc = usersSnapshot.docs[0];
+  const userId = userDoc.id;
+  
+  logger.info("Found user for transaction", {
+    correlationId,
+    userId,
+    transactionId,
+    notificationType
+  });
+
+  // Process based on notification type
+  switch (notificationType) {
+    case 'SUBSCRIBED':
+    case 'DID_RENEW':
+    case 'DID_CHANGE_RENEWAL_STATUS':
+      // Grant or extend premium access
+      await grantPremiumFromAppStore(userId, transactionInfo, correlationId);
+      break;
+
+    case 'DID_FAIL_TO_RENEW':
+    case 'EXPIRED':
+      // Handle subscription expiration
+      await handleSubscriptionExpiration(userId, transactionInfo, correlationId);
+      break;
+
+    case 'REFUND':
+      // Revoke premium access
+      await revokePremiumFromRefund(userId, transactionInfo, correlationId);
+      break;
+
+    case 'OFFER_REDEEMED':
+      // User redeemed an offer code - grant promotional subscription
+      await grantPremiumFromOffer(userId, transactionInfo, correlationId);
+      break;
+
+    default:
+      logger.info("Unhandled notification type", {
+        correlationId,
+        notificationType,
+        subtype
+      });
+  }
+}
+
+/**
+ * Grant premium access from App Store subscription
+ */
+async function grantPremiumFromAppStore(
+  userId: string, 
+  transactionInfo: any, 
+  correlationId: string
+): Promise<void> {
+  const expiresDate = transactionInfo.expiresDate 
+    ? new Date(parseInt(transactionInfo.expiresDate)) 
+    : null;
+
+  await admin.firestore().collection('users').doc(userId).set({
+    entitlements: {
+      premium: true,
+      subscription: {
+        active: true,
+        platform: 'ios',
+        productId: transactionInfo.productId,
+        originalTransactionId: transactionInfo.originalTransactionId,
+        expiresAt: expiresDate,
+        lastVerified: admin.firestore.FieldValue.serverTimestamp()
+      },
+      premiumUntil: expiresDate
+    },
+    correlationId
+  }, { merge: true });
+
+  logger.info("Premium access granted", {
+    correlationId,
+    userId,
+    expiresAt: expiresDate
+  });
+
+  logMetric('premium_granted_appstore', {
+    correlationId,
+    userId,
+    productId: transactionInfo.productId
+  });
+}
+
+/**
+ * Grant premium from promotional offer code redemption
+ */
+async function grantPremiumFromOffer(
+  userId: string,
+  transactionInfo: any,
+  correlationId: string
+): Promise<void> {
+  await grantPremiumFromAppStore(userId, transactionInfo, correlationId);
+  
+  // Log specific metric for offer redemptions
+  logMetric('offer_code_redeemed', {
+    correlationId,
+    userId,
+    productId: transactionInfo.productId,
+    offerType: transactionInfo.offerType
+  });
+}
+
+/**
+ * Handle subscription expiration
+ */
+async function handleSubscriptionExpiration(
+  userId: string,
+  transactionInfo: any,
+  correlationId: string
+): Promise<void> {
+  await admin.firestore().collection('users').doc(userId).set({
+    entitlements: {
+      premium: false,
+      subscription: {
+        active: false,
+        expiredAt: admin.firestore.FieldValue.serverTimestamp()
+      }
+    }
+  }, { merge: true });
+
+  logger.info("Subscription expired", {
+    correlationId,
+    userId
+  });
+
+  logMetric('subscription_expired', {
+    correlationId,
+    userId
+  });
+}
+
+/**
+ * Revoke premium from refund
+ */
+async function revokePremiumFromRefund(
+  userId: string,
+  transactionInfo: any,
+  correlationId: string
+): Promise<void> {
+  await admin.firestore().collection('users').doc(userId).set({
+    entitlements: {
+      premium: false,
+      subscription: {
+        active: false,
+        refundedAt: admin.firestore.FieldValue.serverTimestamp()
+      }
+    }
+  }, { merge: true });
+
+  logger.warn("Premium revoked due to refund", {
+    correlationId,
+    userId,
+    transactionId: transactionInfo.transactionId
+  });
+
+  logMetric('premium_refunded', {
+    correlationId,
+    userId,
+    transactionId: transactionInfo.transactionId
+  });
+}
+
+/**
+ * Simple JWT decoder (base64url decode)
+ * NOTE: This does NOT verify signature - for production, use a proper JWT library
+ * and verify Apple's signature using their public key
+ */
+function decodeJWT(token: string): any {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    
+    // Decode the payload (middle part)
+    const payload = parts[1];
+    const decoded = Buffer.from(payload, 'base64url').toString('utf-8');
+    return JSON.parse(decoded);
+  } catch (error) {
+    logger.error("JWT decode error", { error: String(error) });
+    return null;
+  }
+}

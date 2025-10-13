@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
@@ -50,6 +51,28 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     debugPrint('✅ Firebase initialized successfully');
+    
+    // Initialize Remote Config for feature flags
+    try {
+      final remoteConfig = FirebaseRemoteConfig.instance;
+      await remoteConfig.setConfigSettings(RemoteConfigSettings(
+        fetchTimeout: const Duration(seconds: 10),
+        minimumFetchInterval: const Duration(hours: 1), // Production: fetch once per hour
+      ));
+      
+      // Set defaults
+      await remoteConfig.setDefaults(const {
+        'use_native_redemption_sheet': false, // Default to legacy behavior
+      });
+      
+      // Fetch and activate
+      await remoteConfig.fetchAndActivate();
+      debugPrint('✅ Remote Config initialized and fetched');
+      debugPrint('🎟️ use_native_redemption_sheet = ${remoteConfig.getBool('use_native_redemption_sheet')}');
+    } catch (e) {
+      debugPrint('⚠️ Remote Config init failed: $e');
+      // App will use default values
+    }
   } catch (e) {
     // Proceed without Firebase if not configured yet
     debugPrint('⚠️ Firebase init skipped or failed: $e');

@@ -8,6 +8,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'entitlements_service.dart';
 import '../../widgets/top_banner.dart';
+import 'apple_offer_code_service.dart';
 
 /// Minimal purchase scaffolding for product discovery (no purchase flow yet).
 class PurchaseService {
@@ -389,6 +390,10 @@ class PurchaseService {
   }
 
   /// Shows custom promo code input dialog
+  /// @deprecated This is the legacy custom promo code system.
+  /// Use Apple's native offer codes via showNativeCodeRedemptionSheet() instead.
+  /// This method is kept functional during migration period only.
+  @Deprecated('Use Apple native offer codes via showNativeCodeRedemptionSheet()')
   Future<void> showPromoCodeDialog(BuildContext context) async {
     String promoCode = '';
     
@@ -430,6 +435,9 @@ class PurchaseService {
   bool _isProcessingPromo = false;
 
   /// Process the entered promo code
+  /// @deprecated Part of legacy custom promo system. Kept functional during migration.
+  /// New implementations should use Apple's native offer codes via App Store Connect.
+  @Deprecated('Part of legacy promo system - migrate to Apple native offer codes')
   Future<void> _processPromoCode(String code, BuildContext context) async {
     if (_isProcessingPromo) {
       return; // Ignore re-entries while processing
@@ -508,6 +516,9 @@ class PurchaseService {
   }
 
   /// Validate promo code with backend
+  /// @deprecated Part of legacy custom promo system. Kept functional during migration.
+  /// Apple's native offer codes handle validation automatically via App Store.
+  @Deprecated('Part of legacy promo system - Apple handles validation for native offer codes')
   Future<Map<String, dynamic>> _validatePromoCodeWithBackend(String code) async {
     try {
       // Generate correlation ID for tracking
@@ -851,11 +862,31 @@ class PurchaseService {
   /// Check if promotional offer is active
   bool get hasActivePromo => promoOfferActive.value && _activePromoCode != null;
 
-  /// Show native code redemption sheet (iOS only)
+  /// Show native code redemption sheet (iOS 14+) or fallback to custom dialog
+  /// This method checks the feature flag and uses Apple's native sheet when enabled.
+  /// Falls back to legacy custom dialog if feature flag is disabled or platform unsupported.
   Future<void> showNativeCodeRedemptionSheet(BuildContext context) async {
-    // Use the custom dialog for all platforms since presentCodeRedemptionSheet
-    // is not available in the current in_app_purchase package version
-    await showPromoCodeDialog(context);
+    print('🎟️ [PurchaseService] Showing code redemption interface...');
+    
+    // Check if we should use native sheet (feature flag + platform check)
+    final shouldUseNative = await AppleOfferCodeService.instance.shouldUseNativeSheet();
+    
+    if (shouldUseNative) {
+      print('✅ [PurchaseService] Using Apple native redemption sheet');
+      final success = await AppleOfferCodeService.instance.presentNativeRedemptionSheet(context);
+      
+      if (!success) {
+        print('⚠️ [PurchaseService] Native sheet failed, falling back to custom dialog');
+        // Fallback to custom dialog if native fails
+        // ignore: deprecated_member_use_from_same_package
+        await showPromoCodeDialog(context);
+      }
+    } else {
+      print('ℹ️ [PurchaseService] Using legacy custom promo dialog (feature flag disabled or unsupported platform)');
+      // Use legacy custom dialog
+      // ignore: deprecated_member_use_from_same_package
+      await showPromoCodeDialog(context);
+    }
   }
 
   void dispose() {
