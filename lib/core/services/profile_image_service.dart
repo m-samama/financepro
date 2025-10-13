@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_exif_rotation/flutter_exif_rotation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:logger/logger.dart';
 
 /// Robust profile image picker and upload service
@@ -106,65 +108,176 @@ class ProfileImageService {
       final fileSize = await picked.length();
       _logger.i('[$operationId] ✅ Picked image: ${picked.path}, size: ${(fileSize / 1024 / 1024).toStringAsFixed(2)} MB');
 
-      // Step 1: Process image in isolate (orientation fix + compression)
+      // Step 1: Process image ON MAIN ISOLATE (platform channels can't run in compute isolate)
+      // Fix orientation and compress - these are async operations that won't block UI
       onProgress(0.1);
-      final processedBytes = await compute(_processImageBytes, picked.path);
       
-      if (processedBytes == null) {
-        throw ImageProcessingException('Failed to process image');
-      }
-
-      _logger.i('[$operationId] ✅ Processed image: ${(processedBytes.length / 1024).toStringAsFixed(2)} KB');
-      onProgress(0.3);
-
-      // Step 2: Save to temporary file
-      final tmpDir = await getTemporaryDirectory();
-      final filename = '${const Uuid().v4()}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final tmpFile = File('${tmpDir.path}/$filename');
-      await tmpFile.writeAsBytes(processedBytes);
-      
-      _logger.i('[$operationId] 💾 Saved to temp: ${tmpFile.path}');
-      onProgress(0.4);
-
-      // Step 3: Upload to Firebase Storage with progress
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('profile_images/$userId/$filename');
-
-      final metadata = SettableMetadata(
-        contentType: 'image/jpeg',
-        customMetadata: {
-          'operationId': operationId,
-          'uploadedAt': DateTime.now().toIso8601String(),
-        },
-      );
-
-      final uploadTask = storageRef.putFile(tmpFile, metadata);
-
-      // Listen to upload progress
-      uploadTask.snapshotEvents.listen((snapshot) {
-        final progress = snapshot.bytesTransferred / snapshot.totalBytes;
-        final progressPercent = 0.4 + (progress * 0.6); // Scale to 40-100%
-        _logger.d('[$operationId] ⬆️ Upload progress: ${(progress * 100).toStringAsFixed(1)}%');
-        onProgress(progressPercent);
-      });
-
-      // Wait for upload to complete
-      final snapshot = await uploadTask;
-      final downloadUrl = await snapshot.ref.getDownloadURL();
-
-      _logger.i('[$operationId] ✅ Upload complete! URL: $downloadUrl');
-      onProgress(1.0);
-
-      // Step 4: Cleanup temp file
       try {
-        await tmpFile.delete();
-        _logger.d('[$operationId] 🗑️ Cleaned up temp file');
-      } catch (e) {
-        _logger.w('[$operationId] ⚠️ Could not delete temp file: $e');
-      }
+        // Fix EXIF orientation first
+        _logger.d('[$operationId] Rotating image to fix EXIF orientation...');
+        File rotatedFile;
+        try {
+          rotatedFile = await FlutterExifRotation.rotateImage(path: picked.path);
+          _logger.d('[$operationId] ✅ Image rotated successfully');
+        } catch (e) {
+          _logger.w('[$operationId] ⚠️ EXIF rotation failed (using original): $e');
+          rotatedFile = File(picked.path);
+        }
+        
+        onProgress(0.15);
+        
+        // Compress image
+        _logger.d('[$operationId] Compressing image...');
+        final compressedBytes = await FlutterImageCompress.compressWithFile(
+          rotatedFile.path,
+          quality: 80,
+          minWidth: 1280,
+          minHeight: 1280,
+          keepExif: false,
+        );
+        
+        if (compressedBytes == null || compressedBytes.isEmpty) {
+          throw ImageProcessingException('Compression returned empty bytes');
+        }
+        
+        final processedBytes = Uint8List.fromList(compressedBytes);
+        _logger.i('[$operationId] ✅ Processed image: ${(processedBytes.length / 1024).toStringAsFixed(2)} KB');
+        onProgress(0.3);
+        
+          // Step 2: Save to temporary file
+        final tmpDir = await getTemporaryDirectory();
+        final filename = '${const Uuid().v4()}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final tmpFile = File('${tmpDir.path}/$filename');
+        await tmpFile.writeAsBytes(processedBytes, flush: true);
+        
+        _logger.i('[$operationId] 💾 Saved to temp: ${tmpFile.path}');
+        onProgress(0.4);
 
-      return downloadUrl;
+          // Step 3: Upload to Firebase Storage with progress and robust error handling
+        final storagePath = 'profile_images/$userId/$filename';
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child(storagePath);
+
+        _logger.i('[$operationId] Starting upload to $storagePath');
+        
+        // Verify user is authenticated (important for storage rules)
+        try {
+          final currentUser = fb_auth.FirebaseAuth.instance.currentUser;
+          _logger.d('[$operationId] Current user: ${currentUser?.uid ?? "null"}, uploading for userId: $userId');
+          if (currentUser == null) {
+            _logger.w('[$operationId] ⚠️ User not authenticated - upload may fail due to storage rules');
+          }
+        } catch (e) {
+          _logger.w('[$operationId] ⚠️ Could not verify auth status: $e');
+        }
+
+        final metadata = SettableMetadata(
+          contentType: 'image/jpeg',
+          customMetadata: {
+            'operationId': operationId,
+            'uploadedAt': DateTime.now().toIso8601String(),
+          },
+        );
+
+        final uploadTask = storageRef.putFile(tmpFile, metadata);
+
+        // Listen to upload progress and state changes
+        uploadTask.snapshotEvents.listen((snapshot) {
+          final bytes = snapshot.bytesTransferred;
+          final total = snapshot.totalBytes ?? 1;
+          final progress = (bytes / total).clamp(0.0, 1.0);
+          final progressPercent = 0.4 + (progress * 0.6); // Scale to 40-100%
+          
+          _logger.d('[$operationId] ⬆️ Upload state=${snapshot.state}, progress=${(progress * 100).toStringAsFixed(1)}%, bytes=$bytes/$total');
+          onProgress(progressPercent);
+        }, onError: (e) {
+          _logger.e('[$operationId] ❌ Upload stream error: $e');
+        });
+
+        // Wait for upload to complete and handle errors
+        TaskSnapshot snapshot;
+        try {
+          snapshot = await uploadTask;
+          _logger.i('[$operationId] ✅ Upload completed. state=${snapshot.state}, bytes=${snapshot.bytesTransferred}/${snapshot.totalBytes}');
+        } on FirebaseException catch (e) {
+          _logger.e('[$operationId] ❌ Firebase Storage upload failed: code=${e.code}, message=${e.message}');
+          if (e.code == 'permission-denied') {
+            throw UploadException('Upload failed: Permission denied. Check Firebase Storage rules and ensure you are signed in.');
+          } else if (e.code == 'unauthenticated') {
+            throw UploadException('Upload failed: Not authenticated. Please sign in and try again.');
+          } else {
+            throw UploadException('Upload failed: ${e.code} - ${e.message}');
+          }
+        } catch (e) {
+          _logger.e('[$operationId] ❌ Unknown upload failure: $e');
+          throw UploadException('Upload failed: ${e.toString()}');
+        }
+
+        // Get download URL with retry logic (handles eventual consistency issues)
+        const int maxAttempts = 3;
+        int attempt = 0;
+        String? downloadUrl;
+        
+        while (attempt < maxAttempts) {
+          attempt++;
+          try {
+            _logger.d('[$operationId] Attempting to get download URL (attempt $attempt/$maxAttempts)...');
+            downloadUrl = await storageRef.getDownloadURL();
+            _logger.i('[$operationId] ✅ Got download URL: $downloadUrl');
+            break; // Success!
+          } on FirebaseException catch (e) {
+            _logger.e('[$operationId] ❌ getDownloadURL attempt $attempt failed: code=${e.code}, message=${e.message}');
+            
+            if (e.code == 'object-not-found') {
+              // Object doesn't exist - wait and retry (could be eventual consistency)
+              if (attempt < maxAttempts) {
+                final delayMs = 300 * attempt;
+                _logger.w('[$operationId] ⚠️ Object not found, retrying after ${delayMs}ms...');
+                await Future.delayed(Duration(milliseconds: delayMs));
+                continue;
+              } else {
+                _logger.e('[$operationId] ❌ Object still not found after $maxAttempts attempts');
+                throw UploadException(
+                  'Failed to get download URL: Object not found after upload. '
+                  'This usually means Firebase Storage rules blocked the write. '
+                  'Check Firebase Console → Storage → Rules and ensure authenticated users can write to profile_images/{userId}/'
+                );
+              }
+            } else {
+              // Other Firebase errors
+              throw UploadException('Failed to get download URL: ${e.code} - ${e.message}');
+            }
+          } catch (e) {
+            _logger.e('[$operationId] ❌ getDownloadURL unexpected error: $e');
+            if (attempt < maxAttempts) {
+              await Future.delayed(Duration(milliseconds: 200 * attempt));
+            } else {
+              throw UploadException('Failed to get download URL: ${e.toString()}');
+            }
+          }
+        }
+
+        if (downloadUrl == null || downloadUrl.isEmpty) {
+          throw UploadException('Failed to obtain download URL after $maxAttempts attempts');
+        }
+
+        _logger.i('[$operationId] ✅ Upload complete! URL: $downloadUrl');
+        onProgress(1.0);
+
+        // Step 4: Cleanup temp file
+        try {
+          await tmpFile.delete();
+          _logger.d('[$operationId] 🗑️ Cleaned up temp file');
+        } catch (e) {
+          _logger.w('[$operationId] ⚠️ Could not delete temp file: $e');
+        }
+
+        return downloadUrl;
+      } catch (e) {
+        _logger.e('[$operationId] ❌ Image processing failed: $e');
+        throw ImageProcessingException('Failed to process image: $e');
+      }
       
     } on PermissionDeniedException catch (e) {
       _logger.e('[$operationId] ❌ Permission error: $e');
@@ -181,35 +294,6 @@ class ProfileImageService {
     }
   }
 
-  /// Process image in isolate - fix orientation and compress
-  /// This is a top-level function so it can be used with compute()
-  static Future<Uint8List?> _processImageBytes(String path) async {
-    try {
-      // Step 1: Fix EXIF orientation
-      File rotatedFile;
-      try {
-        rotatedFile = await FlutterExifRotation.rotateImage(path: path);
-      } catch (e) {
-        // If rotation fails, use original
-        rotatedFile = File(path);
-      }
-
-      // Step 2: Compress image
-      final compressed = await FlutterImageCompress.compressWithFile(
-        rotatedFile.path,
-        quality: 80,
-        minWidth: 1280,
-        minHeight: 1280,
-        keepExif: false,
-      );
-
-      return compressed != null ? Uint8List.fromList(compressed) : null;
-    } catch (e) {
-      // Log error but don't crash - return null to signal failure
-      print('Error processing image in isolate: $e');
-      return null;
-    }
-  }
 
   /// Open app settings for permission management
   static Future<bool> openAppSettings() async {

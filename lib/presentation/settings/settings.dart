@@ -89,19 +89,55 @@ class _SettingsState extends State<Settings> {
     );
   }
 
-  Future<void> _handleProfileUpdate(Map<String, dynamic> updatedUserData) async {
-    setState(() {
-      userData = updatedUserData;
-    });
+  Future<Map<String, dynamic>?> _handleProfileUpdate(Map<String, dynamic> updatedUserData) async {
+    final opId = DateTime.now().millisecondsSinceEpoch.toString();
+    debugPrint('[$opId] _handleProfileUpdate START for user: ${updatedUserData['id']}');
+
     try {
-      final saved = await AuthService.updateProfile(updatedUserData);
-      if (saved) {
-        _showTopSuccess('Profile updated');
-      } else {
-        _showTopError('Failed to save profile changes.');
+      // Optimistic update: Update UI immediately for better UX
+      if (mounted) {
+        setState(() {
+          userData = updatedUserData;
+        });
+        debugPrint('[$opId] ✅ Optimistic UI update applied');
       }
-    } catch (e) {
+
+      // Persist to backend and await confirmation
+      final canonicalUserData = await AuthService.updateProfile(updatedUserData);
+      
+      if (canonicalUserData != null) {
+        debugPrint('[$opId] ✅ Backend save SUCCESS - received canonical data');
+        
+        // Update UI with canonical data from backend (if different)
+        if (mounted) {
+          setState(() {
+            userData = canonicalUserData;
+          });
+        }
+        
+        _showTopSuccess('Profile updated');
+        return canonicalUserData;
+      } else {
+        debugPrint('[$opId] ❌ Backend returned null - treating as failure');
+        _showTopError('Failed to save profile changes.');
+        
+        // Revert optimistic update on failure
+        if (mounted) {
+          setState(() {
+            userData = updatedUserData; // Keep the update since local save succeeded
+          });
+        }
+        return null;
+      }
+    } catch (e, st) {
+      debugPrint('[$opId] ❌ _handleProfileUpdate FAILED: $e\n$st');
       _showTopError('Error saving profile: $e');
+      
+      // Don't revert UI on error - local cache still has the update
+      // User can retry the save operation
+      
+      // Rethrow so dialog can show specific error
+      rethrow;
     }
   }
 

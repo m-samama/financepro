@@ -181,37 +181,56 @@ class AuthService {
     }
   }
 
-  // Update user profile
-  static Future<bool> updateProfile(Map<String, dynamic> updatedUserData) async {
+  // Update user profile - returns canonical user data on success
+  static Future<Map<String, dynamic>?> updateProfile(Map<String, dynamic> updatedUserData) async {
+    final opId = DateTime.now().millisecondsSinceEpoch.toString();
+    print('[$opId] AuthService.updateProfile START for user: ${updatedUserData['id']}');
+    
     try {
+      // Save to SharedPreferences first (local cache)
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_userKey, json.encode(updatedUserData));
-      // Also update Firestore if Firebase is available
+      print('[$opId] ✅ Saved to SharedPreferences');
+      
+      // Update Firestore (backend persistence)
+      final uid = updatedUserData['id'];
+      if (uid == null || uid.toString().isEmpty) {
+        print('[$opId] ❌ Missing user ID, cannot persist to Firestore');
+        throw Exception('User ID is required for profile update');
+      }
+      
       try {
-        final uid = updatedUserData['id'];
-        if (uid != null) {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .set({
-            'name': updatedUserData['name'],
-            'email': updatedUserData['email'],
-            'avatar': updatedUserData['avatar'],
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-          
-          // Update profile completion achievement
-          try {
-            await UserRewardsService.updateProfileCompletion();
-          } catch (e) {
-            print('Could not update profile completion achievement: $e');
-          }
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid.toString())
+            .set({
+          'name': updatedUserData['name'],
+          'email': updatedUserData['email'],
+          'avatar': updatedUserData['avatar'],
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        
+        print('[$opId] ✅ Saved to Firestore');
+        
+        // Update profile completion achievement
+        try {
+          await UserRewardsService.updateProfileCompletion();
+          print('[$opId] ✅ Updated profile completion achievement');
+        } catch (e) {
+          print('[$opId] ⚠️ Could not update profile completion achievement: $e');
         }
-      } catch (_) {}
-      return true;
-    } catch (e) {
-      print('Profile update error: $e');
-      return false;
+        
+        // Return the canonical user data (what was successfully saved)
+        print('[$opId] ✅ Profile update SUCCESS - returning canonical data');
+        return updatedUserData;
+      } catch (firestoreError) {
+        print('[$opId] ❌ Firestore update failed: $firestoreError');
+        // Rethrow to let caller know backend save failed
+        throw Exception('Failed to save profile to server: $firestoreError');
+      }
+    } catch (e, st) {
+      print('[$opId] ❌ Profile update error: $e\n$st');
+      rethrow;
     }
   }
 
