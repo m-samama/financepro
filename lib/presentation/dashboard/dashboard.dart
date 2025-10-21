@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sizer/sizer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_export.dart';
 import '../../core/services/account_storage_service.dart';
@@ -11,6 +12,7 @@ import './widgets/recent_transactions_widget.dart';
 import './widgets/spending_chart_widget.dart';
 import './widgets/full_repayment_timeframe_widget.dart';
 import '../account_management/account_management.dart';
+import '../common/welcome_modal.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -30,6 +32,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
   
   // Add a key for the ExpenseSummaryCardWidget to force rebuild
   Key _expenseSummaryKey = UniqueKey();
+  
+  // Track if welcome modal has been shown in this session
+  bool _hasShownWelcomeModal = false;
 
   void _loadDebtAccountsData() async {
     try {
@@ -216,6 +221,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     // Load data after the widget is built
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDebtAccountsData();
+      _checkAndShowWelcomeModal();
     });
   }
 
@@ -230,6 +236,44 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     AccountStorageService.removeAccountsClearedCallback(_handleAccountsCleared);
     
     super.dispose();
+  }
+
+  /// Check if welcome modal should be shown and display it
+  Future<void> _checkAndShowWelcomeModal() async {
+    // Only show once per session
+    if (_hasShownWelcomeModal) {
+      debugPrint('⏭️ [Dashboard] Welcome modal already shown this session');
+      return;
+    }
+
+    try {
+      // Check if modal has been shown before (persistent storage)
+      final prefs = await SharedPreferences.getInstance();
+      final hasSeenModal = prefs.getBool('seen_welcome_modal') ?? false;
+
+      if (hasSeenModal) {
+        debugPrint('✅ [Dashboard] User has already seen welcome modal');
+        return;
+      }
+
+      // Mark as shown for this session
+      _hasShownWelcomeModal = true;
+
+      // Add a small delay so dashboard renders smoothly first
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      if (!mounted) return;
+
+      debugPrint('🎉 [Dashboard] Showing welcome modal for first-time user');
+      
+      // Show the welcome modal
+      await showWelcomeModal(context);
+      
+      debugPrint('✅ [Dashboard] Welcome modal dismissed');
+    } catch (e) {
+      debugPrint('⚠️ [Dashboard] Error checking/showing welcome modal: $e');
+      // Fail silently - don't block the app if modal has issues
+    }
   }
 
   @override

@@ -1,6 +1,6 @@
 name: prosper_pro
 description: A new Flutter project.
-version: 2.2.1+1
+version: 2.2.2+1
 environment: 
   sdk: ^3.6.0
 dependencies: 
