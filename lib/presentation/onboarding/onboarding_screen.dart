@@ -231,12 +231,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,
-                        title: 'Easy Steps',
+                        title: 'Build Your Game Plan',
                         subtitle: 'Finance isn\'t luck—it\'s built. Let\'s build your blueprint together.',
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,
-                        title: 'Your First Win',
+                        title: 'Start Winning NOW!',
                         subtitle: 'Join others who have already unlocked their financial potential. Let\'s get started!',
                       ),
                     ],
@@ -300,6 +300,7 @@ class _OnboardingPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
+              fontSize: 20.sp, // ✅ Responsive sizing for dynamic scaling
               color: Color(0xFFF5F3EE),
               shadows: [
                 Shadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
@@ -312,8 +313,8 @@ class _OnboardingPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
               color: Color(0xFFE9EEF3),
-              fontSize: 11.sp,
-              height: 1.35,
+              fontSize: 14.sp, // ✅ Increased from 11.sp for better readability
+              height: 1.5, // ✅ Increased line height for better readability
             ),
           ),
         ],
