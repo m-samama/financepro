@@ -112,6 +112,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _initializeTheme();
     _initializeServices(); // This is async but we don't await it to avoid blocking UI
+    
+    // 🧩 DEVELOPMENT ONLY: Uncomment to reset onboarding for testing
+    // Ensures onboarding appears on next app launch
+    // ⚠️ MUST be commented out before production release
+    // _resetOnboardingFlag();
+    
     _checkOnboarding(); // ✅ RE-ENABLED: Check if user has seen onboarding
     // _initDeepLinks();
   }
@@ -224,6 +230,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       // Default to showing onboarding if prefs fail
       debugPrint('SharedPreferences error: $e');
       if (mounted) setState(() => _showOnboarding = true);
+    }
+  }
+
+  /// 🧩 DEVELOPER UTILITY: Reset onboarding flag for testing
+  /// WARNING: Keep commented out in production builds
+  /// 
+  /// This helper allows developers and QA to re-test the onboarding flow
+  /// without needing to uninstall/reinstall the app.
+  /// 
+  /// Usage: Uncomment the call in initState(), restart app, then re-comment.
+  Future<void> _resetOnboardingFlag() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('seen_onboarding');
+      debugPrint('🧹 Onboarding flag reset - app will show onboarding on next launch');
+    } catch (e) {
+      debugPrint('⚠️ Failed to reset onboarding flag: $e');
     }
   }
 

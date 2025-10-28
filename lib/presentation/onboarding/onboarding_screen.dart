@@ -313,7 +313,7 @@ class _OnboardingPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
               color: Color(0xFFE9EEF3),
-              fontSize: 14.sp, // ✅ Increased from 11.sp for better readability
+              fontSize: 16.sp, // ✅ Increased to 16.sp for even better readability
               height: 1.5, // ✅ Increased line height for better readability
             ),
           ),

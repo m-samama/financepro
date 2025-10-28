@@ -643,6 +643,7 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
     return Scaffold(
       backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
       appBar: AppBar(
+        automaticallyImplyLeading: false, // Prevent back button to onboarding
         backgroundColor: Color(0xFF70A1C0),
         elevation: 0,
         title: Row(
