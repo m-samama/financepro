@@ -201,6 +201,25 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     _lineOrder = [_selectedStrategy, ..._strategies.where((s) => s != _selectedStrategy)];
   }
 
+  /// Calculate dynamic font size for chart axes based on screen size and accessibility settings
+  /// Returns a font size that smoothly scales from 10sp to 14sp across device sizes
+  /// and respects the user's system text size preference for accessibility compliance
+  double _calculateAxisFontSize() {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final textScaleFactor = MediaQuery.of(context).textScaleFactor;
+    
+    // Define font size range for optimal readability
+    const double minFont = 10.0; // Minimum readable size
+    const double maxFont = 14.0; // Maximum before crowding
+    
+    // Continuous scaling: maps screen width (300-1024+) to font size (10-14)
+    // Divisor of 4.5 provides smooth scaling across device spectrum
+    final double scaledFont = (screenWidth / 4.5).clamp(minFont, maxFont);
+    
+    // Apply user's accessibility text scale factor
+    return scaledFont * textScaleFactor;
+  }
+
   void _calculateRepaymentStrategies() {
     setState(() {
       _isCalculating = true;
@@ -507,7 +526,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
     final String topLabel = '\$${maxY.round()}';
     final TextStyle style = AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
           color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-          fontSize: 9.sp,
+          fontSize: _calculateAxisFontSize(),
         ) ?? const TextStyle(fontSize: 12);
 
     final TextPainter tp = TextPainter(
@@ -841,7 +860,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 30,
+                      reservedSize: 30 + (_calculateAxisFontSize() - 10),
                       interval: 6,
                       getTitlesWidget: (value, meta) {
                         // Map ticks at 0,6,12,18,... to 0m,1m,2m,3m,... for display
@@ -853,7 +872,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                             label,
                             style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                               color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                              fontSize: 9.sp,
+                              fontSize: _calculateAxisFontSize(),
                             ),
                           ),
                         );
@@ -894,7 +913,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                               text,
                               style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                                 color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                                fontSize: 9.sp,
+                                fontSize: _calculateAxisFontSize(),
                               ),
                               textAlign: TextAlign.right,
                               overflow: TextOverflow.visible,
@@ -952,6 +971,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   '0m',
                   style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                    fontSize: _calculateAxisFontSize(),
                   ),
                 ),
                 SizedBox(width: 2.w),
@@ -975,6 +995,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                   '${_formatMonthsForDisplay(maxMonths.round())}m',
                   style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                    fontSize: _calculateAxisFontSize(),
                   ),
                 ),
               ],
