@@ -863,9 +863,9 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       reservedSize: 30 + (_calculateAxisFontSize() - 10),
                       interval: 6,
                       getTitlesWidget: (value, meta) {
-                        // Map ticks at 0,6,12,18,... to 0m,1m,2m,3m,... for display
+                        // Map ticks at 0,6,12,18,... to 0,1,2,3,... for display (6-month buckets)
                         final int bucket = (value / 6).round();
-                        final String label = bucket == 0 ? '0m' : '${bucket}m';
+                        final String label = '$bucket';
                         return SideTitleWidget(
                           axisSide: meta.axisSide,
                           child: Text(
@@ -959,6 +959,19 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
             ),
           ),
           
+          // X-axis label indicator positioned below chart, aligned with axis
+          Padding(
+            padding: EdgeInsets.only(left: 12.w, top: 0.5.h),
+            child: Text(
+              'Month',
+              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                fontSize: _calculateAxisFontSize() * 0.9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          
           SizedBox(height: 2.h),
           
           // X-axis viewport slider (only show when data spans beyond window)
@@ -968,7 +981,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
               children: [
                 // Left label
                 Text(
-                  '0m',
+                  '0',
                   style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                     fontSize: _calculateAxisFontSize(),
@@ -992,7 +1005,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                 SizedBox(width: 2.w),
                 // Right label reflects last computed month (formatted like payoff)
                 Text(
-                  '${_formatMonthsForDisplay(maxMonths.round())}m',
+                  '${_formatMonthsForDisplay(maxMonths.round())}',
                   style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
                     fontSize: _calculateAxisFontSize(),
