@@ -545,115 +545,136 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   void _showAvatarSelectionSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 3.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: CustomIconWidget(
-                      iconName: 'camera_alt',
-                      color: AppTheme.lightTheme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text('Take Photo'),
-                  subtitle: Text('Use camera to take a new photo'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.camera);
-                  },
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: CustomIconWidget(
-                      iconName: 'photo_library',
-                      color: AppTheme.lightTheme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text('Choose from Gallery'),
-                  subtitle: Text('Select photo from your gallery'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _pickImage(ImageSource.gallery);
-                  },
-                ),
-                Divider(),
-                SizedBox(height: 1.h),
-                Text(
-                  'Or choose a default avatar',
-                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                    color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Container(
-                  height: 20.h,
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 3.w,
-                      mainAxisSpacing: 2.h,
-                    ),
-                    itemCount: widget.defaultAvatars.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => selectedAvatar = 'default');
-                            Navigator.of(sheetContext).pop();
-                          },
-                          child: CircleAvatar(
-                            backgroundColor: AppTheme.lightTheme.colorScheme.surface,
-                            child: Icon(
-                              Icons.person,
-                              color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-                              size: 6.w,
-                            ),
+          child: DraggableScrollableSheet(
+            initialChildSize: 0.7,
+            minChildSize: 0.5,
+            maxChildSize: 0.9,
+            expand: false,
+            builder: (context, scrollController) {
+              return SingleChildScrollView(
+                controller: scrollController,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 3.w),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Drag handle
+                      Container(
+                        width: 40,
+                        height: 4,
+                        margin: EdgeInsets.only(bottom: 2.h),
+                        decoration: BoxDecoration(
+                          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      ListTile(
+                        leading: Container(
+                          padding: EdgeInsets.all(2.w),
+                          decoration: BoxDecoration(
+                            color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                        );
-                      } else {
-                        final avatarUrl = widget.defaultAvatars[index - 1];
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => selectedAvatar = avatarUrl);
-                            Navigator.of(sheetContext).pop();
-                          },
-                          child: ClipOval(
-                            child: CustomImageWidget(
-                              imageUrl: avatarUrl,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
+                          child: CustomIconWidget(
+                            iconName: 'camera_alt',
+                            color: AppTheme.lightTheme.colorScheme.primary,
+                            size: 20,
                           ),
-                        );
-                      }
-                    },
+                        ),
+                        title: Text('Take Photo'),
+                        subtitle: Text('Use camera to take a new photo'),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _pickImage(ImageSource.camera);
+                        },
+                      ),
+                      ListTile(
+                        leading: Container(
+                          padding: EdgeInsets.all(2.w),
+                          decoration: BoxDecoration(
+                            color: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: CustomIconWidget(
+                            iconName: 'photo_library',
+                            color: AppTheme.lightTheme.colorScheme.primary,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text('Choose from Gallery'),
+                        subtitle: Text('Select photo from your gallery'),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _pickImage(ImageSource.gallery);
+                        },
+                      ),
+                      Divider(),
+                      SizedBox(height: 1.h),
+                      Text(
+                        'Or choose a default avatar',
+                        style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 2.h),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 3.w,
+                          mainAxisSpacing: 2.h,
+                          childAspectRatio: 1,
+                        ),
+                        itemCount: widget.defaultAvatars.length + 1,
+                        itemBuilder: (context, index) {
+                          if (index == 0) {
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() => selectedAvatar = 'default');
+                                Navigator.of(sheetContext).pop();
+                              },
+                              child: CircleAvatar(
+                                backgroundColor: AppTheme.lightTheme.colorScheme.surface,
+                                child: Icon(
+                                  Icons.person,
+                                  color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                                  size: 6.w,
+                                ),
+                              ),
+                            );
+                          } else {
+                            final avatarUrl = widget.defaultAvatars[index - 1];
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() => selectedAvatar = avatarUrl);
+                                Navigator.of(sheetContext).pop();
+                              },
+                              child: ClipOval(
+                                child: CustomImageWidget(
+                                  imageUrl: avatarUrl,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      SizedBox(height: 2.h), // Bottom padding
+                    ],
                   ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
         );
       },
