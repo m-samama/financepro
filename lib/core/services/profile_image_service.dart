@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:permission_handler/permission_handler.dart' as permission_handler;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_exif_rotation/flutter_exif_rotation.dart';
@@ -25,15 +25,15 @@ class ProfileImageService {
   );
 
   /// Check current permission status without requesting
-  static Future<PermissionStatus> checkPermissionStatus() async {
-    return await Permission.photos.status;
+  static Future<permission_handler.PermissionStatus> checkPermissionStatus() async {
+    return await permission_handler.Permission.photos.status;
   }
 
   /// Request photo library permissions
   /// Returns the permission status after request
-  static Future<PermissionStatus> requestPermissions() async {
+  static Future<permission_handler.PermissionStatus> requestPermissions() async {
     _logger.i('🔐 Requesting photo library permissions...');
-    final status = await Permission.photos.request();
+    final status = await permission_handler.Permission.photos.request();
     
     if (status.isGranted) {
       _logger.i('✅ Photo permission granted (Full Access)');
@@ -50,7 +50,7 @@ class ProfileImageService {
 
   /// Check and request photo library permissions
   /// Throws PermissionDeniedException if denied
-  static Future<PermissionStatus> ensurePermissions() async {
+  static Future<permission_handler.PermissionStatus> ensurePermissions() async {
     // First check current status
     final currentStatus = await checkPermissionStatus();
     
@@ -73,7 +73,7 @@ class ProfileImageService {
   /// Open app settings for permission management
   static Future<bool> openPhotoSettings() async {
     _logger.i('📱 Opening app settings for photo permissions...');
-    final opened = await openAppSettings();
+    final opened = await permission_handler.openAppSettings();
     if (opened) {
       _logger.i('✅ App settings opened successfully');
     } else {
@@ -98,6 +98,9 @@ class ProfileImageService {
         source: source,
         maxWidth: 1200,
         imageQuality: 85,
+      ).timeout(
+        const Duration(seconds: 60),
+        onTimeout: () => throw ImageProcessingException('Image selection timed out'),
       );
       
       if (picked == null) {
@@ -112,12 +115,21 @@ class ProfileImageService {
       // Fix orientation and compress - these are async operations that won't block UI
       onProgress(0.1);
       
+      // Allow UI to update
+      await Future.delayed(const Duration(milliseconds: 50));
+      
       try {
-        // Fix EXIF orientation first
+        // Fix EXIF orientation first with timeout
         _logger.d('[$operationId] Rotating image to fix EXIF orientation...');
         File rotatedFile;
         try {
-          rotatedFile = await FlutterExifRotation.rotateImage(path: picked.path);
+          rotatedFile = await FlutterExifRotation.rotateImage(path: picked.path).timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              _logger.w('[$operationId] ⚠️ EXIF rotation timed out (using original)');
+              return File(picked.path);
+            },
+          );
           _logger.d('[$operationId] ✅ Image rotated successfully');
         } catch (e) {
           _logger.w('[$operationId] ⚠️ EXIF rotation failed (using original): $e');
@@ -125,8 +137,9 @@ class ProfileImageService {
         }
         
         onProgress(0.15);
+        await Future.delayed(const Duration(milliseconds: 50)); // Allow UI update
         
-        // Compress image
+        // Compress image with timeout
         _logger.d('[$operationId] Compressing image...');
         final compressedBytes = await FlutterImageCompress.compressWithFile(
           rotatedFile.path,
@@ -134,6 +147,9 @@ class ProfileImageService {
           minWidth: 1280,
           minHeight: 1280,
           keepExif: false,
+        ).timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => throw ImageProcessingException('Image compression timed out. The image may be too large.'),
         );
         
         if (compressedBytes == null || compressedBytes.isEmpty) {
@@ -143,15 +159,20 @@ class ProfileImageService {
         final processedBytes = Uint8List.fromList(compressedBytes);
         _logger.i('[$operationId] ✅ Processed image: ${(processedBytes.length / 1024).toStringAsFixed(2)} KB');
         onProgress(0.3);
+        await Future.delayed(const Duration(milliseconds: 50)); // Allow UI update
         
-          // Step 2: Save to temporary file
+          // Step 2: Save to temporary file with timeout
         final tmpDir = await getTemporaryDirectory();
         final filename = '${const Uuid().v4()}_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final tmpFile = File('${tmpDir.path}/$filename');
-        await tmpFile.writeAsBytes(processedBytes, flush: true);
+        await tmpFile.writeAsBytes(processedBytes, flush: true).timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => throw ImageProcessingException('Failed to save image to temporary storage'),
+        );
         
         _logger.i('[$operationId] 💾 Saved to temp: ${tmpFile.path}');
         onProgress(0.4);
+        await Future.delayed(const Duration(milliseconds: 50)); // Allow UI update
 
           // Step 3: Upload to Firebase Storage with progress and robust error handling
         final storagePath = 'profile_images/$userId/$filename';
@@ -195,10 +216,13 @@ class ProfileImageService {
           _logger.e('[$operationId] ❌ Upload stream error: $e');
         });
 
-        // Wait for upload to complete and handle errors
+        // Wait for upload to complete and handle errors with timeout
         TaskSnapshot snapshot;
         try {
-          snapshot = await uploadTask;
+          snapshot = await uploadTask.timeout(
+            const Duration(seconds: 120), // 2 minutes for upload
+            onTimeout: () => throw UploadException('Upload timed out. Please check your internet connection and try again.'),
+          );
           _logger.i('[$operationId] ✅ Upload completed. state=${snapshot.state}, bytes=${snapshot.bytesTransferred}/${snapshot.totalBytes}');
         } on FirebaseException catch (e) {
           _logger.e('[$operationId] ❌ Firebase Storage upload failed: code=${e.code}, message=${e.message}');
@@ -292,12 +316,6 @@ class ProfileImageService {
       _logger.e('[$operationId] ❌ Unexpected error', error: e, stackTrace: stackTrace);
       throw ProfileImageException('Failed to process profile image: $e');
     }
-  }
-
-
-  /// Open app settings for permission management
-  static Future<bool> openAppSettings() async {
-    return await openAppSettings();
   }
 }
 
