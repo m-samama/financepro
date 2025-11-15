@@ -741,7 +741,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                     },
                     padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.8.h),
                     backgroundColor: AppTheme.lightTheme.colorScheme.surface,
-                    selectedColor: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
+                    selectedColor: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.3),
                     checkmarkColor: AppTheme.lightTheme.colorScheme.primary,
                     side: BorderSide(
                       color: isSelected 
