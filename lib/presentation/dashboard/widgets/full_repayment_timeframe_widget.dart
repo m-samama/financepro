@@ -723,7 +723,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                 final isSelected = _selectedStrategy == strategy;
                 
                 return Padding(
-                  padding: EdgeInsets.only(right: 5.5.w),
+                  padding: EdgeInsets.only(right: 2.0.w),
                   child: FilterChip(
                     label: Text(
                       strategy,
