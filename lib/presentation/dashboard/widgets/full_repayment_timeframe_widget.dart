@@ -714,7 +714,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
           
           // Strategy Selector
           Container(
-            height: 4.h,
+            height: 8.5.h,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: _strategies.length,
@@ -723,13 +723,13 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                 final isSelected = _selectedStrategy == strategy;
                 
                 return Padding(
-                  padding: EdgeInsets.only(right: 2.w),
+                  padding: EdgeInsets.only(right: 5.5.w),
                   child: FilterChip(
                     label: Text(
                       strategy,
                       style: TextStyle(
-                        fontSize: 10.sp,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        fontSize: 14.sp,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
                     selected: isSelected,
@@ -739,6 +739,7 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       });
                       _updateLineOrder();
                     },
+                    padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.8.h),
                     backgroundColor: AppTheme.lightTheme.colorScheme.surface,
                     selectedColor: AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.2),
                     checkmarkColor: AppTheme.lightTheme.colorScheme.primary,
@@ -746,7 +747,12 @@ class _FullRepaymentTimeframeWidgetState extends State<FullRepaymentTimeframeWid
                       color: isSelected 
                           ? AppTheme.lightTheme.colorScheme.primary
                           : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                      width: isSelected ? 1.5 : 1.0,
                     ),
+                    elevation: isSelected ? 2 : 0,
+                    shadowColor: isSelected 
+                        ? AppTheme.lightTheme.colorScheme.primary.withValues(alpha: 0.3)
+                        : Colors.transparent,
                   ),
                 );
               },
