@@ -232,7 +232,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                       _OnboardingPage(
                         angle: _dialAngle,
                         title: 'Build Your Game Plan',
-                        subtitle: 'Finance isn\'t luck—it\'s built. Let\'s build your blueprint together.',
+                        subtitle: 'Finance isn\'t luck, it\'s built. Let\'s build your blueprint together.',
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,

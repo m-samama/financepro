@@ -10,6 +10,7 @@
 import {onRequest} from "firebase-functions/v2/https";
 import {onCall} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
+import * as functionsV1 from "firebase-functions/v1";
 // Use global fetch (Node 18+)
 import {GoogleAuth} from "google-auth-library";
 import * as logger from "firebase-functions/logger";
@@ -98,10 +99,12 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
     let ownershipKey = "";
     let isPromoTransaction = false;
     let promoCode = "";
+    let originalTransactionId: string | undefined; // BUG FIX #2: Capture for Firestore
     
     if (platform === "ios") {
       logger.info("Starting Apple verification", {productId, receiptLength: receipt?.length});
       const apple = await verifyApple(receipt, productId, isSubscription);
+      originalTransactionId = apple.originalTransactionId; // BUG FIX #2: Save from verification
       logger.info("Apple verification result", {verified: apple.verified, originalTransactionId: apple.originalTransactionId});
       if (!apple.verified) return {success: false, message: "verification failed"};
       
@@ -246,6 +249,15 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
         expiresAt.setMonth(expiresAt.getMonth() + 1);
       }
       
+      // BUG FIX #2: originalTransactionId captured from verification above
+      logger.info("Saving subscription with originalTransactionId", {
+        originalTransactionId,
+        ownershipKey,
+        uid,
+        platform,
+        correlationId: corrId
+      });
+      
       await admin.firestore().collection("users").doc(uid).set({
         entitlements: {
           subscription: {
@@ -254,12 +266,18 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
             platform,
             productId,
             ownershipKey,
+            originalTransactionId: originalTransactionId, // BUG FIX #2: Save for webhook matching
             verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
             expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
             autoRenewing: !isPromoTransaction, // Promo offers typically don't auto-renew
             promoCode: isPromoTransaction ? promoCode : undefined,
           },
           premiumUntil: admin.firestore.Timestamp.fromDate(expiresAt),
+          // BUG FIX #2: Add top-level fields for easier querying and fallback
+          originalTransactionId: originalTransactionId,
+          ownershipKey: ownershipKey,
+          productId: productId,
+          platform: platform,
         },
         accountStatus: 'Premium Member',
         premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -340,8 +358,38 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       isPromoTransaction
     };
   } catch (e) {
-    logger.error("Error in iapVerify", {error: e, uid, platform, productId});
-    return {success: false, message: "verification failed"};
+    const errorMessage = e instanceof Error ? e.message : String(e);
+    const errorStack = e instanceof Error ? e.stack : undefined;
+    
+    // Enhanced error logging with full context
+    logger.error("CRITICAL: Error in iapVerify", {
+      error: errorMessage,
+      stack: errorStack,
+      uid,
+      platform,
+      productId,
+      isSubscription,
+      correlationId: corrId,
+      receiptLength: receipt?.length,
+      isRestore
+    });
+    
+    // Log failure metric for monitoring
+    logMetric('iap_verification_failed', {
+      correlationId: corrId,
+      uid,
+      platform,
+      productId,
+      error: errorMessage,
+      isSubscription,
+      isRestore
+    });
+    
+    return {
+      success: false, 
+      message: "verification failed",
+      correlationId: corrId
+    };
   }
 });
 
@@ -1955,30 +2003,97 @@ async function processAppStoreNotification(params: {
 }): Promise<void> {
   const { transactionId, productId, notificationType, subtype, transactionInfo, correlationId } = params;
   
-  // Find the user by matching the transaction
+  // BUG FIX #3: Find the user by matching the transaction with multiple fallback queries
   // We need to query users collection for a matching purchase record
-  // This assumes you store originalTransactionId in user entitlements
   const originalTransactionId = transactionInfo.originalTransactionId || transactionId;
+  const ownershipKey = `apple_sub_${originalTransactionId}`;
   
-  // Query for user with this transaction
-  const usersSnapshot = await admin.firestore()
+  logger.info("Attempting to find user for transaction", {
+    correlationId,
+    originalTransactionId,
+    ownershipKey,
+    transactionId,
+    productId
+  });
+  
+  // PRIMARY QUERY: Try top-level originalTransactionId field (new structure)
+  let usersSnapshot = await admin.firestore()
     .collection('users')
     .where('entitlements.originalTransactionId', '==', originalTransactionId)
     .limit(1)
     .get();
 
+  // FALLBACK 1: Try ownershipKey field (if originalTransactionId not found)
   if (usersSnapshot.empty) {
-    logger.warn("No user found for transaction", {
+    logger.warn("User not found by entitlements.originalTransactionId, trying entitlements.ownershipKey", { 
+      correlationId, 
+      originalTransactionId,
+      ownershipKey
+    });
+    usersSnapshot = await admin.firestore()
+      .collection('users')
+      .where('entitlements.ownershipKey', '==', ownershipKey)
+      .limit(1)
+      .get();
+  }
+
+  // FALLBACK 2: Try nested subscription.originalTransactionId (if still not found)
+  if (usersSnapshot.empty) {
+    logger.warn("User not found by entitlements.ownershipKey, trying entitlements.subscription.originalTransactionId", { 
+      correlationId, 
+      originalTransactionId 
+    });
+    usersSnapshot = await admin.firestore()
+      .collection('users')
+      .where('entitlements.subscription.originalTransactionId', '==', originalTransactionId)
+      .limit(1)
+      .get();
+  }
+
+  // FALLBACK 3: Try nested subscription.ownershipKey (last resort)
+  if (usersSnapshot.empty) {
+    logger.warn("User not found by entitlements.subscription.originalTransactionId, trying entitlements.subscription.ownershipKey", { 
+      correlationId, 
+      originalTransactionId,
+      ownershipKey
+    });
+    usersSnapshot = await admin.firestore()
+      .collection('users')
+      .where('entitlements.subscription.ownershipKey', '==', ownershipKey)
+      .limit(1)
+      .get();
+  }
+
+  // FINAL CHECK: Still not found - this is a critical issue
+  if (usersSnapshot.empty) {
+    logger.error("CRITICAL: No user found for transaction after all fallback queries", {
       correlationId,
       transactionId,
       originalTransactionId,
-      notificationType
+      ownershipKey,
+      notificationType,
+      productId
     });
     
-    // This might be a new subscription - log for manual review
+    // Store orphaned webhook for manual reconciliation
+    await admin.firestore().collection('webhookMisses').add({
+      correlationId,
+      transactionId,
+      originalTransactionId,
+      ownershipKey,
+      notificationType,
+      productId,
+      transactionInfo,
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      status: 'unmatched'
+    });
+    
+    // Log metric for monitoring and alerting
     logMetric('appstore_orphan_notification', {
       correlationId,
       transactionId,
+      originalTransactionId,
+      ownershipKey,
       notificationType,
       productId
     });
@@ -2032,6 +2147,8 @@ async function processAppStoreNotification(params: {
 
 /**
  * Grant premium access from App Store subscription
+ * IDEMPOTENT: Safe to call multiple times with same transactionId
+ * Uses Firestore transaction for atomic compare-and-set operations
  */
 async function grantPremiumFromAppStore(
   userId: string, 
@@ -2041,34 +2158,87 @@ async function grantPremiumFromAppStore(
   const expiresDate = transactionInfo.expiresDate 
     ? new Date(parseInt(transactionInfo.expiresDate)) 
     : null;
+  
+  const userRef = admin.firestore().collection('users').doc(userId);
+  
+  try {
+    // Use transaction for idempotent, atomic update
+    await admin.firestore().runTransaction(async (transaction) => {
+      const userDoc = await transaction.get(userRef);
+      
+      // IDEMPOTENCY CHECK: Compare current expiry with new expiry
+      if (userDoc.exists) {
+        const currentData = userDoc.data();
+        const currentExpiry = currentData?.entitlements?.subscription?.expiresAt?.toDate();
+        
+        // If current expiry is newer or equal, skip update (already processed)
+        if (currentExpiry && expiresDate && currentExpiry >= expiresDate) {
+          logger.info("Subscription already up-to-date, skipping grant (idempotent)", {
+            correlationId,
+            userId,
+            currentExpiry: currentExpiry.toISOString(),
+            newExpiry: expiresDate.toISOString()
+          });
+          return; // Idempotent exit
+        }
+      }
+      
+      // Update with new expiry
+      transaction.set(userRef, {
+        entitlements: {
+          premium: true,
+          subscription: {
+            active: true,
+            platform: 'ios',
+            productId: transactionInfo.productId,
+            originalTransactionId: transactionInfo.originalTransactionId,
+            expiresAt: expiresDate ? admin.firestore.Timestamp.fromDate(expiresDate) : null,
+            lastVerified: admin.firestore.FieldValue.serverTimestamp(),
+            lastWebhookCorrelationId: correlationId
+          },
+          premiumUntil: expiresDate ? admin.firestore.Timestamp.fromDate(expiresDate) : null,
+          originalTransactionId: transactionInfo.originalTransactionId,
+          ownershipKey: `apple_sub_${transactionInfo.originalTransactionId}`,
+          productId: transactionInfo.productId,
+          platform: 'ios',
+        },
+        accountStatus: 'Premium Member',
+        lastWebhookUpdate: admin.firestore.FieldValue.serverTimestamp(),
+        correlationId
+      }, { merge: true });
+      
+      logger.info("Premium access granted via webhook", {
+        correlationId,
+        userId,
+        expiresAt: expiresDate?.toISOString(),
+        transactionId: transactionInfo.originalTransactionId
+      });
+    });
 
-  await admin.firestore().collection('users').doc(userId).set({
-    entitlements: {
-      premium: true,
-      subscription: {
-        active: true,
-        platform: 'ios',
-        productId: transactionInfo.productId,
-        originalTransactionId: transactionInfo.originalTransactionId,
-        expiresAt: expiresDate,
-        lastVerified: admin.firestore.FieldValue.serverTimestamp()
-      },
-      premiumUntil: expiresDate
-    },
-    correlationId
-  }, { merge: true });
-
-  logger.info("Premium access granted", {
-    correlationId,
-    userId,
-    expiresAt: expiresDate
-  });
-
-  logMetric('premium_granted_appstore', {
-    correlationId,
-    userId,
-    productId: transactionInfo.productId
-  });
+    logMetric('premium_granted_appstore', {
+      correlationId,
+      userId,
+      productId: transactionInfo.productId,
+      originalTransactionId: transactionInfo.originalTransactionId
+    });
+    
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Failed to grant premium from webhook", {
+      correlationId,
+      userId,
+      error: errorMessage,
+      transactionId: transactionInfo.originalTransactionId
+    });
+    
+    logMetric('premium_grant_failed', {
+      correlationId,
+      userId,
+      error: errorMessage
+    });
+    
+    throw error; // Re-throw to trigger webhook retry
+  }
 }
 
 /**
@@ -2169,3 +2339,149 @@ function decodeJWT(token: string): any {
     return null;
   }
 }
+
+/**
+ * Send Welcome Email via MailerLite
+ * Triggers when a new user document is created in Firestore
+ * Adds user to MailerLite which triggers their welcome automation
+ */
+export const sendWelcomeEmail = functionsV1
+  .runWith({ maxInstances: 10 })
+  .firestore
+  .document("users/{userId}")
+  .onCreate(async (snapshot: functionsV1.firestore.DocumentSnapshot, context: functionsV1.EventContext) => {
+  
+  // Safety check
+  if (!snapshot) {
+    logger.warn("No snapshot data in event, skipping welcome email");
+    return;
+  }
+  
+  const userData = snapshot.data();
+  const userId = context.params.userId;
+  
+  if (!userData) {
+    logger.warn("No user data in snapshot, skipping welcome email", { userId });
+    return;
+  }
+  
+  const email = userData.email;
+  const displayName = userData.name || email?.split('@')[0] || "there";
+  
+  logger.info("🎉 New user document created - preparing welcome email", { 
+    userId, 
+    email, 
+    displayName 
+  });
+
+  // Skip if no email
+  if (!email) {
+    logger.warn("User created without email, skipping welcome email", { userId });
+    return;
+  }
+  
+  // Check if welcome email already sent (idempotency)
+  if (userData.welcomeEmailSent === true) {
+    logger.info("Welcome email already sent, skipping", { userId, email });
+    return;
+  }
+
+  try {
+    // Get MailerLite API key from Firebase config
+    // Note: Set via: firebase functions:config:set mailerlite.api_key="YOUR_KEY"
+    const mailerliteConfig = (process as any).env.FIREBASE_CONFIG 
+      ? JSON.parse((process as any).env.FIREBASE_CONFIG)
+      : {};
+    
+    const apiKey = mailerliteConfig.mailerlite?.api_key || process.env.MAILERLITE_API_KEY;
+    
+    if (!apiKey) {
+      logger.error("❌ MailerLite API key not configured");
+      logger.error("Set it via: firebase functions:config:set mailerlite.api_key='YOUR_KEY'");
+      return; // Don't block user creation
+    }
+
+    logger.info("📧 Adding subscriber to MailerLite", { email, displayName });
+
+    // Add subscriber to MailerLite
+    const subscriberResponse = await fetch(
+      "https://connect.mailerlite.com/api/subscribers",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          email: email,
+          fields: {
+            name: displayName,
+          },
+          groups: [], // Add your MailerLite group IDs here: ["123456"]
+          status: "active",
+          subscribed_at: new Date().toISOString(),
+        }),
+      }
+    );
+
+    const responseText = await subscriberResponse.text();
+    
+    if (!subscriberResponse.ok) {
+      // Check if subscriber already exists (422 = validation error, often duplicate)
+      if (subscriberResponse.status === 422) {
+        logger.info("✅ Subscriber already exists in MailerLite (not an error)", { email });
+      } else {
+        logger.error("❌ Failed to add subscriber to MailerLite", {
+          status: subscriberResponse.status,
+          statusText: subscriberResponse.statusText,
+          error: responseText,
+          email,
+        });
+      }
+    } else {
+      try {
+        const subscriberData = JSON.parse(responseText);
+        logger.info("✅ Subscriber added to MailerLite successfully", {
+          subscriberId: subscriberData.data?.id,
+          email: email,
+        });
+      } catch (parseError) {
+        logger.info("✅ Subscriber added to MailerLite (response parse issue)", { email });
+      }
+    }
+
+    // Log metric for monitoring
+    logMetric("welcome_email_triggered", {
+      userId,
+      email,
+      timestamp: new Date().toISOString(),
+      success: subscriberResponse.ok || subscriberResponse.status === 422,
+    });
+
+    logger.info("✅ Welcome email flow completed", { userId, email });
+    
+    // Mark as sent in Firestore to prevent duplicates
+    await admin.firestore().collection("users").doc(userId).update({
+      welcomeEmailSent: true,
+      welcomeEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("❌ Error in sendWelcomeEmail function", {
+      error: errorMessage,
+      userId,
+      email,
+    });
+
+    // Log metric for failed emails
+    logMetric("welcome_email_failed", {
+      userId,
+      email,
+      error: errorMessage,
+    });
+
+    // Don't throw - log error but continue
+  }
+});
