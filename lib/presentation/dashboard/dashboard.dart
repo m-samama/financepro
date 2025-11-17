@@ -705,8 +705,9 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
             Tab(text: 'Reports'),
             Tab(text: 'ProsperPal'),
             Tab(text: 'Settings'),
-            Tab(text: 'Coming Soon\nTransactions'),
-            Tab(text: 'Coming Soon\nLearning Center'),
+            // COMMENTED OUT: Coming Soon tabs
+            // Tab(text: 'Coming Soon\nTransactions'),
+            // Tab(text: 'Coming Soon\nLearning Center'),
           ],
           onTap: (index) async {
             HapticFeedback.lightImpact();
@@ -749,16 +750,17 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
                   if (mounted) _tabController.animateTo(0);
                 });
                 break;
-              case 6:
-                Navigator.pushNamed(context, '/add-transaction').then((_) {
-                  if (mounted) _tabController.animateTo(0);
-                });
-                break;
-              case 7:
-                Navigator.pushNamed(context, '/add-learning-center').then((_) {
-                  if (mounted) _tabController.animateTo(0);
-                });
-                break;
+              // COMMENTED OUT: Navigation handlers for Coming Soon tabs
+              // case 6:
+              //   Navigator.pushNamed(context, '/add-transaction').then((_) {
+              //     if (mounted) _tabController.animateTo(0);
+              //   });
+              //   break;
+              // case 7:
+              //   Navigator.pushNamed(context, '/add-learning-center').then((_) {
+              //     if (mounted) _tabController.animateTo(0);
+              //   });
+              //   break;
             }
           },
         ),
