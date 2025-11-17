@@ -861,67 +861,70 @@ class _DashboardState extends State<Dashboard> with TickerProviderStateMixin, Wi
 
               SizedBox(height: 3.h),
 
-              // Spending Chart
-              SpendingChartWidget(),
+              // COMMENTED OUT: Weekly Spending Trend card
+              // // Spending Chart
+              // SpendingChartWidget(),
+              //
+              // SizedBox(height: 3.h),
 
-              SizedBox(height: 3.h),
+              // COMMENTED OUT: Recent Transactions card
+              // // Recent Transactions
+              // Padding(
+              //   padding: EdgeInsets.symmetric(horizontal: 4.w),
+              //   child: Row(
+              //     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              //     children: [
+              //       Text(
+              //         'Recent Transactions',
+              //         style: AppTheme.lightTheme.textTheme.titleLarge,
+              //       ),
+              //       TextButton(
+              //         onPressed: () {
+              //           Navigator.pushNamed(context, '/add-transaction');
+              //         },
+              //         child: Text('View All'),
+              //       ),
+              //     ],
+              //   ),
+              // ),
+              //
+              // SizedBox(height: 1.h),
+              //
+              // RecentTransactionsWidget(
+              //   transactions: recentTransactions,
+              //   onTransactionTap: (transaction) {
+              //     // Handle transaction tap
+              //   },
+              //   onTransactionLongPress: (transaction) {
+              //     _showTransactionContextMenu(transaction);
+              //   },
+              // ),
+              //
+              // SizedBox(height: 2.h),
 
-              // Recent Transactions
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4.w),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Recent Transactions',
-                      style: AppTheme.lightTheme.textTheme.titleLarge,
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/add-transaction');
-                      },
-                      child: Text('View All'),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: 1.h),
-
-              RecentTransactionsWidget(
-                transactions: recentTransactions,
-                onTransactionTap: (transaction) {
-                  // Handle transaction tap
-                },
-                onTransactionLongPress: (transaction) {
-                  _showTransactionContextMenu(transaction);
-                },
-              ),
-
-              SizedBox(height: 2.h),
-
-              // Quick Actions
-              QuickActionsWidget(
-                onAddExpense: () =>
-                    Navigator.pushNamed(context, '/add-transaction'),
-                onPayBill: () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AccountManagement(
-                        onAccountCreated: _refreshData,
-                        onAccountDeleted: _refreshData,
-                      ),
-                    ),
-                  );
-                  // Refresh data when returning from account management
-                  if (result != null || mounted) {
-                    _refreshData();
-                  }
-                },
-                onViewBudget: () =>
-                    Navigator.pushNamed(context, '/financial-reports'),
-              ),
+              // COMMENTED OUT: Quick Actions card
+              // // Quick Actions
+              // QuickActionsWidget(
+              //   onAddExpense: () =>
+              //       Navigator.pushNamed(context, '/add-transaction'),
+              //   onPayBill: () async {
+              //     final result = await Navigator.push(
+              //       context,
+              //       MaterialPageRoute(
+              //         builder: (context) => AccountManagement(
+              //           onAccountCreated: _refreshData,
+              //           onAccountDeleted: _refreshData,
+              //         ),
+              //       ),
+              //     );
+              //     // Refresh data when returning from account management
+              //     if (result != null || mounted) {
+              //       _refreshData();
+              //     }
+              //   },
+              //   onViewBudget: () =>
+              //       Navigator.pushNamed(context, '/financial-reports'),
+              // ),
 
               SizedBox(height: 10.h), // Bottom padding for FAB
             ],
