@@ -110,7 +110,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initializeTheme();
+    _initializeTheme(); // Now includes onboarding check
     _initializeServices(); // This is async but we don't await it to avoid blocking UI
     
     // 🧩 DEVELOPMENT ONLY: Uncomment to reset onboarding for testing
@@ -118,7 +118,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // ⚠️ MUST be commented out before production release
     // _resetOnboardingFlag();
     
-    _checkOnboarding(); // ✅ RE-ENABLED: Check if user has seen onboarding
+    // ✅ REMOVED: _checkOnboarding() now called inside _initializeTheme() to prevent race condition
     // _initDeepLinks();
   }
   
@@ -209,6 +209,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _initializeTheme() async {
     await _themeService.initializeTheme();
+    // ✅ FIX: Wait for onboarding check to complete BEFORE showing app
+    await _checkOnboarding();
     if (mounted) {
       setState(() {
         _isInitialized = true;
