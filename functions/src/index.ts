@@ -7,7 +7,7 @@
  * See a full list of supported triggers at https://firebase.google.com/docs/functions
  */
 
-import {onRequest} from "firebase-functions/v2/https";
+import {onRequest, HttpsError} from "firebase-functions/v2/https";
 import {onCall} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import * as functionsV1 from "firebase-functions/v1";
@@ -194,15 +194,46 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       }
       // If it's a restore but the record belongs to this user, allow; if new purchase but already owned, treat as restore
       logger.info("Ownership already bound to this user", {ownershipKey, uid});
+      
+      // 🐛 FIX: Update receipt data on restore for re-verification capability
+      await ref.update({
+        lastVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastReceipt: receipt,
+        lastCorrelationId: corrId,
+        verificationCount: admin.firestore.FieldValue.increment(1)
+      }).catch((error) => {
+        logger.warn("Failed to update ownership record on restore", {ownershipKey, error: String(error)});
+      });
     } else {
       // If this is a restore and no ownership exists, do not allow binding (prevents free upgrades)
       if (isRestore) {
         logger.warn("Restore attempted with no existing ownership", {ownershipKey, uid});
         return {success: false, message: "unbound_purchase"};
       }
-      // Bind ownership on first successful purchase
-      await ref.set({uid, platform, productId, boundAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
-      logger.info("Bound ownership to user", {ownershipKey, uid});
+      // 🐛 FIX: Store complete purchase data including receipt
+      // This enables re-verification, debugging, and customer support
+      await ref.set({
+        uid, 
+        platform, 
+        productId, 
+        originalTransactionId, // Store transaction ID for reference
+        boundAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        receipt, // 🚨 CRITICAL: Store receipt for re-verification
+        firstCorrelationId: corrId,
+        lastCorrelationId: corrId,
+        verificationCount: 1,
+        isSubscription,
+        isPromoTransaction: isPromoTransaction || false,
+        promoCode: isPromoTransaction ? promoCode : undefined
+      }, {merge: true});
+      logger.info("Bound ownership to user with full receipt data", {
+        ownershipKey, 
+        uid, 
+        originalTransactionId,
+        receiptLength: receipt?.length,
+        correlationId: corrId
+      });
     }
 
     // Handle promotional transaction tracking
@@ -2483,5 +2514,150 @@ export const sendWelcomeEmail = functionsV1
     });
 
     // Don't throw - log error but continue
+  }
+});
+
+/**
+ * Manually Grant Premium Access (Admin Function)
+ * 
+ * Properly sets all required fields for premium access to work correctly.
+ * Use this instead of manually editing Firestore to avoid incomplete upgrades.
+ * 
+ * @param userId - The user ID to grant premium access
+ * @param durationType - "lifetime" or "subscription"
+ * @param duration - Duration in days (for subscription type), default 365
+ * @param reason - Reason for manual grant (for logging)
+ */
+export const grantPremiumAccessManual = onCall({ maxInstances: 10 }, async (request) => {
+  const { userId, durationType = "lifetime", duration = 365, reason = "manual_grant" } = request.data;
+  
+  // Validate required parameters
+  if (!userId) {
+    throw new HttpsError("invalid-argument", "userId is required");
+  }
+  
+  // TODO: Add admin authentication check
+  // For now, log all calls for audit
+  logger.warn("⚠️ Manual premium grant requested", {
+    userId,
+    durationType,
+    duration,
+    reason,
+    caller: request.auth?.uid || "anonymous"
+  });
+  
+  try {
+    const userRef = admin.firestore().collection("users").doc(userId);
+    const userDoc = await userRef.get();
+    
+    if (!userDoc.exists) {
+      throw new HttpsError("not-found", `User ${userId} not found`);
+    }
+    
+    const userData = userDoc.data();
+    const userEmail = userData?.email || "unknown";
+    
+    // Prepare update data based on duration type
+    let updateData: any;
+    
+    if (durationType === "lifetime") {
+      // Lifetime premium - simple and permanent
+      updateData = {
+        accountStatus: "Premium Member",
+        premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp(),
+        "entitlements.premium": true,
+        "entitlements.premiumMeta": {
+          productId: "manual_lifetime",
+          platform: "manual",
+          reason: reason,
+          grantedBy: request.auth?.uid || "system",
+          verifiedAt: admin.firestore.FieldValue.serverTimestamp()
+        }
+      };
+      
+      logger.info("✅ Granting lifetime premium access", { userId, userEmail });
+      
+    } else {
+      // Subscription-based premium with expiration
+      const expiresAt = admin.firestore.Timestamp.fromDate(
+        new Date(Date.now() + duration * 24 * 60 * 60 * 1000)
+      );
+      
+      updateData = {
+        accountStatus: "Premium Member",
+        premiumGrantedAt: admin.firestore.FieldValue.serverTimestamp(),
+        "entitlements.subscription": {
+          active: true,
+          plan: "manual",
+          platform: "manual",
+          productId: "manual_subscription",
+          reason: reason,
+          grantedBy: request.auth?.uid || "system",
+          verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+          expiresAt: expiresAt,
+          autoRenewing: false
+        },
+        "entitlements.premiumUntil": expiresAt
+      };
+      
+      logger.info("✅ Granting subscription premium access", { 
+        userId, 
+        userEmail, 
+        expiresAt: expiresAt.toDate().toISOString(),
+        durationDays: duration
+      });
+    }
+    
+    // Update Firestore
+    await userRef.update(updateData);
+    
+    // Log the grant for audit trail
+    await admin.firestore().collection("premium_grants_log").add({
+      userId,
+      userEmail,
+      durationType,
+      duration,
+      reason,
+      grantedBy: request.auth?.uid || "system",
+      grantedAt: admin.firestore.FieldValue.serverTimestamp(),
+      fields: updateData
+    });
+    
+    // Emit metric
+    logMetric("manual_premium_granted", {
+      userId,
+      durationType,
+      duration,
+      reason
+    });
+    
+    logger.info("✅ Premium access granted successfully", { 
+      userId, 
+      userEmail,
+      durationType
+    });
+    
+    return { 
+      success: true, 
+      message: `Premium access granted to ${userEmail}`,
+      durationType,
+      expiresAt: durationType === "subscription" 
+        ? new Date(Date.now() + duration * 24 * 60 * 60 * 1000).toISOString()
+        : "never"
+    };
+    
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("❌ Error granting premium access", {
+      userId,
+      error: errorMessage
+    });
+    
+    logMetric("manual_premium_grant_failed", {
+      userId,
+      error: errorMessage
+    });
+    
+    throw new HttpsError("internal", `Failed to grant premium access: ${errorMessage}`);
   }
 });

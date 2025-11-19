@@ -156,6 +156,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       
       // Initialize purchase services
       final purchaseService = PurchaseService.instance;
+      
+      // 🐛 FIX: Clear any stale promo state from previous session
+      // This prevents "Promo applied" from showing without user input
+      purchaseService.clearPromoOffer();
+      debugPrint('🎟️ Cleared promo state on app initialization');
+      
       await purchaseService.loadProducts();
       purchaseService.startListeningPurchases();
       
