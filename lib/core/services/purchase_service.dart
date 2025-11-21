@@ -686,10 +686,14 @@ class PurchaseService {
         // Ensure any local override is cleared; rely on Firestore entitlement flip
         await EntitlementsService.instance.clearDebugOverride();
         
+        // 🚀 OPTIMISTIC UPDATE: Grant access immediately!
+        EntitlementsService.instance.enableOptimisticPremium();
+        
         print('✅ Debug override cleared, waiting for Firestore propagation...');
         
         // Add small delay to allow Firestore write propagation
-        await Future.delayed(const Duration(milliseconds: 1500));
+        // Reduced from 1500ms since we have optimistic update now
+        await Future.delayed(const Duration(milliseconds: 500));
         
         // Force a refresh of the entitlements to ensure UI updates immediately
         await EntitlementsService.instance.refreshEntitlements();

@@ -18,6 +18,8 @@ class EntitlementsService {
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSubscription;
   bool _debugOverride = false;
+  bool _optimisticPremium = false; // Optimistic flag for immediate access
+  Timer? _optimisticTimer; // Timer to clear optimistic flag
   bool _wasPremiumBefore = false; // Track previous premium status
 
   Future<void> initialize() async {
@@ -138,6 +140,26 @@ class EntitlementsService {
     }
   }
 
+  /// Enable optimistic premium access immediately after purchase
+  /// This gives the user instant access while waiting for Firestore to sync
+  void enableOptimisticPremium() {
+    print('🚀 Enabling optimistic premium access');
+    _optimisticPremium = true;
+    isPremium.value = true;
+    
+    // Cancel existing timer if any
+    _optimisticTimer?.cancel();
+    
+    // Set a safety timer to clear the flag after 60 seconds
+    // This prevents getting stuck in optimistic mode if backend fails
+    _optimisticTimer = Timer(const Duration(seconds: 60), () {
+      print('⏰ Optimistic premium timer expired, reverting to server truth');
+      _optimisticPremium = false;
+      // Re-evaluate based on last known server state (or re-fetch)
+      _attachUserListener(FirebaseAuth.instance.currentUser?.uid);
+    });
+  }
+
   Future<void> _setPremium(bool value) async {
     print('🔧 _setPremium called with value: $value');
     print('🔧 Current debug override: $_debugOverride');
@@ -147,6 +169,21 @@ class EntitlementsService {
       print('🔧 Debug override is active, ignoring server value');
       return;
     }
+    
+    // If we are in optimistic mode and the server says "false", ignore it
+    // This prevents the UI from flickering back to free mode while waiting for sync
+    if (_optimisticPremium && !value) {
+      print('🚀 Optimistic premium active, ignoring server "false" value');
+      return;
+    }
+    
+    // If server confirms premium (value == true), we can clear the optimistic flag
+    if (_optimisticPremium && value) {
+      print('✅ Server confirmed premium, clearing optimistic flag');
+      _optimisticPremium = false;
+      _optimisticTimer?.cancel();
+    }
+
     if (isPremium.value == value) {
       print('🔧 Premium value unchanged, no update needed');
       return;

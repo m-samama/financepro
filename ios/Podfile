@@ -149,6 +149,27 @@ post_install do |installer|
       end
     end
     
+    # Fix for SDWebImage typeof issues with Xcode 16
+    if target.name.include?('SDWebImage')
+      target.build_configurations.each do |config|
+        config.build_settings['CLANG_ENABLE_OBJC_WEAK'] = 'YES'
+        config.build_settings['CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF'] = 'NO'
+        config.build_settings['GCC_C_LANGUAGE_STANDARD'] = 'gnu11'
+        config.build_settings['OTHER_CFLAGS'] = [
+          '$(inherited)',
+          '-Wno-error=implicit-function-declaration',
+          '-Wno-implicit-function-declaration',
+          '-Wno-error=undeclared-identifier',
+          '-Wno-undeclared-identifier',
+          '-Wno-error=unguarded-availability-new',
+          '-Wno-unguarded-availability-new',
+          '-w'
+        ]
+        config.build_settings['GCC_TREAT_WARNINGS_AS_ERRORS'] = 'NO'
+        config.build_settings['GCC_WARN_UNINITIALIZED_AUTOS'] = 'NO'
+      end
+    end
+    
     # Remove problematic compiler flags from individual source files
     target.build_phases.each do |phase|
       next unless phase.respond_to?(:files)

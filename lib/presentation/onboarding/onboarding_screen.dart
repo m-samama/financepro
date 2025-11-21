@@ -227,17 +227,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                       _OnboardingPage(
                         angle: _dialAngle,
                         title: 'Welcome to ProsperPro',
-                        subtitle: 'We\'re glad you\'re here. Your journey to financial confidence starts now.',
+                        subtitle: 'We\'re glad you\'re here. Start with clarity, Build with confidence.',
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,
                         title: 'Build Your Game Plan',
-                        subtitle: 'Finance isn\'t luck, it\'s built. Let\'s build your blueprint together.',
+                        subtitle: 'Your goals, Your game plan',
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,
                         title: 'Start Winning NOW!',
-                        subtitle: 'Join others who have already unlocked their financial potential. Let\'s get started!',
+                        subtitle: 'Join others and unlock your financial future',
                       ),
                     ],
                   ),
