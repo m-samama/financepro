@@ -67,11 +67,20 @@ class PurchaseService {
   bool _awaitingAppStoreSheet = false;
   // Track when a purchase was initiated so we can classify unexpected "restored" events
   DateTime? _lastPurchaseInitiatedAt;
+  // Track if we're in an offer code redemption flow (Apple native redemption sheet)
+  bool _isRedeemingOfferCode = false;
+  DateTime? _offerCodeRedemptionStartedAt;
 
   bool _recentPurchaseInitiated() {
     if (_lastPurchaseInitiatedAt == null) return false;
     final diff = DateTime.now().difference(_lastPurchaseInitiatedAt!);
     return diff.inMinutes < 5; // treat events within 5 minutes as part of the current flow
+  }
+
+  bool _recentOfferCodeRedemptionStarted() {
+    if (_offerCodeRedemptionStartedAt == null) return false;
+    final diff = DateTime.now().difference(_offerCodeRedemptionStartedAt!);
+    return diff.inMinutes < 5; // treat events within 5 minutes as part of the redemption flow
   }
 
   Future<void> loadProducts() async {
@@ -203,7 +212,15 @@ class PurchaseService {
           print('🧭 Reclassifying restored -> purchased due to recent buy flow');
         }
         
-        final effectiveStatus = restoredButLikelyNewPurchase ? PurchaseStatus.purchased : p.status;
+        // 🎟️ OFFER CODE FIX: If we're redeeming an offer code and receive a restored event, treat it as purchased
+        final bool offerCodeRedemption =
+            _isRedeemingOfferCode && _recentOfferCodeRedemptionStarted() && p.status == PurchaseStatus.restored;
+        if (offerCodeRedemption) {
+          print('🎟️ Reclassifying restored -> purchased due to offer code redemption flow');
+          print('🎟️ Offer code redemption detected - will verify with backend');
+        }
+        
+        final effectiveStatus = (restoredButLikelyNewPurchase || offerCodeRedemption) ? PurchaseStatus.purchased : p.status;
         
         switch (effectiveStatus) {
           case PurchaseStatus.pending:
@@ -654,8 +671,9 @@ class PurchaseService {
     // Determine if this is actually a restore or new purchase
     final bool isRestoredStatus = p.status == PurchaseStatus.restored;
     final bool restoredButLikelyNewPurchase = !_isRestoring && _recentPurchaseInitiated() && isRestoredStatus;
-    final bool isActualRestore = (isRestoredStatus && !restoredButLikelyNewPurchase) || _isRestoring;
-    print('🔍 Purchase classification - Status: ${p.status}, _isRestoring: $_isRestoring, recentPurchaseInitiated: ${_recentPurchaseInitiated()}, Reclassified restore: $restoredButLikelyNewPurchase, Treating as restore: $isActualRestore');
+    final bool offerCodeRedemption = _isRedeemingOfferCode && _recentOfferCodeRedemptionStarted() && isRestoredStatus;
+    final bool isActualRestore = (isRestoredStatus && !restoredButLikelyNewPurchase && !offerCodeRedemption) || _isRestoring;
+    print('🔍 Purchase classification - Status: ${p.status}, _isRestoring: $_isRestoring, _isRedeemingOfferCode: $_isRedeemingOfferCode, recentPurchaseInitiated: ${_recentPurchaseInitiated()}, recentOfferCodeRedemption: ${_recentOfferCodeRedemptionStarted()}, Reclassified restore: $restoredButLikelyNewPurchase, Offer code redemption: $offerCodeRedemption, Treating as restore: $isActualRestore');
 
     try {
       // Generate correlation ID for tracking
@@ -700,14 +718,26 @@ class PurchaseService {
         
         print('🔍 Entitlements refreshed with correlationId: $correlationId');
         
-        // Check if this was a promotional purchase
+        // Check if this was a promotional purchase or offer code redemption
         final wasPromoTransaction = promoOfferActive.value && _activePromoCode != null;
+        final wasOfferCodeRedemption = _isRedeemingOfferCode;
         
         if (_isRestoring) {
           infoMessage.value = 'Restore completed. Premium active.';
           TopBanner.showSuccess('Restore completed');
+        } else if (wasOfferCodeRedemption) {
+          // Special handling for offer code redemptions (Apple native)
+          infoMessage.value = 'Offer code redeemed! Premium unlocked.';
+          TopBanner.showSuccess('🎉 Offer Redeemed!');
+          TopBanner.showSuccess('🎆 Welcome to Premium!');
+          
+          print('🎟️ Offer code redemption completed successfully');
+          
+          // Clear the offer code state
+          _isRedeemingOfferCode = false;
+          _offerCodeRedemptionStartedAt = null;
         } else if (wasPromoTransaction) {
-          // Special handling for promotional purchases
+          // Special handling for promotional purchases (legacy custom promo system)
           infoMessage.value = 'Promotional offer redeemed! 12 months of Premium unlocked.';
           TopBanner.showSuccess('🎉 Promo Code Redeemed!');
           TopBanner.showSuccess('🎆 Welcome to 12 months of Premium!');
@@ -853,11 +883,13 @@ class PurchaseService {
   // This method was for gift cards, not promotional offers.
   // Promotional offers work automatically during normal purchase flow.
   
-  /// Clear promotional offer state
+  /// Clear promotional offer state and offer code redemption state
   void clearPromoOffer() {
     promoOfferActive.value = false;
     _activePromoCode = null;
-    print('🎟️ Promotional offer state cleared');
+    _isRedeemingOfferCode = false;
+    _offerCodeRedemptionStartedAt = null;
+    print('🎟️ Promotional offer state and offer code redemption state cleared');
   }
   
   /// Get current promotional code
@@ -872,6 +904,14 @@ class PurchaseService {
   Future<void> showNativeCodeRedemptionSheet(BuildContext context) async {
     print('🎟️ [PurchaseService] Showing code redemption interface...');
     
+    // 🎟️ CRITICAL: Set flag BEFORE showing sheet so purchase listener can detect offer code redemptions
+    _isRedeemingOfferCode = true;
+    _offerCodeRedemptionStartedAt = DateTime.now();
+    print('🎟️ [PurchaseService] Offer code redemption flow started - flag set to true');
+    
+    // Ensure purchase listener is active
+    startListeningPurchases();
+    
     // Check if we should use native sheet (feature flag + platform check)
     final shouldUseNative = await AppleOfferCodeService.instance.shouldUseNativeSheet();
     
@@ -881,12 +921,28 @@ class PurchaseService {
       
       if (!success) {
         print('⚠️ [PurchaseService] Native sheet failed, falling back to custom dialog');
+        // Clear flag if sheet failed to show
+        _isRedeemingOfferCode = false;
+        _offerCodeRedemptionStartedAt = null;
         // Fallback to custom dialog if native fails
         // ignore: deprecated_member_use_from_same_package
         await showPromoCodeDialog(context);
+      } else {
+        print('✅ [PurchaseService] Native sheet completed - waiting for purchase update...');
+        // Start timeout to reset flag after 5 minutes (safety mechanism)
+        Future.delayed(const Duration(minutes: 5), () {
+          if (_isRedeemingOfferCode) {
+            print('⏰ [PurchaseService] Offer code redemption timeout - clearing flag');
+            _isRedeemingOfferCode = false;
+            _offerCodeRedemptionStartedAt = null;
+          }
+        });
       }
     } else {
       print('ℹ️ [PurchaseService] Using legacy custom promo dialog (feature flag disabled or unsupported platform)');
+      // Clear flag for legacy flow (handles its own state)
+      _isRedeemingOfferCode = false;
+      _offerCodeRedemptionStartedAt = null;
       // Use legacy custom dialog
       // ignore: deprecated_member_use_from_same_package
       await showPromoCodeDialog(context);
