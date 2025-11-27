@@ -269,7 +269,7 @@ class _WelcomeModalState extends State<WelcomeModal>
           SizedBox(height: 1.h),
           // Subtitle
           Text(
-            'Here\'s how to get started:',
+            'Here\'s the best way to get started:',
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.textTheme.bodySmall?.color,
               fontSize: 16,
@@ -404,7 +404,7 @@ class _WelcomeModalState extends State<WelcomeModal>
                 elevation: 3,
               ),
               child: const Text(
-                'Let\'s Get Started!',
+                'I\'ll explore on my own',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -414,7 +414,7 @@ class _WelcomeModalState extends State<WelcomeModal>
           ),
           SizedBox(height: 1.h),
           // Secondary dismiss text button
-          TextButton(
+          /*TextButton(
             onPressed: _onDismiss,
             child: Text(
               'I\'ll explore on my own',
@@ -423,7 +423,7 @@ class _WelcomeModalState extends State<WelcomeModal>
                 fontSize: 14,
               ),
             ),
-          ),
+          ),*/
         ],
       ),
     );

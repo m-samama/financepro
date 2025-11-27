@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'entitlements_service.dart';
 import '../../widgets/top_banner.dart';
 import 'apple_offer_code_service.dart';
@@ -70,6 +72,8 @@ class PurchaseService {
   // Track if we're in an offer code redemption flow (Apple native redemption sheet)
   bool _isRedeemingOfferCode = false;
   DateTime? _offerCodeRedemptionStartedAt;
+  static const String _pendingOfferPrefKey = 'pending_offer_redemption_active';
+  static const String _pendingOfferTimestampKey = 'pending_offer_redemption_started_at';
 
   bool _recentPurchaseInitiated() {
     if (_lastPurchaseInitiatedAt == null) return false;
@@ -81,6 +85,75 @@ class PurchaseService {
     if (_offerCodeRedemptionStartedAt == null) return false;
     final diff = DateTime.now().difference(_offerCodeRedemptionStartedAt!);
     return diff.inMinutes < 5; // treat events within 5 minutes as part of the redemption flow
+  }
+
+  Future<void> _persistOfferRedemptionState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_pendingOfferPrefKey, true);
+      await prefs.setInt(_pendingOfferTimestampKey, DateTime.now().millisecondsSinceEpoch);
+      print('🎟️ Persisted pending offer redemption flag for crash-safe recovery');
+    } catch (e) {
+      print('⚠️ Failed to persist pending offer redemption flag: $e');
+    }
+  }
+
+  Future<void> _clearPersistedOfferRedemptionState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_pendingOfferPrefKey);
+      await prefs.remove(_pendingOfferTimestampKey);
+      print('🎟️ Cleared pending offer redemption flag');
+    } catch (e) {
+      print('⚠️ Failed to clear pending offer redemption flag: $e');
+    }
+  }
+
+  Future<void> restorePendingOfferRedemptionIfNeeded() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pending = prefs.getBool(_pendingOfferPrefKey) ?? false;
+      if (!pending) {
+        print('🎟️ No pending offer redemption detected on startup');
+        return;
+      }
+
+      final storedTs = prefs.getInt(_pendingOfferTimestampKey);
+      _offerCodeRedemptionStartedAt = storedTs != null
+          ? DateTime.fromMillisecondsSinceEpoch(storedTs)
+          : DateTime.now();
+      _isRedeemingOfferCode = true;
+
+      print('🎟️ Pending offer redemption detected on startup - forcing restorePurchases to flush queue');
+      await InAppPurchase.instance.restorePurchases();
+    } catch (e) {
+      print('⚠️ Failed to restore pending offer redemption state: $e');
+    }
+  }
+
+  Future<PurchaseVerificationData?> _refreshAppleReceiptData() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      print('🧾 Receipt refresh skipped (platform: $defaultTargetPlatform, kIsWeb: $kIsWeb)');
+      return null;
+    }
+    try {
+      infoMessage.value ??= 'Refreshing App Store receipt…';
+      final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseStoreKitPlatformAddition>();
+      if (addition == null) {
+        print('⚠️ InAppPurchaseStoreKitPlatformAddition not available');
+        return null;
+      }
+      final data = await addition.refreshPurchaseVerificationData();
+      if (data == null) {
+        print('⚠️ refreshPurchaseVerificationData returned null');
+      } else {
+        print('🧾 Refreshed App Store receipt length: ${data.serverVerificationData.length}');
+      }
+      return data;
+    } catch (e) {
+      print('❌ Failed to refresh App Store receipt: $e');
+      return null;
+    }
   }
 
   Future<void> loadProducts() async {
@@ -667,6 +740,8 @@ class PurchaseService {
 
     print('🔍 Verifying purchase for user: ${currentUser.uid}');
     print('🔍 Purchase details: ${p.productID}, status: ${p.status}');
+    print('🧾 purchaseID: ${p.purchaseID ?? 'unknown'}, pendingCompletePurchase: ${p.pendingCompletePurchase}');
+    print('🧾 transactionDate: ${p.transactionDate}, localReceiptLen: ${p.verificationData.localVerificationData.length}, serverReceiptLen: ${p.verificationData.serverVerificationData.length}');
     
     // Determine if this is actually a restore or new purchase
     final bool isRestoredStatus = p.status == PurchaseStatus.restored;
@@ -679,26 +754,59 @@ class PurchaseService {
       // Generate correlation ID for tracking
       final correlationId = 'purchase_${DateTime.now().millisecondsSinceEpoch}_${p.productID.hashCode.abs()}';
       print('🔍 Verifying purchase with correlationId: $correlationId');
-      
-      // Call cloud function to verify the purchase
+
       final callable = FirebaseFunctions.instance.httpsCallable('iapVerify');
       final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
-      final receipt = _extractReceiptForBackend(p, platform);
-      
+      String activeReceipt = _extractReceiptForBackend(p, platform);
+      bool verificationSuccess = false;
+      String failureMessage = '';
+      bool retriedWithFreshReceipt = false;
+      int attemptCount = 0;
+
+      infoMessage.value ??= 'Verifying purchase…';
+
+      while (true) {
+        attemptCount++;
+      print('🧾 Sending receipt for verification (attempt $attemptCount, refreshed: $retriedWithFreshReceipt)');
+      print('🧾 Receipt type: ${activeReceipt.contains('.') ? 'JWS (StoreKit 2)' : 'AppStore Receipt Blob'}');
       final result = await callable.call({
-        'receipt': receipt,
-        'platform': platform,
-        'productId': p.productID,
-        'isRestore': isActualRestore,
-        'correlationId': correlationId,
-      });
+          'receipt': activeReceipt,
+          'platform': platform,
+          'productId': p.productID,
+          'isRestore': isActualRestore,
+          'correlationId': correlationId,
+          'attempt': attemptCount,
+          'usedRefreshedReceipt': retriedWithFreshReceipt,
+        });
 
-      // Expecting { success: bool, message: string }
-      final data = (result.data is Map) ? Map<String, dynamic>.from(result.data as Map) : <String, dynamic>{};
-      final success = data['success'] == true;
-      final message = (data['message'] ?? '').toString();
+        final data = (result.data is Map)
+            ? Map<String, dynamic>.from(result.data as Map)
+            : <String, dynamic>{};
+        verificationSuccess = data['success'] == true;
+        failureMessage = (data['message'] ?? '').toString();
 
-      if (success) {
+        if (verificationSuccess) {
+          break;
+        }
+
+        final bool canRetryWithFreshReceipt =
+            !retriedWithFreshReceipt && platform == 'ios';
+        if (canRetryWithFreshReceipt) {
+          print('⚠️ Verification failed ($failureMessage). Attempting to refresh App Store receipt...');
+          final refreshedData = await _refreshAppleReceiptData();
+          if (refreshedData != null) {
+            retriedWithFreshReceipt = true;
+            activeReceipt = refreshedData.serverVerificationData;
+            continue;
+          } else {
+            print('⚠️ Receipt refresh returned null - cannot retry');
+          }
+        }
+
+        break;
+      }
+
+      if (verificationSuccess) {
         print('✅ Purchase verification successful, clearing debug override and updating entitlements');
         
         // Ensure any local override is cleared; rely on Firestore entitlement flip
@@ -736,6 +844,7 @@ class PurchaseService {
           // Clear the offer code state
           _isRedeemingOfferCode = false;
           _offerCodeRedemptionStartedAt = null;
+          await _clearPersistedOfferRedemptionState();
         } else if (wasPromoTransaction) {
           // Special handling for promotional purchases (legacy custom promo system)
           infoMessage.value = 'Promotional offer redeemed! 12 months of Premium unlocked.';
@@ -761,7 +870,8 @@ class PurchaseService {
         print('🔍 Was promotional transaction: $wasPromoTransaction');
       } else {
         // Map server messages to user-friendly text
-        switch (message) {
+        print('❌ Purchase verification failed after $attemptCount attempts. Message: $failureMessage');
+        switch (failureMessage) {
           case 'owned_by_different_user':
             infoMessage.value = 'This purchase belongs to a different account.';
             break;
@@ -774,7 +884,17 @@ class PurchaseService {
           default:
             infoMessage.value = _isRestoring
                 ? 'No valid purchases found to restore.'
-                : 'Purchase verification failed. Please contact support.';
+                : 'Purchase verification failed. Please tap Restore Purchases or contact support.';
+        }
+
+        if (offerCodeRedemption) {
+          print('🎟️ Offer code verification failed - triggering restorePurchases() for ${currentUser.uid}');
+          try {
+            _isRestoring = true;
+            await InAppPurchase.instance.restorePurchases();
+          } catch (restoreError) {
+            print('⚠️ Failed to trigger restorePurchases after offer code failure: $restoreError');
+          }
         }
       }
     } catch (e) {
@@ -884,11 +1004,12 @@ class PurchaseService {
   // Promotional offers work automatically during normal purchase flow.
   
   /// Clear promotional offer state and offer code redemption state
-  void clearPromoOffer() {
+  Future<void> clearPromoOffer() async {
     promoOfferActive.value = false;
     _activePromoCode = null;
     _isRedeemingOfferCode = false;
     _offerCodeRedemptionStartedAt = null;
+    await _clearPersistedOfferRedemptionState();
     print('🎟️ Promotional offer state and offer code redemption state cleared');
   }
   
@@ -907,6 +1028,7 @@ class PurchaseService {
     // 🎟️ CRITICAL: Set flag BEFORE showing sheet so purchase listener can detect offer code redemptions
     _isRedeemingOfferCode = true;
     _offerCodeRedemptionStartedAt = DateTime.now();
+    await _persistOfferRedemptionState();
     print('🎟️ [PurchaseService] Offer code redemption flow started - flag set to true');
     
     // Ensure purchase listener is active
@@ -924,6 +1046,7 @@ class PurchaseService {
         // Clear flag if sheet failed to show
         _isRedeemingOfferCode = false;
         _offerCodeRedemptionStartedAt = null;
+        await _clearPersistedOfferRedemptionState();
         // Fallback to custom dialog if native fails
         // ignore: deprecated_member_use_from_same_package
         await showPromoCodeDialog(context);
@@ -935,6 +1058,7 @@ class PurchaseService {
             print('⏰ [PurchaseService] Offer code redemption timeout - clearing flag');
             _isRedeemingOfferCode = false;
             _offerCodeRedemptionStartedAt = null;
+            _clearPersistedOfferRedemptionState();
           }
         });
       }
@@ -943,6 +1067,7 @@ class PurchaseService {
       // Clear flag for legacy flow (handles its own state)
       _isRedeemingOfferCode = false;
       _offerCodeRedemptionStartedAt = null;
+      await _clearPersistedOfferRedemptionState();
       // Use legacy custom dialog
       // ignore: deprecated_member_use_from_same_package
       await showPromoCodeDialog(context);

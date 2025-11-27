@@ -236,7 +236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
                       ),
                       _OnboardingPage(
                         angle: _dialAngle,
-                        title: 'Start Winning NOW!',
+                        title: 'Start Winning Now!',
                         subtitle: 'Join others and unlock your financial future',
                       ),
                     ],
@@ -368,7 +368,7 @@ class _LockDial extends StatelessWidget {
             child: Transform.rotate(
               angle: angle,
               child: Image.asset(
-                'assets/images/lock_dial.png',
+                'assets/images/Gemini_Lock_dial.png',
                 width: 60.w,
                 fit: BoxFit.contain,
               ),
