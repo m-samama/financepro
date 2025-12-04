@@ -8,6 +8,7 @@ import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import 'entitlements_service.dart';
 import '../../widgets/top_banner.dart';
 import 'apple_offer_code_service.dart';
@@ -400,9 +401,27 @@ class PurchaseService {
     _lastPurchaseInitiatedAt = DateTime.now();
     
     try {
+      // Create deterministic UUID from user ID for appAccountToken (StoreKit 2)
+      // This allows Apple to link the purchase to this specific user account
+      // enabling "self-healing" transactions even if our backend misses the webhook.
+      final userUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      String? appAccountToken;
+      
+      if (userUid.isNotEmpty) {
+        try {
+          // Generate a v5 UUID based on the user ID to ensure it's a valid UUID format
+          // consistent for this user.
+          appAccountToken = const Uuid().v5(Uuid.NAMESPACE_URL, userUid);
+          print('🔐 Generated appAccountToken for user $userUid: $appAccountToken');
+        } catch (e) {
+          print('⚠️ Failed to generate appAccountToken: $e');
+        }
+      }
+
       // Create purchase parameter
       PurchaseParam purchaseParam = PurchaseParam(
         productDetails: product,
+        applicationUserName: appAccountToken,
       );
       
       // For promotional offers, Apple handles the discount automatically
@@ -897,15 +916,29 @@ class PurchaseService {
           }
         }
       }
+      
+      // Only complete purchase if successful or if it's a non-retriable error
+      // If it's a network error or verification failed but might succeed later, don't complete
+      // so it stays in the queue and retries on next app launch.
+      if (verificationSuccess || 
+          failureMessage == 'owned_by_different_user' || 
+          failureMessage == 'unbound_purchase' || // Can't verify without binding
+          failureMessage.contains('verification failed')) { // Hard failure
+        print('✅ Completing purchase transaction ${p.productID}');
+        await InAppPurchase.instance.completePurchase(p);
+      } else {
+        print('⚠️ NOT completing purchase transaction ${p.productID} - will retry verification later');
+      }
+
     } catch (e) {
+      print('❌ Exception during purchase handling: $e');
       if (_isRestoring) {
         infoMessage.value = 'Error verifying restored purchases.';
       } else {
         infoMessage.value = 'Purchase verification failed. Please try again.';
       }
+      // Do NOT complete purchase on exception (likely network), so it retries
     }
-    
-    InAppPurchase.instance.completePurchase(p);
   }
 
   /// Extracts the correct receipt data per platform for backend verification.
