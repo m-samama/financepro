@@ -141,8 +141,8 @@ export const iapVerify = onCall({ maxInstances: 10 }, async (request) => {
       logger.info("Starting Apple verification", {productId, receiptLength: receipt?.length});
       const apple = await verifyApple(receipt, productId, isSubscription);
       originalTransactionId = apple.originalTransactionId; // BUG FIX #2: Save from verification
-      logger.info("Apple verification result", {verified: apple.verified, originalTransactionId: apple.originalTransactionId});
-      if (!apple.verified) return {success: false, message: "verification failed"};
+      logger.info("Apple verification result", {verified: apple.verified, originalTransactionId: apple.originalTransactionId, error: apple.error});
+      if (!apple.verified) return {success: false, message: apple.error || "verification failed"};
       
       // Check if user has promo eligibility - if they do, this might be a promotional purchase
       try {
@@ -726,7 +726,7 @@ export const generateAiInsights = onCall({ maxInstances: 20 }, async (request) =
 
 
 // Apple verification (App Store): expects app to pass appStoreReceipt string.
-async function verifyApple(appStoreReceipt: string, productId: string, isSubscription: boolean): Promise<{verified: boolean; originalTransactionId?: string}> {
+async function verifyApple(appStoreReceipt: string, productId: string, isSubscription: boolean): Promise<{verified: boolean; originalTransactionId?: string; error?: string}> {
   // Clean the receipt data - remove any whitespace and ensure it's valid base64
   const cleanReceipt = appStoreReceipt.trim().replace(/\s/g, '');
   logger.info("Processing receipt", {
@@ -775,13 +775,16 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
               (payload.environment === 'Sandbox' || payload.environment === 'Production')) {
             logger.info("JWT transaction validation passed", {
               transactionId: payload.transactionId,
+              originalTransactionId: payload.originalTransactionId,
               receiptProductId: payload.productId,
               requestedProductId: productId,
               productIdsMatch: payload.productId === productId,
               environment: payload.environment
             });
-            return {verified: true, originalTransactionId: payload.transactionId};
+            // CORE FIX: Return originalTransactionId, NOT transactionId
+            return {verified: true, originalTransactionId: payload.originalTransactionId};
           } else {
+            const errorReason = !isValidSubscriptionMatch ? 'product_id_mismatch' : 'invalid_environment_or_transaction_id';
             logger.warn("JWT transaction validation failed", {
               hasTransactionId: !!payload.transactionId,
               receiptProductId: payload.productId,
@@ -789,9 +792,10 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
               receiptProductIsValid,
               requestedProductIsValid,
               isValidSubscriptionMatch,
-              environment: payload.environment
+              environment: payload.environment,
+              errorReason
             });
-            return {verified: false};
+            return {verified: false, error: errorReason};
           }
         }
       }
@@ -816,7 +820,7 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
         return {verified: true, originalTransactionId: json.transactionId};
       }
       
-      return {verified: false};
+      return {verified: false, error: "invalid_json_transaction"};
     }
   } catch (e) {
     // Not base64-encoded JSON, continue with normal flow
@@ -847,12 +851,19 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
       firstChars: cleanReceipt.substring(0, 50),
       length: cleanReceipt.length
     });
-    return {verified: false};
+    return {verified: false, error: "invalid_receipt_format"};
+  }
+
+  // CRITICAL: Check for Apple Shared Secret
+  const sharedSecret = process.env.APPLE_SHARED_SECRET;
+  if (!sharedSecret && isSubscription) {
+    logger.error("CRITICAL: APPLE_SHARED_SECRET is missing in environment variables. Subscription verification will fail.");
+    return {verified: false, error: "missing_shared_secret"};
   }
   
   const body = {
     "receipt-data": cleanReceipt,
-    "password": process.env.APPLE_SHARED_SECRET || "", // Add shared secret if available
+    "password": sharedSecret || "", // Add shared secret if available
   } as any;
   
   // Apple guidance: validate production first; if 21007, retry sandbox
@@ -862,17 +873,22 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
   // Helper to POST and parse
   async function postTo(url: string) {
     logger.info("Trying Apple endpoint", {url, receiptLength: appStoreReceipt?.length});
-    const res = await fetch(url, {
-      method: "POST",
-      body: JSON.stringify(body),
-      headers: {"Content-Type": "application/json"},
-      timeout: 10000,
-    } as any);
-    logger.info("Apple response", {url, status: res.status, ok: res.ok});
-    if (!res.ok) return { ok: false, json: null as any };
-    const json = await res.json() as any;
-    logger.info("Apple JSON response", {url, status: json.status, hasReceipt: !!json.receipt, environment: json.environment});
-    return { ok: true, json };
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: {"Content-Type": "application/json"},
+        timeout: 10000,
+      } as any);
+      logger.info("Apple response", {url, status: res.status, ok: res.ok});
+      if (!res.ok) return { ok: false, json: null as any, error: `HTTP ${res.status}` };
+      const json = await res.json() as any;
+      logger.info("Apple JSON response", {url, status: json.status, hasReceipt: !!json.receipt, environment: json.environment});
+      return { ok: true, json };
+    } catch (e) {
+      logger.error("Apple fetch error", {url, error: String(e)});
+      return { ok: false, json: null, error: String(e) };
+    }
   }
 
   try {
@@ -886,7 +902,7 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
           try {
             const items: any[] = sand.json.latest_receipt_info || sand.json.receipt?.in_app || [];
             logger.info("Apple receipt items (sandbox)", {itemCount: items.length, requestedProductId: productId, foundProductIds: items.map((i) => i.product_id)});
-            if (items.length === 0) return {verified: false};
+            if (items.length === 0) return {verified: false, error: "no_items_in_receipt"};
             
             // FIX: Accept any valid subscription product ID, not just exact match
             const iosMonthlyIds = ['premium_monthly_pr0', 'premium_monthly_pro', 'premium_monthly_pro2', 'premium_monthly'];
@@ -917,15 +933,17 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
                 requestedProductId: productId,
                 foundProductIds: items.map((i) => i.product_id)
               });
-              return {verified: false};
+              return {verified: false, error: "product_id_mismatch"};
             }
             
             logger.info("Apple match result (sandbox)", {matchProductId: match?.product_id, originalTransactionId: match?.original_transaction_id});
             return {verified: true, originalTransactionId: match?.original_transaction_id};
           } catch (e) {
             logger.error("Apple parsing error (sandbox)", e);
-            return {verified: false};
+            return {verified: false, error: "parsing_error"};
           }
+        } else {
+          return {verified: false, error: `sandbox_verify_failed_status_${sand.json?.status}`};
         }
       }
 
@@ -933,7 +951,7 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
         try {
           const items: any[] = prod.json.latest_receipt_info || prod.json.receipt?.in_app || [];
           logger.info("Apple receipt items (production)", {itemCount: items.length, requestedProductId: productId, foundProductIds: items.map((i) => i.product_id)});
-          if (items.length === 0) return {verified: false};
+          if (items.length === 0) return {verified: false, error: "no_items_in_receipt"};
           
           // FIX: Accept any valid subscription product ID, not just exact match
           const iosMonthlyIds = ['premium_monthly_pr0', 'premium_monthly_pro', 'premium_monthly_pro2', 'premium_monthly'];
@@ -964,14 +982,14 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
               requestedProductId: productId,
               foundProductIds: items.map((i) => i.product_id)
             });
-            return {verified: false};
+            return {verified: false, error: "product_id_mismatch"};
           }
           
           logger.info("Apple match result (production)", {matchProductId: match?.product_id, originalTransactionId: match?.original_transaction_id});
           return {verified: true, originalTransactionId: match?.original_transaction_id};
         } catch (e) {
           logger.error("Apple parsing error (production)", e);
-          return {verified: false};
+          return {verified: false, error: "parsing_error"};
         }
       }
 
@@ -982,7 +1000,7 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
         if (prodRetry.ok && prodRetry.json?.status === 0) {
           try {
             const items: any[] = prodRetry.json.latest_receipt_info || prodRetry.json.receipt?.in_app || [];
-            if (items.length === 0) return {verified: false};
+            if (items.length === 0) return {verified: false, error: "no_items_in_receipt"};
             
             // FIX: Accept any valid subscription product ID, not just exact match
             const iosMonthlyIds = ['premium_monthly_pr0', 'premium_monthly_pro', 'premium_monthly_pro2', 'premium_monthly'];
@@ -995,21 +1013,27 @@ async function verifyApple(appStoreReceipt: string, productId: string, isSubscri
               match = items.find((i) => i.product_id === productId);
             }
             
-            if (!match) return {verified: false};
+            if (!match) return {verified: false, error: "product_id_mismatch"};
             return {verified: true, originalTransactionId: match?.original_transaction_id};
           } catch (e) {
             logger.error("Apple parsing error (prod retry)", e);
-            return {verified: false};
+            return {verified: false, error: "parsing_error"};
           }
         }
       }
+      
+      // Return specific status error if validation failed
+      return {verified: false, error: `apple_status_${prod.json.status}`};
+    } else {
+        return {verified: false, error: prod.error || "apple_api_connection_failed"};
     }
   } catch (e) {
     logger.error("Apple verification flow error", {error: e});
+    return {verified: false, error: "verification_flow_exception"};
   }
 
   logger.warn("Apple verification failed after production-first flow");
-  return {verified: false};
+  return {verified: false, error: "unknown_failure"};
 }
 
 // Helper function removed - was not being used
