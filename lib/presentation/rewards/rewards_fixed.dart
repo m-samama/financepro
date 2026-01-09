@@ -17,7 +17,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   bool _isLoading = false;
   bool _isPremiumMember = false; // Driven by EntitlementsService
   bool _isInitialized = false; // Track initialization state
-  
+
   // Use the new dynamic data system
   RewardsStateManager? _rewardsStateManager;
 
@@ -25,26 +25,27 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this, initialIndex: 0);
-    
+
     // Initialize state manager first - create instance immediately
     _rewardsStateManager = RewardsStateManager.instance;
     _rewardsStateManager!.addListener(_onRewardsStateChanged);
-    
+
     _isPremiumMember = EntitlementsService.instance.isPremium.value;
     EntitlementsService.instance.isPremium.addListener(_onEntitlementChanged);
-    
+
     // Then initialize data asynchronously
     _initializeData();
   }
 
   Future<void> _initializeData() async {
     if (_rewardsStateManager == null) return;
-    
+
     try {
       print('Rewards: Starting initialization...');
       await _rewardsStateManager!.initialize();
-      print('Rewards: Initialization complete - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}');
-      
+      print(
+          'Rewards: Initialization complete - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}');
+
       // Mark as initialized and trigger rebuild
       if (mounted) {
         setState(() {
@@ -58,7 +59,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    EntitlementsService.instance.isPremium.removeListener(_onEntitlementChanged);
+    EntitlementsService.instance.isPremium
+        .removeListener(_onEntitlementChanged);
     if (_rewardsStateManager != null) {
       _rewardsStateManager!.removeListener(_onRewardsStateChanged);
       // Don't dispose singleton - it's shared across the app
@@ -72,7 +74,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
     setState(() {
       _isPremiumMember = EntitlementsService.instance.isPremium.value;
     });
-    
+
     // Refresh rewards data when premium status changes
     if (_rewardsStateManager != null) {
       _rewardsStateManager!.refreshData();
@@ -82,7 +84,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
   void _onRewardsStateChanged() {
     if (!mounted) return;
     if (_rewardsStateManager != null) {
-      print('Rewards: State changed - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}, isInitialized: $_isInitialized');
+      print(
+          'Rewards: State changed - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}, isInitialized: $_isInitialized');
     }
     setState(() {
       // Trigger rebuild when rewards state changes
@@ -91,7 +94,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
 
   Future<void> _refreshData() async {
     if (_rewardsStateManager == null) return;
-    
+
     setState(() {
       _isLoading = true;
     });
@@ -130,8 +133,6 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
       );
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -175,8 +176,9 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
         ),
       );
     }
-    
-    print('Rewards: Building - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}');
+
+    print(
+        'Rewards: Building - hasData: ${_rewardsStateManager!.hasData}, isLoading: ${_rewardsStateManager!.isLoading}');
     return Scaffold(
       backgroundColor: AppTheme.lightTheme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -294,7 +296,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
         ),
       );
     }
-    
+
     // Check if data is available
     if (_rewardsStateManager!.isLoading) {
       return Center(
@@ -359,14 +361,16 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                   children: [
                     Text(
                       'Total Points',
-                      style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                      style:
+                          AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (!_isPremiumMember)
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 2.w, vertical: 0.5.h),
                         decoration: BoxDecoration(
                           color: Colors.amber.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
@@ -382,7 +386,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                             SizedBox(width: 1.w),
                             Text(
                               'Free',
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
                                 color: Colors.amber,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -429,11 +434,11 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
             ),
           ),
           SizedBox(height: 2.h),
-          
+
           ..._rewardsStateManager!.achievements.map<Widget>((achievement) {
             final isCompleted = achievement.isCompleted;
             final hasProgress = achievement.progress != null;
-            
+
             return Container(
               margin: EdgeInsets.only(bottom: 2.h),
               padding: EdgeInsets.all(3.w),
@@ -441,9 +446,10 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                 color: AppTheme.lightTheme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isCompleted 
+                  color: isCompleted
                       ? AppTheme.getSuccessColor().withValues(alpha: 0.3)
-                      : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                      : AppTheme.lightTheme.colorScheme.outline
+                          .withValues(alpha: 0.3),
                 ),
               ),
               child: Column(
@@ -453,14 +459,16 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                       Container(
                         padding: EdgeInsets.all(2.w),
                         decoration: BoxDecoration(
-                          color: isCompleted 
-                              ? AppTheme.getSuccessColor().withValues(alpha: 0.1)
-                              : AppTheme.lightTheme.primaryColor.withValues(alpha: 0.1),
+                          color: isCompleted
+                              ? AppTheme.getSuccessColor()
+                                  .withValues(alpha: 0.1)
+                              : AppTheme.lightTheme.primaryColor
+                                  .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: CustomIconWidget(
                           iconName: achievement.icon,
-                          color: isCompleted 
+                          color: isCompleted
                               ? AppTheme.getSuccessColor()
                               : AppTheme.lightTheme.primaryColor,
                           size: 20,
@@ -473,31 +481,38 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                           children: [
                             Text(
                               achievement.name,
-                              style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodyMedium
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
                               achievement.description,
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
+                                color: AppTheme
+                                    .lightTheme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 2.w, vertical: 0.5.h),
                         decoration: BoxDecoration(
-                          color: isCompleted 
-                              ? AppTheme.getSuccessColor().withValues(alpha: 0.1)
-                              : AppTheme.lightTheme.primaryColor.withValues(alpha: 0.1),
+                          color: isCompleted
+                              ? AppTheme.getSuccessColor()
+                                  .withValues(alpha: 0.1)
+                              : AppTheme.lightTheme.primaryColor
+                                  .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           '${achievement.points} pts',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: isCompleted 
+                          style:
+                              AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                            color: isCompleted
                                 ? AppTheme.getSuccessColor()
                                 : AppTheme.lightTheme.primaryColor,
                             fontWeight: FontWeight.w600,
@@ -510,7 +525,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                     SizedBox(height: 2.h),
                     LinearProgressIndicator(
                       value: achievement.progress! / 100,
-                      backgroundColor: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.2),
+                      backgroundColor: AppTheme.lightTheme.colorScheme.outline
+                          .withValues(alpha: 0.2),
                       valueColor: AlwaysStoppedAnimation<Color>(
                         AppTheme.lightTheme.primaryColor,
                       ),
@@ -535,7 +551,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                         SizedBox(width: 1.w),
                         Text(
                           'Completed on ${achievement.completedDate?.toIso8601String().split('T')[0] ?? 'Unknown'}',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                          style:
+                              AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
                             color: AppTheme.getSuccessColor(),
                             fontWeight: FontWeight.w600,
                           ),
@@ -560,7 +577,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
         ),
       );
     }
-    
+
     // Check if data is available
     if (_rewardsStateManager!.isLoading) {
       return Center(
@@ -632,7 +649,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                       Expanded(
                         child: Text(
                           'Upgrade to Premium',
-                          style: AppTheme.lightTheme.textTheme.titleMedium?.copyWith(
+                          style: AppTheme.lightTheme.textTheme.titleMedium
+                              ?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
                           ),
@@ -662,7 +680,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                 ],
               ),
             ),
-          
+
           if (!_isPremiumMember) SizedBox(height: 3.h),
 
           Text(
@@ -672,12 +690,12 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
             ),
           ),
           SizedBox(height: 2.h),
-          
+
           // Available Rewards
           ..._rewardsStateManager!.rewards.map<Widget>((reward) {
             final requiresPremium = reward.requiresPremium;
             final canRedeem = _isPremiumMember || !requiresPremium;
-            
+
             return Container(
               margin: EdgeInsets.only(bottom: 2.h),
               padding: EdgeInsets.all(3.w),
@@ -687,7 +705,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                 border: Border.all(
                   color: requiresPremium && !_isPremiumMember
                       ? Colors.amber.withValues(alpha: 0.3)
-                      : AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                      : AppTheme.lightTheme.colorScheme.outline
+                          .withValues(alpha: 0.3),
                 ),
               ),
               child: Column(
@@ -697,7 +716,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                       Container(
                         padding: EdgeInsets.all(2.w),
                         decoration: BoxDecoration(
-                          color: AppTheme.lightTheme.primaryColor.withValues(alpha: 0.1),
+                          color: AppTheme.lightTheme.primaryColor
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: CustomIconWidget(
@@ -715,7 +735,9 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                               children: [
                                 Text(
                                   reward.name,
-                                  style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                                  style: AppTheme
+                                      .lightTheme.textTheme.bodyMedium
+                                      ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -731,15 +753,18 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                             ),
                             Text(
                               reward.partner,
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
                                 color: AppTheme.lightTheme.primaryColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
                               reward.description,
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
+                                color: AppTheme
+                                    .lightTheme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -748,14 +773,17 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                       Column(
                         children: [
                           Container(
-                            padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 2.w, vertical: 0.5.h),
                             decoration: BoxDecoration(
-                              color: AppTheme.lightTheme.primaryColor.withValues(alpha: 0.1),
+                              color: AppTheme.lightTheme.primaryColor
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               '${reward.points} pts',
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
                                 color: AppTheme.lightTheme.primaryColor,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -763,21 +791,26 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                           ),
                           SizedBox(height: 1.h),
                           ElevatedButton(
-                            onPressed: canRedeem ? () {
-                              if (requiresPremium && !_isPremiumMember) {
-                                _showPremiumUpgradeDialog();
-                              } else {
-                                // TODO: Implement redemption logic
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Redeeming ${reward.name}...'),
-                                    backgroundColor: AppTheme.lightTheme.primaryColor,
-                                  ),
-                                );
-                              }
-                            } : null,
+                            onPressed: canRedeem
+                                ? () {
+                                    if (requiresPremium && !_isPremiumMember) {
+                                      _showPremiumUpgradeDialog();
+                                    } else {
+                                      // TODO: Implement redemption logic
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                              'Redeeming ${reward.name}...'),
+                                          backgroundColor:
+                                              AppTheme.lightTheme.primaryColor,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                : null,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: canRedeem 
+                              backgroundColor: canRedeem
                                   ? AppTheme.lightTheme.primaryColor
                                   : Colors.grey,
                               foregroundColor: Colors.white,
@@ -786,8 +819,11 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                               ),
                             ),
                             child: Text(
-                              requiresPremium && !_isPremiumMember ? 'Premium' : 'Redeem',
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              requiresPremium && !_isPremiumMember
+                                  ? 'Premium'
+                                  : 'Redeem',
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -813,7 +849,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
         ),
       );
     }
-    
+
     // Check if data is available
     if (_rewardsStateManager!.isLoading) {
       return Center(
@@ -832,7 +868,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
               Icons.refresh,
               size: 48,
               color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
-              ),
+            ),
             SizedBox(height: 2.h),
             Text(
               'No rewards data available',
@@ -871,7 +907,7 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
             ),
           ),
           SizedBox(height: 2.h),
-          
+
           // Recent Activities
           ..._rewardsStateManager!.activities.map<Widget>((activity) {
             return Container(
@@ -881,7 +917,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                 color: AppTheme.lightTheme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppTheme.lightTheme.colorScheme.outline.withValues(alpha: 0.3),
+                  color: AppTheme.lightTheme.colorScheme.outline
+                      .withValues(alpha: 0.3),
                 ),
               ),
               child: InkWell(
@@ -898,12 +935,13 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                       Container(
                         padding: EdgeInsets.all(2.w),
                         decoration: BoxDecoration(
-                          color: _getActivityColor(activity.type).withValues(alpha: 0.1),
+                          // color: _getActivityColor(activity.type)
+                          //     .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: CustomIconWidget(
                           iconName: activity.icon,
-                          color: _getActivityColor(activity.type),
+                          //color: _getActivityColor(activity.type),
                           size: 20,
                         ),
                       ),
@@ -914,21 +952,25 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                           children: [
                             Text(
                               activity.name,
-                              style: AppTheme.lightTheme.textTheme.bodyMedium?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodyMedium
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
                               activity.partner,
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
                                 color: AppTheme.lightTheme.primaryColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
                               activity.description,
-                              style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                                color: AppTheme.lightTheme.colorScheme.onSurfaceVariant,
+                              style: AppTheme.lightTheme.textTheme.bodySmall
+                                  ?.copyWith(
+                                color: AppTheme
+                                    .lightTheme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                             SizedBox(height: 1.h),
@@ -942,7 +984,8 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                                 SizedBox(width: 1.w),
                                 Text(
                                   'Tap to open resource',
-                                  style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                                  style: AppTheme.lightTheme.textTheme.bodySmall
+                                      ?.copyWith(
                                     color: AppTheme.lightTheme.primaryColor,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -953,15 +996,18 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
                         ),
                       ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 0.5.h),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 2.w, vertical: 0.5.h),
                         decoration: BoxDecoration(
-                          color: _getActivityColor(activity.type).withValues(alpha: 0.1),
+                          // color: _getActivityColor(activity.type)
+                          //     .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           'Free',
-                          style: AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
-                            color: _getActivityColor(activity.type),
+                          style:
+                              AppTheme.lightTheme.textTheme.bodySmall?.copyWith(
+                           // color: _getActivityColor(activity.type),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -976,23 +1022,23 @@ class _RewardsState extends State<Rewards> with TickerProviderStateMixin {
       ),
     );
   }
-
-  Color _getActivityColor(String type) {
-    switch (type) {
-      case 'achievement':
-        return AppTheme.getSuccessColor();
-      case 'milestone':
-        return AppTheme.lightTheme.primaryColor;
-      case 'bonus':
-        return Colors.amber;
-      case 'integration':
-        return Colors.blue;
-  }
-      default:
-  }
-        return AppTheme.lightTheme.primaryColor;
-    }
-  }
-
-
 }
+
+//   Color _getActivityColor(String type) {
+//     switch (type) {
+//       case 'achievement':
+//         return AppTheme.getSuccessColor();
+//       case 'milestone':
+//         return AppTheme.lightTheme.primaryColor;
+//       case 'bonus':
+//         return Colors.amber;
+//       case 'integration':
+//         return Colors.blue;
+//   }
+//       default:
+//   }
+//         return AppTheme.lightTheme.primaryColor;
+//     }
+//   }
+
+// }
